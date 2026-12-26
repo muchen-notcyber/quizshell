@@ -10,6 +10,9 @@
 软件本身不内置任何版权题库，只需导入一个 `.bank` 题库包，就能获得完整的桌面 / 手机 / 平板多端备考体验。
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![GitHub Stars](https://img.shields.io/github/stars/muchen-notcyber/quizshell?style=flat&color=f59e0b)](https://github.com/muchen-notcyber/quizshell/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/muchen-notcyber/quizshell?style=flat&color=6366f1)](https://github.com/muchen-notcyber/quizshell/forks)
+[![Visitors](https://visitor-badge.laobi.icu/badge?page_id=muchen-notcyber.quizshell)](https://github.com/muchen-notcyber/quizshell)
 [![Zero Backend](https://img.shields.io/badge/Architecture-Local--First-0ea5e9.svg)](#核心特性)
 [![PWA Ready](https://img.shields.io/badge/PWA-Offline%20Ready-10b981.svg)](#在线体验与部署)
 [![Version](https://img.shields.io/badge/Version-1.2.1-indigo.svg)](version.json)
