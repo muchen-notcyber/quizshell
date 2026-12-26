@@ -1,0 +1,17 @@
+{
+  "appName": "通用刷题壳",
+  "appFullTitle": "通用专业考证刷题壳",
+  "tabletAppName": "通用刷题壳平板版",
+  "desktopTitle": "通用刷题壳 · 桌面版",
+  "packageName": "com.example.quizshell",
+  "tabletPackageName": "com.example.quizshell.tablet",
+  "tenantId": "example-org",
+  "legacyShuiyiPurge": false,
+  "backupFilePrefix": "刷题壳-学习记录",
+  "cloudManifestUrl": "",
+  "aiRolePrompt": "专业考试辅导与刷题助教",
+  "theme": {
+    "primary": "#2563eb",
+    "accent": "#0ea5e9"
+  }
+}

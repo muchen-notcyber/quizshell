@@ -1,0 +1,18 @@
+{
+  "name": "QuizShell 刷题壳",
+  "short_name": "QuizShell",
+  "description": "开源、零后端、本地优先的通用离线刷题引擎（PWA）",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f7fc",
+  "theme_color": "#f3f7fc",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

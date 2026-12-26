@@ -1,0 +1,861 @@
+@layer base, components, layout, refine, utilities;
+/* [分片→ui_refine.css] 练习页精修：页眉压缩、题干填空位、选项配色、解析区、底栏、AI 输出状态、FSRS 与搜索徽标｜只改分片；改完 npm run build:parts */
+
+@layer refine {
+/* ==========================================================================
+   刷题壳专属：手机端刷题页视觉精修层（ui_refine.css）
+   --------------------------------------------------------------------------
+   - 壳专属文件，不随 lianti 同步；必须在 style.css 之后引入。
+   - 设计依据：《刷题页（手机端 · 护眼主题）UI 修改指导》，注释中的 §N 对应文档章节。
+   - 三条原则：颜色有语义不做装饰 / 一个信息只出现一次 / 反馈追着用户走。
+   - 原 style.css 大量使用，覆盖层只能同样使用 才能生效。
+   - 布局类改动全部限定在 max-width: 600px（手机竖屏），平板与桌面不受影响。
+   ========================================================================== */
+
+/* ---------- §4.2 题干填空位（全端）：固定宽度的隐形空位，答完回填 ---------- */
+#question-title .cloze-blank {
+  display: inline-block;
+  min-width: 3em;
+  padding: 0 .25em;
+  margin: 0 .15em;
+  color: transparent;           /* 隐藏 ____ / （ ） 原字符 */
+  background: none;
+  border: 0;
+  border-bottom: 1.5px solid var(--ink-3);
+  border-radius: 0;
+  line-height: 1.1;
+  letter-spacing: 0;
+  text-align: center;
+  transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+#question-title .cloze-blank.ur-filled {
+  color: var(--success);
+  font-weight: 600;
+  border-bottom-color: var(--success);
+  user-select: text;
+}
+
+@media (max-width: 600px) {
+
+  /* ======================= §2 页眉：从 3 行压到 2 行 ======================= */
+
+  /* 低频操作移出页眉（设置中心已有「主题」「屏幕方向」分段切换；手机端同步隐藏视图菜单避免空弹窗） */
+  #orientation-toggle-btn,
+  #header-view-menu,
+  #theme-toggle-btn,
+  #keyboard-help-btn {
+    display: none !important;
+  }
+
+  /* 题库名与章节合并为一行：船舶辅机 · 第二章 泵 ▾ */
+  .bank-info-stack {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .bank-meta-row { flex: none; }
+  #scope-badge.scope-type-pill { display: none !important; }
+  .bank-scope-row { min-width: 0; gap: 2px; }
+  .bank-scope-row::before {
+    content: "·";
+    margin-right: 2px;
+    color: var(--ink-3);
+    font-weight: 700;
+  }
+  .scope-title-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.86rem;
+    color: var(--ink-2);
+  }
+  .ur-sub-right .vocab-tab-pill > span:not(.vocab-pill-badge) {
+    display: none !important;
+  }
+  /* 手机端旧版（非 DIY 模式）隐藏顶栏重复生词本 */
+  body:not(.capsule-layout-ready) .ur-sub-right #filter-vocab-btn {
+    display: none !important;
+  }
+
+  /* 进度读数只保留“正确率 78%”：用 font-size:0 隐藏“已答 147/382 ·”文本节点 */
+  .compact-progress-tag {
+    font-size: 0;
+    background: none;
+    padding: 0;
+    margin-left: 0;
+  }
+  .compact-progress-tag .compact-acc-lbl,
+  .compact-progress-tag .compact-acc-lbl + b {
+    display: inline;
+    font-size: 0.74rem;
+  }
+  .compact-progress-tag .compact-acc-lbl { color: var(--ink-3); font-weight: 500; }
+  .compact-progress-tag .compact-acc-lbl + b { color: var(--ink); font-weight: 700; }
+
+  /* 进度轨：3px，降低饱和度，压缩下方留白让题目与题头整体上移 */
+  .global-progress-track {
+    height: 3px;
+    margin: 0 auto 2px;
+    background: var(--line-soft);
+  }
+  .global-progress-fill {
+    opacity: 0.6;
+    box-shadow: none;
+  }
+
+  /* ================= §3 题目信息区：整体上移、单行水平齐平、底部细线隔断 ================= */
+
+  .header-main-row {
+    padding-top: max(4px, var(--safe-top, env(safe-area-inset-top)));
+    padding-bottom: 2px;
+  }
+  .bank-selector-btn {
+    padding: 2px 3px 2px 2px;
+  }
+  .header-sub-row {
+    padding-bottom: 4px;
+  }
+
+  .container {
+    padding-top: 2px;
+  }
+  .question-card {
+    padding-top: 0;
+    gap: 8px;
+  }
+  .card-main-col {
+    gap: 0;
+  }
+
+  .question-header-row.question-header-zen {
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 2px 0 7px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .question-meta-left {
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .question-meta-left::-webkit-scrollbar {
+    display: none !important;
+  }
+  .question-meta-left > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .question-meta-right {
+    margin-left: auto;
+    gap: 5px;
+    flex-shrink: 0;
+    align-items: center;
+  }
+
+  /* 右侧「工具」「生词本」轻量化为自适应高度，与顶部胶囊齐高且杜绝挤折左侧题号或文字溢出 */
+  .question-header-zen .zen-tool-btn {
+    height: auto !important;
+    min-height: 26px;
+    padding: 3px 8px;
+    font-size: 0.72rem;
+    border-radius: 13px;
+    gap: 3px;
+    line-height: 1.25;
+  }
+  .question-header-zen .zen-tool-btn .ic-slot .ic {
+    width: 13px;
+    height: 13px;
+  }
+  .question-header-zen .zen-more-btn .ic-chevron-down {
+    width: 11px;
+    height: 11px;
+  }
+  .question-header-zen .zen-vocab-badge {
+    min-width: 16px;
+    height: auto !important;
+    min-height: 16px;
+    line-height: 1.2;
+    font-size: 0.62rem;
+    padding: 1px 4px;
+  }
+
+  /* ======================= §4.1 题干：更轻、更好读，整体位置上移 ======================= */
+  .question-title {
+    font-weight: 500;
+    line-height: 1.72;
+    letter-spacing: 0.005em;
+    padding-top: 0;
+    padding-bottom: 4px;
+  }
+  .options-list { margin-top: 8px; }
+  .option-item .option-text {
+    font-size: calc(1rem * var(--option-font-scale, 1));
+  }
+
+  /* ==================== §1 + §5 选项：颜色收回语义 ==================== */
+
+  /* 卡片去投影，只保留边框 */
+  .option-item {
+    box-shadow: none;
+  }
+
+  /* 未答 / 无关项的字母圆：透明底 + 中性描边（所有主题） */
+  .option-item:not(.correct):not(.wrong):not(.selected) .option-key {
+    background: transparent;
+    color: var(--ink-3);
+    border: 0;
+    box-shadow: inset 0 0 0 1.5px var(--line-strong, var(--line));
+  }
+  /* 圆形统一（原 style.css 中各主题有方圆不一） */
+  .option-item .option-key {
+    border-radius: 50%;
+  }
+
+  /* 正确 / 错误：1.5px 实色边框，去光晕 */
+  .option-item.correct {
+    border: 1.5px solid var(--lit-border, var(--success));
+    box-shadow: none;
+  }
+  .option-item.wrong {
+    border: 1.5px solid var(--error-line);
+    box-shadow: none;
+  }
+  .option-item.correct .option-key {
+    background: var(--success);
+    color: #fff;
+    box-shadow: none;
+  }
+  .option-item.wrong .option-key {
+    background: var(--error);
+    color: #fff;
+    box-shadow: none;
+  }
+
+  /* 作答后淡化无关选项（ui_refine.js 给 options-list 加 .ur-answered） */
+  .options-list.ur-answered .option-item:not(.correct):not(.wrong) {
+    border-color: var(--line-soft);
+    background: var(--surface);
+  }
+  .options-list.ur-answered .option-item:not(.correct):not(.wrong) .option-text {
+    color: var(--ink-3);
+  }
+  .options-list.ur-answered .option-item:not(.correct):not(.wrong) .option-key {
+    box-shadow: inset 0 0 0 1.5px var(--line-soft);
+    opacity: 0.8;
+  }
+
+  /* ✓ / ✕ 加大并使用实色 */
+  .option-item.correct::after {
+    width: 14px;
+    height: 7px;
+    margin: 0 2px 4px 4px;
+    border-left: 2.5px solid var(--success);
+    border-bottom: 2.5px solid var(--success);
+  }
+  .option-item.wrong::after {
+    width: 14px;
+    height: 14px;
+    margin: 0 2px 0 4px;
+    background:
+      linear-gradient(45deg,  transparent 41%, var(--error) 41%, var(--error) 59%, transparent 59%),
+      linear-gradient(-45deg, transparent 41%, var(--error) 41%, var(--error) 59%, transparent 59%);
+  }
+
+  /* ============ §6 答题解析区：解析提前到置信度前，答错浮出提示胶囊 ============ */
+  /* 手机端让“判定横幅 → 详细解析”按核心优先级排列，并隐藏重复的本组读数带 */
+  .analysis-panel.show::after { display: none !important; } /* 防止 ::after 在设置了 order 的子项前被当成 order:0 排到最顶部 */
+  #result-banner-wrap     { order: 1; }
+  .correct-answer-display:not(#card-container .correct-answer-display) { display: none !important; }
+  #card-container .correct-answer-display { order: 2; }
+  #analysis-content       { order: 3; }
+
+  #ur-result-peek {
+    position: fixed;
+    left: 50%;
+    bottom: calc(var(--dock-h, 62px) + 22px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+    z-index: var(--z-peek, 94);                            /* 低于底栏 (95) */
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--error-line);
+    background: var(--error-tint);
+    color: var(--error);
+    font-size: 0.8rem;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.18);
+    transform: translate(-50%, 12px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+    -webkit-tap-highlight-color: transparent;
+  }
+  #ur-result-peek.is-show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    pointer-events: auto;
+  }
+  #ur-result-peek .ic { width: 15px; height: 15px; }
+  #result-banner-wrap {
+    scroll-margin-bottom: calc(var(--dock-h, 62px) + 28px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  }
+}
+
+/* ==================== 窄屏（≤ 390px）：微调题头工具与生词本内边距 ==================== */
+@media (max-width: 390px) {
+  .question-header-zen .zen-tool-btn {
+    padding: 3px 7px !important;
+  }
+}
+
+/* ==================== §7 底栏（≤ 420px）：图标 + 小字，不再只剩图标 ==================== */
+@media (max-width: 420px) {
+  .dock-action-btn,
+  .dock-nav-btn.prev-btn {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-width: 42px;
+  }
+  .dock-nav-btn.prev-btn { flex: 0 0 44px; }
+  .dock-action-btn .dock-label,
+  .dock-nav-btn.prev-btn .dock-label {
+    display: block;
+    font-size: 10px;
+    line-height: 1;
+    font-weight: 500;
+    color: var(--ink-3);
+    letter-spacing: 0;
+  }
+  .dock-action-btn .dock-arrow .ic,
+  .dock-nav-btn.prev-btn .dock-arrow .ic {
+    width: 19px;
+    height: 19px;
+  }
+}
+
+/* ==========================================================================
+   §8 全端锁定态零反馈守卫（已答题 / 背题模式下，点击或悬停其他选项绝不变色、不缩放、不提示选中）
+   --------------------------------------------------------------------------
+   - 解决 style.css:9201 中 `.option-item.locked:not(.correct):not(.wrong):hover/:active`
+     将未选中选项背景强制改为 `var(--surface-2)` 导致用户误以为被选中的问题；
+   - 解决锁定后 `.option-item.locked` 仍保留 background/border transition 造成的闪烁；
+   - 锁定项及背题模式下的无关选项始终保持 `var(--surface)` 与 `var(--line-soft)` 静止态。
+   ========================================================================== */
+.option-item.locked,
+.option-item.locked:hover,
+.option-item.locked:active,
+.option-item.locked:focus,
+.option-item.locked:focus-visible,
+.options-list.ur-answered .option-item,
+.options-list.ur-answered .option-item:hover,
+.options-list.ur-answered .option-item:active,
+.options-list.ur-answered .option-item:focus,
+body.recite-on .option-item,
+body.recite-on .option-item:hover,
+body.recite-on .option-item:active,
+body.recite-on .option-item:focus {
+  cursor: default;
+  transform: none;
+  transition: none !important;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+/* 已锁定或已作答时的其他未选选项：悬停/点击/按下均保持原底色与浅边框，绝不变灰或变色 */
+.option-item.locked:not(.correct):not(.wrong),
+.option-item.locked:not(.correct):not(.wrong):hover,
+.option-item.locked:not(.correct):not(.wrong):active,
+.option-item.locked:not(.correct):not(.wrong):focus,
+.options-list.ur-answered .option-item:not(.correct):not(.wrong),
+.options-list.ur-answered .option-item:not(.correct):not(.wrong):hover,
+.options-list.ur-answered .option-item:not(.correct):not(.wrong):active,
+.options-list.ur-answered .option-item:not(.correct):not(.wrong):focus,
+body.recite-on .option-item:not(.correct):not(.wrong),
+body.recite-on .option-item:not(.correct):not(.wrong):hover,
+body.recite-on .option-item:not(.correct):not(.wrong):active,
+body.recite-on .option-item:not(.correct):not(.wrong):focus {
+  background: var(--surface);
+  border-color: var(--line-soft);
+  box-shadow: none;
+  transform: none;
+}
+
+/* 已锁定的正确项：悬停/点击时保持正确高亮，无缩放无闪烁 */
+.option-item.locked.correct:hover,
+.option-item.locked.correct:active,
+.option-item.locked.correct:focus,
+body.recite-on .option-item.correct:hover,
+body.recite-on .option-item.correct:active,
+body.recite-on .option-item.correct:focus {
+  background: var(--lit-grad);
+  border-color: var(--lit-border, var(--success));
+  transform: none;
+}
+
+/* 已锁定的错误项：悬停/点击时保持错误高亮，无缩放无闪烁 */
+.option-item.locked.wrong:hover,
+.option-item.locked.wrong:active,
+.option-item.locked.wrong:focus {
+  background: var(--error-tint);
+  border-color: var(--error-line);
+  transform: none;
+}
+
+/* ==========================================================================
+   §9 高效刷题模式增强（答对自动切题 / 选项乱序快捷开关 / 错题连对斩题）
+   ========================================================================== */
+
+/* 工具下拉菜单中的开关激活态 */
+.zen-dropdown-item.ur-toggle-on {
+  color: var(--primary);
+  font-weight: 600;
+}
+.zen-dropdown-item.ur-toggle-on .ic {
+  color: var(--primary);
+}
+
+/* 题头“待斩 1/3”连对进度微标 */
+.ur-streak-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--success);
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.ur-streak-tag::before {
+  content: "·";
+  margin-right: 6px;
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+/* 判定横幅右侧“一键斩题”按钮（免确认弹窗，直觉清零错题） */
+.ur-slash-wrong-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: auto;
+  min-height: 28px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--success);
+  background: var(--success-tint, rgba(16, 185, 129, 0.1));
+  color: var(--success);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  box-sizing: border-box;
+  transition: transform 0.12s ease, background 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.ur-slash-wrong-btn:active {
+  transform: scale(0.95);
+}
+.ur-slash-wrong-btn .ic {
+  width: 13px;
+  height: 13px;
+}
+
+/* 启用一键斩题按钮时，隐藏旧版需要二次确认的“清除此错题”按钮避免重复 */
+body.ur-slash-ready #clear-wrong-btn {
+  display: none !important;
+}
+
+/* ==========================================================================
+   §10 AI 助教面板与设置页移动端安全区 / 窄屏防挤压 / 层级修复
+   ========================================================================== */
+#ai-settings-screen {
+  z-index: var(--z-ai-settings, 3100);
+}
+.ai-header {
+  padding-top: max(10px, var(--safe-top, env(safe-area-inset-top, 10px)));
+}
+.ai-ask-send-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+@media (max-width: 480px) {
+  .ai-header {
+    gap: 6px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .ai-back-btn {
+    padding: 5px 4px;
+    font-size: 0.84rem;
+    flex-shrink: 0;
+  }
+  .ai-header-title h2 {
+    font-size: 0.92rem;
+  }
+  .ai-mode-tabs {
+    flex-shrink: 0;
+    gap: 2px;
+    padding: 2px;
+  }
+  .ai-mode-tab {
+    padding: 4px 8px;
+    font-size: 0.74rem;
+  }
+}
+
+/* ==========================================================================
+   §11 学习记录智能融合模式切换 & 热点/局域网双机双向同步弹窗
+   ========================================================================== */
+.backup-mode-seg {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  margin-bottom: 12px;
+}
+.backup-mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.25;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.backup-mode-btn.active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.lan-sync-tip {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+.lan-sync-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 4px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  margin-bottom: 14px;
+}
+@media (max-width: 440px) {
+  .lan-sync-tabs {
+    grid-template-columns: 1fr;
+  }
+}
+.lan-sync-tab {
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+.lan-sync-tab.active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+.lan-sync-pin-card {
+  text-align: center;
+  background: var(--primary-tint);
+  border: 1px dashed var(--primary);
+  border-radius: var(--r-lg);
+  padding: 16px 12px;
+  margin-bottom: 12px;
+}
+.lan-sync-pin-label {
+  font-size: 0.76rem;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+}
+.lan-sync-pin-display {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.35em;
+  color: var(--primary-strong);
+  font-variant-numeric: tabular-nums;
+}
+.lan-sync-host-addr {
+  margin-top: 8px;
+  font-size: 0.76rem;
+  color: var(--ink-2);
+  word-break: break-all;
+}
+.lan-sync-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.lan-sync-field label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.lan-sync-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 0.94rem;
+}
+.lan-sync-input.pin-input {
+  text-align: center;
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: 0.3em;
+}
+.lan-sync-status {
+  min-height: 20px;
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  margin: 6px 0 12px;
+  line-height: 1.45;
+}
+.lan-sync-status.ok {
+  color: var(--success);
+}
+.lan-sync-status.err {
+  color: var(--error);
+}
+
+/* ---------- AI 助教流式逐字输出状态栏、光标与停止控制 ---------- */
+.ai-stream-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--r-md);
+  background: var(--primary-tint);
+  border: 1px solid var(--line);
+  font-size: 0.78rem;
+  color: var(--primary-strong);
+  font-weight: 600;
+}
+.ai-stream-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ai-stream-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: aiStreamBlink 1s ease-in-out infinite;
+}
+.ai-stream-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 3px;
+  vertical-align: -0.14em;
+  background: var(--primary);
+  border-radius: 1px;
+  animation: aiStreamBlink 0.85s ease-in-out infinite;
+}
+.ai-loading.ai-loading-compact {
+  padding: 22px 12px;
+}
+.ai-followup-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ai-followup-stop {
+  flex: none;
+  font-size: 0.74rem;
+}
+@keyframes aiStreamBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+
+/* ---------- T3: FSRS 记忆调度与考期倒计时规划卡片 ---------- */
+.fsrs-plan-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.fsrs-date-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.fsrs-date-input {
+  flex: 1 1 150px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.86rem;
+}
+.fsrs-btn-sm {
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.25;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.fsrs-btn-sm.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+.fsrs-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.fsrs-kpi-item {
+  padding: 10px 8px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+.fsrs-kpi-item strong {
+  display: block;
+  font-size: 1.05rem;
+  color: var(--primary-strong);
+  line-height: 1.2;
+}
+.fsrs-kpi-item span {
+  display: block;
+  margin-top: 3px;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}
+.fsrs-curve-box {
+  position: relative;
+  padding: 10px 10px 6px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.fsrs-curve-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+}
+.fsrs-curve-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.fsrs-curve-svg {
+  width: 100%;
+  height: 110px;
+  display: block;
+}
+.fsrs-curve-labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+  font-size: 0.7rem;
+  color: var(--ink-3);
+}
+@media (max-width: 520px) {
+  .fsrs-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ---------- T4: 跨科目倒排索引搜索开关与徽标 ---------- */
+.sheet-search-scope-seg {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.sheet-scope-pill {
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.sheet-scope-pill.active {
+  background: var(--primary);
+  color: #ffffff;
+}
+.sheet-search-bank-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.25;
+  box-sizing: border-box;
+  background: var(--primary-tint);
+  color: var(--primary-strong);
+  margin-right: 4px;
+}
+

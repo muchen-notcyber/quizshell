@@ -1,0 +1,2779 @@
+<!DOCTYPE html>
+<html data-style="apple" lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#f4f8fd">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="QuizShell 刷题壳">
+  <meta name="format-detection" content="telephone=no">
+  <title>QuizShell 刷题壳</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="manifest" href="app.webmanifest">
+  <link rel="stylesheet" href="style.css">
+  <!-- 壳适配：手机端刷题页视觉精修层（必须在 style.css 之后），不随 lianti 同步 -->
+  <link rel="stylesheet" href="ui_refine.css">
+  <script>
+    window._splashStartTime = Date.now();
+    try { document.documentElement.dataset.uiEdition=localStorage.getItem('quiz_ui_edition_v4')==='classic'?'classic':'spatial'; } catch (_) { document.documentElement.dataset.uiEdition='spatial'; }
+    try { var _sk=localStorage.getItem('quiz_ui_skin_v5'); document.documentElement.dataset.uiSkin=(_sk==='linear'||_sk==='porcelain')?_sk:'liquid'; } catch (_) { document.documentElement.dataset.uiSkin='liquid'; }
+    try {
+      var _ua = navigator.userAgent || '';
+      var _isMobilePerf = /Android|HarmonyOS|OpenHarmony|HMSCore|HuaweiBrowser|iPhone|iPad|iPod|Mobile/i.test(_ua) ||
+        Boolean(window.AndroidBridge || window.__SecurityEngine) ||
+        Boolean(navigator.maxTouchPoints > 1 && window.matchMedia && (window.matchMedia('(pointer: coarse)').matches || window.matchMedia('(hover: none)').matches));
+      if (_isMobilePerf) {
+        document.documentElement.setAttribute('data-perf-tier', 'mobile');
+      }
+    } catch (_) {}
+    try {
+      var t = localStorage.getItem('quiz_theme_mode') || 'light';
+      if (t !== 'dark') t = 'light';
+      document.documentElement.setAttribute('data-theme', t);
+      try {
+        if (localStorage.getItem('quiz_visual_style') !== 'apple') localStorage.setItem('quiz_visual_style', 'apple');
+      } catch (_) {}
+      var ml = localStorage.getItem('quiz_motion_level');
+      document.documentElement.setAttribute('data-motion', ['reduced','off'].includes(ml) ? ml : 'full');
+      var metaTheme = document.querySelector('meta[name="theme-color"]');
+      if (metaTheme) {
+        var themeColorMap = { light: '#f4f8fd', dark: '#0b1322' };
+        metaTheme.setAttribute('content', themeColorMap[t] || '#f4f8fd');
+      }
+      var fs = localStorage.getItem('quiz_content_font_scale') || localStorage.getItem('quiz_analysis_font_scale') || '1.15';
+      document.documentElement.style.setProperty('--content-font-scale', fs);
+      document.documentElement.style.setProperty('--question-font-scale', localStorage.getItem('quiz_font_scale_question') || fs);
+      document.documentElement.style.setProperty('--option-font-scale', localStorage.getItem('quiz_font_scale_option') || fs);
+      document.documentElement.style.setProperty('--analysis-font-scale', localStorage.getItem('quiz_font_scale_analysis') || fs);
+      document.documentElement.style.setProperty('--translation-font-scale', localStorage.getItem('quiz_font_scale_translation') || fs);
+    } catch(e) {}
+  </script>
+</head>
+<body data-style="apple" data-theme="light">
+  <script>
+    document.body.dataset.theme = document.documentElement.dataset.theme || 'light';
+  </script>
+
+  <!-- ================= 图标精灵库：全站统一线性图标 (无 emoji) ================= -->
+  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 13.2A8.5 8.5 0 1110.8 3.5a6.8 6.8 0 009.7 9.7z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.6A2.6 2.6 0 016.6 3H20v14.5H6.6A2.6 2.6 0 004 20.1z"/><path d="M4 20.1A2.6 2.6 0 016.6 17.5H20V21H6.6A2.6 2.6 0 014 18.4"/></symbol>
+    <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 6.6C10.6 5.1 8.6 4.6 6 4.6H3v14h3c2.6 0 4.6.5 6 2 1.4-1.5 3.4-2 6-2h3v-14h-3c-2.6 0-4.6.5-6 2z"/><path d="M12 6.6v14"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.2l8.5 4.6L12 12.4 3.5 7.8 12 3.2z"/><path d="M3.5 12.4L12 17l8.5-4.6M3.5 16.6L12 21.2l8.5-4.6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.1"/><path d="M12 2.8l1.2 2.5 2.7-.6 1 2.6 2.7.6-.5 2.7 2 1.9-2 1.9.5 2.7-2.7.6-1 2.6-2.7-.6L12 21.2l-1.2-2.5-2.7.6-1-2.6-2.7-.6.5-2.7-2-1.9 2-1.9-.5-2.7 2.7-.6 1-2.6 2.7.6z"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2.2"/><path d="M6 9.5h.01M9.5 9.5h.01M13 9.5h.01M16.5 9.5h.01M18 9.5h.01M6 12.8h.01M9.5 12.8h.01M13 12.8h.01M16.5 12.8h.01M7.5 15.8h9"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.2" y="3.2" width="7" height="7" rx="1.6"/><rect x="13.8" y="3.2" width="7" height="7" rx="1.6"/><rect x="3.2" y="13.8" width="7" height="7" rx="1.6"/><rect x="13.8" y="13.8" width="7" height="7" rx="1.6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.2 12S5.7 6.2 12 6.2 21.8 12 21.8 12 18.3 17.8 12 17.8 2.2 12 2.2 12z"/><circle cx="12" cy="12" r="2.6"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16"/><path d="M9.4 6.6A9.6 9.6 0 0112 6.2c6.3 0 9.8 5.8 9.8 5.8a17.4 17.4 0 01-3.2 3.7M6.5 7.9A17 17 0 002.2 12s3.5 5.8 9.8 5.8a9.6 9.6 0 003.3-.6"/><path d="M9.9 9.9a3 3 0 004.2 4.2"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z"/></symbol>
+    <symbol id="i-star-fill" viewBox="0 0 24 24"><path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.2-4.1 5.8-.8z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.2 12a8.8 8.8 0 1 0 2.6-6.2"/><path d="M3.2 4v5h5"/></symbol>
+    <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.5-6"/><path d="M20.5 3.5v5h-5"/><path d="M12 8.2v4.4l3 1.8"/></symbol>
+    <symbol id="i-redo-ccw" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3.5 3.5v5h5"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 6.5h16"/><path d="M9.2 6.5V4.2h5.6v2.3"/><path d="M6 6.5l1 13.3h10l1-13.3"/><path d="M10.2 10.5v6M13.8 10.5v6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.8 12.6l4.8 4.8L19.4 7.6"/></symbol>
+    <symbol id="i-check-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M8 12.3l2.8 2.8 5.2-6"/></symbol>
+    <symbol id="i-x-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M12 11.2v5.2M12 7.9h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.6l9 15.8H3l9-15.8z"/><path d="M12 9.6v4.4M12 17h.01"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14.8 5.2L8 12l6.8 6.8"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9.2 5.2L16 12l-6.8 6.8"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="M5.2 9.2L12 16l6.8-6.8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.8"/><path d="M16.2 16.2L21 21"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.2v13.6M5.2 12h13.6"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8"/><path d="M5.8 5.8l12.4 12.4"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2l7.2 2.9v5.1c0 4.9-3 8-7.2 9.6-4.2-1.6-7.2-4.7-7.2-9.6V6.1L12 3.2z"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24"><path d="M12 4v16M7 8h10M4.6 8L2.4 13.4h4.4L4.6 8zM19.4 8l-2.2 5.4h4.4L19.4 8zM8.4 20h7.2"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3.4h7.6L18.4 8v12.6H6z"/><path d="M13.6 3.4V8h4.8"/></symbol>
+    <symbol id="i-cards" viewBox="0 0 24 24"><rect x="4.2" y="8.2" width="12.6" height="11.6" rx="2"/><path d="M7.2 4.6h10.6a2 2 0 012 2v8.4"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.2l1.9 5.4 5.4 1.9-5.4 1.9-1.9 5.4-1.9-5.4L4.7 10.5l5.4-1.9z"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13.2 2.8L5 13.6h6.2l-.8 7.6 8.4-11h-6.2l.6-7.4z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6"/><circle cx="12" cy="12" r="4.4"/><circle cx="12" cy="12" r="1"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2.8s5.4 4.4 5.4 9.2a5.4 5.4 0 11-10.8 0c0-1.6.6-3 1.4-4.2.4 1.4 1.2 2.2 2.2 2.2 1.4 0 1.8-1.4 1.8-3.2 0-1.4-.2-2.6 0-4z"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10.6"/><path d="M7.6 10.4L12 14.8l4.4-4.4"/><path d="M4.6 19.4h14.8"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 14.8V4.2"/><path d="M7.6 8.6L12 4.2l4.4 4.4"/><path d="M4.6 19.4h14.8"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M4.6 19.4h4L19 9a2.2 2.2 0 00-3.1-3.1L5.5 16.3v3.1z"/><path d="M13.8 7.9l3.1 3.1"/><path d="M4.6 21.4h6"/></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4.4 9.4v5.2h3.3l4.3 3.6V5.8L7.7 9.4z"/><path d="M15.4 9.2a4 4 0 010 5.6"/><path d="M17.9 6.7a7.7 7.7 0 010 10.6"/></symbol>
+    <symbol id="i-screen-auto" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></symbol>
+    <symbol id="i-screen-landscape" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M12 15.5h.01"/><path d="M9 9.5h6"/></symbol>
+    <symbol id="i-screen-portrait" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2.5"/><path d="M12 18.5h.01"/><path d="M9.5 6h5"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.8" y="6.8" width="10.4" height="10.4" rx="2"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M3.4 11.2V3.4h7.8l9.4 9.4a1.8 1.8 0 010 2.6l-5.2 5.2a1.8 1.8 0 01-2.6 0z"/><circle cx="7.6" cy="7.6" r="1.4"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 4.5L4 9l4.5 4.5"/><path d="M4 9h10a6 6 0 016 6v1.5"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M3.8 20.2l1-4.2L15.6 5.2a2 2 0 012.8 0l1.4 1.4a2 2 0 010 2.8L9 20.2l-4.2 1z"/><path d="M14.2 6.6l4.2 4.2"/></symbol>
+    <symbol id="i-eraser" viewBox="0 0 24 24"><path d="M8.8 20h10.4"/><path d="M4.8 14.6l8.4-8.4a1.8 1.8 0 012.6 0l3.6 3.6a1.8 1.8 0 010 2.6l-7.6 7.6H9.4l-4.6-4.6a1.4 1.4 0 010-2z"/><path d="M9.2 10.2l6 6"/></symbol>
+        <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v3"/><path d="M14 9V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v6"/><path d="M10 10V5.5a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M10 14.5v-1a2 2 0 0 1 2-2v0a2 2 0 0 1 2 2v1"/><path d="M6 13v1a6 6 0 0 0 6 6h2a6 6 0 0 0 6-6V9a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v3"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><path d="M5.2 12h.01M12 12h.01M18.8 12h.01"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></symbol>
+    <symbol id="i-maximize" viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="M18.8 14.8L12 8l-6.8 6.8"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+    <symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"/><path d="M15.4 12.8L18 22l-6-3-6 3 2.6-9.2"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5H15V15h-6v5.5H5.5A1.5 1.5 0 0 1 4 19z"/></symbol>
+    <symbol id="i-brain" viewBox="0 0 24 24"><path d="M9 4.5a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 .5V6a1.5 1.5 0 0 0-3-1.5z"/><path d="M15 4.5a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 .5"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.5 1.5A3.8 3.8 0 0 1 17.5 18.5z"/></symbol>
+    <symbol id="i-cap" viewBox="0 0 24 24"><path d="M22 9.5 12 5 2 9.5 12 14z"/><path d="M6 11.5v4.5c3 2.6 9 2.6 12 0v-4.5"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><path d="M12 3.6v2.6M12 17.8v2.6M3.6 12h2.6M17.8 12h2.6"/><path d="m12 8.2 1.9 3.8-1.9 3.8-1.9-3.8z" fill="currentColor"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-zoom-in" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.2"/><path d="M20.5 20.5l-4.2-4.2M11 8v6M8 11h6"/></symbol>
+    <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7.2"/><path d="M20.5 20.5l-4.2-4.2M8 11h6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5M8.5 4h7l-1 5.5 2.5 2.5v2H7v-2l2.5-2.5z"/></symbol>
+  </svg>
+
+  <!-- ================= 🌟 启动页 (App Splash Screen) ================= -->
+  <div id="app-splash-screen" class="app-splash-screen">
+    <div class="splash-ambient-bg"></div>
+    <div class="splash-center-box">
+      <div class="splash-logo-container">
+        <span class="v4-splash-arc" aria-hidden="true"></span>
+        <div class="splash-logo-shadow"></div>
+        <img src="icon.png" class="splash-logo-img" alt="QuizShell 刷题壳">
+      </div>
+      <div class="splash-text-container">
+        <h1 class="splash-app-title">QuizShell 刷题壳</h1>
+        <div class="splash-app-subtitle">通用离线刷题引擎 · 数据保存在本机</div>
+      </div>
+      <div class="splash-loader-bar">
+        <div class="splash-loader-progress"></div>
+      </div>
+    </div>
+    <div class="splash-bottom-badge">
+      <span class="splash-badge-dot"></span>
+      <span class="splash-badge-text">离线刷题引擎就绪 · 数据保存在本机</span>
+    </div>
+  </div>
+
+  <!-- ================= 📜 使用须知与免责声明提示页 ================= -->
+  <div id="app-notice-screen" class="app-notice-screen" style="display: none;">
+    <div class="notice-ambient-glow"></div>
+    <div class="notice-wrapper">
+      <div class="notice-header">
+        <div class="notice-logo-wrap">
+          <img src="icon.png" class="notice-logo-img" alt="QuizShell 刷题壳">
+        </div>
+        <h2 class="notice-app-title">QuizShell 刷题壳</h2>
+        <div class="notice-badge">使用须知与免责声明</div>
+      </div>
+
+      <div class="notice-card-body">
+        <div class="notice-item">
+          <div class="notice-icon-circle warn">
+            <svg class="ic" aria-hidden="true"><use href="#i-ban"></use></svg>
+          </div>
+          <div class="notice-item-content">
+            <div class="notice-item-title">仅供个人学习，严禁网络传播</div>
+            <div class="notice-item-desc">本软件及题库仅限个人备考复习与学术交流，<strong>严禁发布、共享、转售或上传至任何公开互联网平台、网盘、社群及社交媒体进行二次公开传播</strong>。</div>
+          </div>
+        </div>
+
+
+        <div class="notice-item">
+          <div class="notice-icon-circle privacy">
+            <svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg>
+          </div>
+          <div class="notice-item-content">
+            <div class="notice-item-title">保护个人隐私，默认单机离线</div>
+            <div class="notice-item-desc">本程序默认以离线单机方式运行，<strong>不会自动上传个人隐私或答题记录</strong>；仅在您主动开启云端同步、WebDAV、AI 助教或在线题库下载时，才会将对应所需数据发送至您配置的服务端，其余练习数据均保存在本机。</div>
+          </div>
+        </div>
+
+
+        <div class="notice-item">
+          <div class="notice-icon-circle legal">
+            <svg class="ic" aria-hidden="true"><use href="#i-scale"></use></svg>
+          </div>
+          <div class="notice-item-content">
+            <div class="notice-item-title">作者免责声明，一切与作者无关</div>
+            <div class="notice-item-desc">试题与解析均来源于海事考纲与公开资料个人整理，仅供复习参考。<strong>用户使用、操作或传播本软件所产生的一切行为及法律责任，均由使用者自行承担，概与作者及开发者无关</strong>。</div>
+          </div>
+        </div>
+
+        <div class="notice-quick-guide" aria-label="三步快速上手">
+          <div class="notice-guide-title">快速上手</div>
+          <div class="notice-guide-steps">
+            <div class="notice-guide-step"><span>1</span>点左上角「主页 / 题库」选择题库与章节范围</div>
+            <div class="notice-guide-step"><span>2</span>刷题即时出解析，点「背题」直接展开答案，电脑端 <b>Ctrl+K</b> 全局搜题</div>
+            <div class="notice-guide-step"><span>3</span>「主页」看进度与模考，「数据」管理学习记录与导出/WebDAV 同步备份，右上角「设置」调偏好</div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="notice-footer">
+        <label class="notice-remember-label" for="notice-remember-checkbox" id="notice-remember-wrapper" style="display: none;">
+          <input type="checkbox" id="notice-remember-checkbox" class="notice-checkbox" checked>
+          <span id="notice-remember-text">本机记住选择，下次启动直接进入题库</span>
+        </label>
+        <div id="notice-count-badge" class="notice-count-badge"></div>
+        <div class="notice-actions-row">
+          <button id="notice-exit-btn" class="notice-exit-btn" type="button">
+            <span>不同意并退出</span>
+          </button>
+          <button id="notice-confirm-btn" class="notice-confirm-btn" type="button">
+            <span>同意并开始刷题</span>
+            <span class="notice-btn-arrow">
+              <svg class="ic" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+            </span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ✨ 新手引导（首次启动三步横滑卡） ================= -->
+  <div id="onboarding-screen" class="onboarding-screen" style="display: none;">
+    <div class="onboarding-ambient-glow"></div>
+    <div class="onboarding-wrapper">
+      <div class="onboarding-header">
+        <img src="icon.png" class="onboarding-logo" alt="QuizShell 刷题壳">
+        <h2 class="onboarding-title">三步上手，开始高效刷题</h2>
+        <p class="onboarding-subtitle">全程离线可用 · 数据保存在本机</p>
+      </div>
+
+      <div id="onboarding-dots" class="onboarding-dots" aria-hidden="true">
+        <span class="onboarding-dot active"><i></i></span>
+        <span class="onboarding-dot"><i></i></span>
+        <span class="onboarding-dot"><i></i></span>
+      </div>
+      <div id="onboarding-track" class="onboarding-track">
+        <div class="onboarding-page">
+          <div class="onboarding-step-tag">第 1 步</div>
+          <div class="onboarding-page-icon"><svg class="ic" aria-hidden="true"><use href="#i-layers"></use></svg></div>
+          <h3 class="onboarding-page-title">选好题库与范围</h3>
+          <p class="onboarding-page-desc">点左上角<strong>主页 / 题库</strong>或顶部的<strong>题库名称</strong>，选择科目、大章与小节；顶部「全部 / 错题 / 收藏」胶囊随时切换练习范围。</p>
+          <div class="onboarding-hint-row"><span class="onboarding-hint-dot">1</span>当前题号与进度始终显示在页面顶部</div>
+        </div>
+        <div class="onboarding-page">
+          <div class="onboarding-step-tag">第 2 步</div>
+          <div class="onboarding-page-icon"><svg class="ic" aria-hidden="true"><use href="#i-target"></use></svg></div>
+          <h3 class="onboarding-page-title">刷题、背题与搜题</h3>
+          <p class="onboarding-page-desc"><strong>刷题做题</strong>即时判分、秒出解析；<strong>快速背题</strong>直接展开答案与解析，考前冲刺专用。底部「答题卡」可跳任意题，电脑端按 <strong>Ctrl+K</strong> 可全局搜题或执行快捷命令。</p>
+          <div class="onboarding-hint-row"><span class="onboarding-hint-dot">2</span>左右滑动屏幕即可切题</div>
+        </div>
+        <div class="onboarding-page">
+          <div class="onboarding-step-tag">第 3 步</div>
+          <div class="onboarding-page-icon"><svg class="ic" aria-hidden="true"><use href="#i-flame"></use></svg></div>
+          <h3 class="onboarding-page-title">主页概览 · 模考 · 备份</h3>
+          <p class="onboarding-page-desc">在<strong>主页</strong>可看备考进度、考期倒计时与学习足迹，并一键进入<strong>全真模考</strong>与<strong>错题攻坚</strong>；在<strong>数据</strong>可查看学习统计、导出备份或配置同步；右上角<strong>设置</strong>可调整偏好。</p>
+          <div class="onboarding-hint-row"><span class="onboarding-hint-dot">3</span>从大厅右上角可随时打开完整设置中心</div>
+        </div>
+      </div>
+
+
+
+      <div class="onboarding-actions">
+        <button id="onboarding-done-btn" class="onboarding-done-btn" type="button">
+          <span id="onboarding-done-text">下一页</span>
+          <span class="notice-btn-arrow"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"></use></svg></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 顶部仪表台 (题库 / 范围 / 进度) ================= -->
+  <div id="practice-toolbar-shell" class="practice-toolbar-shell">
+    <div id="practice-toolbar-edge" class="practice-toolbar-edge" role="button" tabindex="0" aria-label="展开顶部工具栏" aria-expanded="false" aria-controls="practice-toolbars">
+      <span class="practice-toolbar-handle" aria-hidden="true"></span>
+    </div>
+  <header id="practice-toolbars" class="app-header" hidden>
+    <div class="header-main-row">
+      <!-- 左侧：题库与当前范围 -->
+      <div class="bank-selector-wrap">
+        <button id="bank-selector-btn" class="bank-selector-btn" title="点击切换题库与章节">
+          <span class="bank-icon-badge">
+            <img src="icon.png" class="bank-logo-img" alt="">
+          </span>
+          <span class="bank-info-stack">
+            <span class="bank-meta-row">
+              <span id="current-bank-name-tag" class="bank-name-text">船舶辅机</span>
+              <span id="scope-badge" class="scope-type-pill">全库</span>
+            </span>
+            <span class="bank-scope-row">
+              <span id="scope-title" class="scope-title-text">全库练习</span>
+              <svg class="bank-chevron-icon" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                <path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd" />
+              </svg>
+            </span>
+          </span>
+        </button>
+        <button id="scope-change-btn" class="scope-change-hidden-btn" title="切换章节">切换</button>
+      </div>
+
+      <!-- 右侧：设置 / 主题（重置等低频危险操作已收敛进设置中心） -->
+      <div class="header-controls">
+        <button id="filter-vocab-btn" class="icon-action-btn" type="button" title="打开英语生词本（卡片背诵/自测/我的词库）" aria-label="生词本">
+          <svg class="ic" aria-hidden="true"><use href="#i-book-open"></use></svg>
+          <span id="header-vocab-badge" class="vocab-pill-badge" hidden>0</span>
+        </button>
+        <button id="global-search-btn" class="icon-action-btn global-search-btn" type="button" title="搜索题干与全卷关键词（点击立即搜题）" aria-label="搜索题干">
+          <svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg>
+        </button>
+        <button id="orientation-toggle-btn" class="icon-action-btn orientation-toggle-btn" type="button" title="屏幕方向：已整合至布局菜单" aria-label="屏幕方向锁定" hidden>
+          <svg class="ic" aria-hidden="true"><use id="orientation-toggle-icon" href="#i-screen-landscape"></use></svg>
+        </button>
+        <div id="desktop-layout-menu-wrap" class="desktop-layout-menu-wrap">
+          <button id="desktop-layout-btn" class="icon-action-btn desktop-layout-btn" type="button" title="切换刷题布局与横竖屏：专注 / 左题右解 / 左题右选 / 竖屏样式" aria-label="切换刷题布局与横竖屏" aria-haspopup="menu" aria-expanded="false" aria-controls="desktop-layout-menu">
+            <svg class="ic" aria-hidden="true"><use href="#i-layout"></use></svg>
+            <span id="desktop-layout-btn-text" class="desktop-layout-btn-text">专注</span>
+          </button>
+          <div id="desktop-layout-menu" class="desktop-layout-menu" role="menu" hidden>
+            <div class="dl-menu-label">刷题布局</div>
+            <div class="dl-menu-grid">
+              <button class="dl-menu-opt active" data-desktop-layout-opt="full" type="button" role="menuitem" aria-pressed="true">专注纵向</button>
+              <button class="dl-menu-opt" data-desktop-layout-opt="split-analysis" type="button" role="menuitem" aria-pressed="false">左题右解</button>
+              <button class="dl-menu-opt" data-desktop-layout-opt="split-options" type="button" role="menuitem" aria-pressed="false">左题右选</button>
+              <button class="dl-menu-opt" data-desktop-layout-opt="portrait" type="button" role="menuitem" aria-pressed="false">竖屏样式</button>
+            </div>
+            <div class="dl-menu-orient-section">
+              <div class="dl-menu-divider"></div>
+              <div class="dl-menu-label">屏幕方向（默认横屏）</div>
+              <div class="dl-menu-orient-row">
+                <button class="dl-menu-opt active" data-orientation-opt="landscape" type="button" role="menuitem" aria-pressed="true">横屏</button>
+                <button class="dl-menu-opt" data-orientation-opt="portrait" type="button" role="menuitem" aria-pressed="false">竖屏</button>
+                <button class="dl-menu-opt" data-orientation-opt="auto" type="button" role="menuitem" aria-pressed="false">自动</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <details id="header-view-menu" class="header-view-menu">
+          <summary class="icon-action-btn header-view-trigger" title="视图与外观（主题 / 全屏沉浸 / 快捷键）" aria-label="视图与外观">
+            <svg class="ic" aria-hidden="true"><use href="#i-sliders"></use></svg>
+          </summary>
+          <div class="header-view-dropdown" role="menu">
+            <button id="theme-toggle-btn" class="header-view-item theme-toggle-btn" type="button" title="切换主题" role="menuitem">
+              <span id="theme-icon" class="theme-icon-slot"><svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg></span>
+              <span id="theme-text" class="theme-label">日间</span>
+            </button>
+            <button id="toggle-immersive-btn" class="header-view-item toggle-immersive-btn" type="button" title="身临其境：全屏沉浸刷题 (快捷键 F11)" aria-label="身临其境" role="menuitemcheckbox" aria-checked="false">
+              <svg class="ic" aria-hidden="true"><use href="#i-maximize"></use></svg>
+              <span>全屏沉浸</span>
+            </button>
+            <button id="keyboard-help-btn" class="header-view-item keyboard-help-btn" type="button" title="自定义键盘快捷键（电脑端专属）" role="menuitem">
+              <svg class="ic" aria-hidden="true"><use href="#i-keyboard"></use></svg>
+              <span>键盘快捷键</span>
+            </button>
+          </div>
+        </details>
+        <button id="settings-btn" class="icon-action-btn" title="设置中心（语速 / 音色 / 主题 / 数据）">
+          <svg class="ic" aria-hidden="true"><use href="#i-settings"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- 第二行：练习范围与当前题目 -->
+    <div class="header-sub-row">
+      <div class="practice-header-capsule">
+        <div class="pill-group" role="group" aria-label="练习范围筛选">
+          <button id="filter-all" class="pill-btn active" type="button" aria-pressed="true">
+            <span class="practice-filter-label">全部</span>
+          </button>
+          <button id="filter-wrong" class="pill-btn wrong-tab" type="button" aria-pressed="false" aria-expanded="false" aria-controls="wrong-filter-bar">
+            <span class="practice-filter-label">错题<span id="wrong-frequency-label"></span><svg class="ic wrong-frequency-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg></span>
+          </button>
+          <button id="filter-favorite" class="pill-btn star-tab" type="button" aria-pressed="false"><span class="practice-filter-label">收藏</span></button>
+        </div>
+        <span id="practice-question-meta" class="practice-question-meta" hidden>
+          <span id="type-tag" class="question-type-tag"></span>
+          <span class="practice-question-number">
+            <span id="idx-tag" class="abyss-sr-only"></span>
+            <span id="practice-short-number" aria-hidden="true"></span>
+          </span>
+        </span>
+        <div id="practice-more" class="zen-more-wrap" hidden>
+          <button id="question-more-btn" class="zen-tool-btn zen-more-btn" type="button" title="展开练习工具">
+            <span class="ic-slot"><svg class="ic" aria-hidden="true"><use href="#i-layers"></use></svg></span>
+            <span>工具</span>
+            <svg class="ic ic-chevron-down" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </button>
+
+          <div id="question-more-dropdown" class="zen-more-dropdown" style="display: none;">
+            <button id="question-search-btn" class="zen-dropdown-item" type="button" title="搜索题干与全卷关键词或题号">
+              <span class="ic-slot"><svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg></span>
+              <span>搜索题干</span>
+            </button>
+            <button id="question-note-btn" class="zen-dropdown-item" type="button" title="为本题记录个人打字笔记">
+              <span id="note-icon" class="ic-slot"><svg class="ic" aria-hidden="true"><use href="#i-note"></use></svg></span>
+              <span id="note-text">打字笔记</span>
+            </button>
+            <button id="practice-assist" class="zen-dropdown-item" type="button"><span class="ic-slot"><svg class="ic"><use href="#i-layers"></use></svg></span>操作与本轮设置</button>
+            <button id="toggle-font-scale-btn" class="zen-dropdown-item" type="button" title="点击循环切换字号大小（标准/大/特大/小）">
+              <span class="ic-slot"><svg class="ic" aria-hidden="true"><use href="#i-type"></use></svg></span>
+              <span id="font-scale-text">字号: 标准</span>
+            </button>
+            <button id="diagram-paper" class="zen-dropdown-item" type="button" aria-pressed="true">
+              <span class="ic-slot"><svg class="ic" aria-hidden="true"><use href="#i-eye"></use></svg></span>
+              <span>图片浅色底板</span>
+            </button>
+            <button id="toggle-hide-records-btn" class="zen-dropdown-item" type="button" title="一键隐藏/显示已答记录与解析">
+              <span id="hide-records-icon" class="ic-slot"><svg class="ic" aria-hidden="true"><use href="#i-eye"></use></svg></span>
+              <span id="hide-records-text">隐藏记录</span>
+            </button>
+            <button id="toggle-stem-trans-btn" class="zen-dropdown-item" type="button" title="显示/隐藏题目汉译" style="display: none;">
+              <svg class="ic" aria-hidden="true"><use href="#i-spark"></use></svg>
+              <span>题目汉译</span>
+            </button>
+            <button id="toggle-recite-opt-trans-btn" class="zen-dropdown-item" type="button" title="背题模式下隐藏/显示选项汉译" style="display: none;">
+              <span id="recite-opt-trans-icon" class="ic-slot"><svg class="ic" aria-hidden="true"><use href="#i-eye"></use></svg></span>
+              <span id="recite-opt-trans-text">选项汉译: 显示</span>
+            </button>
+            <button id="speak-stem-btn" class="zen-dropdown-item" type="button" title="朗读英文题干" style="display: none;">
+              <svg class="ic" aria-hidden="true"><use href="#i-volume"></use></svg>
+              <span>朗读题干</span>
+            </button>
+            <p id="practice-tools-empty" hidden>本题暂无可用的已选工具。</p>
+          </div>
+        </div>
+        <div id="wrong-filter-bar" class="wrong-frequency-popup">
+          <div id="wrong-count-pills" class="wrong-count-pills" role="group" aria-label="按做错次数筛选">
+            <button type="button" class="wrong-count-pill active" data-count-filter="all" aria-pressed="true">
+              <span>全部</span>
+              <span class="wrong-count-badge" id="wrong-badge-all">0</span>
+            </button>
+            <button type="button" class="wrong-count-pill" data-count-filter="1" aria-pressed="false">
+              <span>1次</span>
+              <span class="wrong-count-badge" id="wrong-badge-1">0</span>
+            </button>
+            <button type="button" class="wrong-count-pill" data-count-filter="2" aria-pressed="false">
+              <span>2次</span>
+              <span class="wrong-count-badge" id="wrong-badge-2">0</span>
+            </button>
+            <button type="button" class="wrong-count-pill" data-count-filter="3+" aria-pressed="false" title="错 3 次及以上">
+              <span>3+次</span>
+              <span class="wrong-count-badge" id="wrong-badge-3plus">0</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id="compact-progress-text" class="compact-progress-tag">已答: 0/0 (0%) · <span class="compact-acc-lbl">正确率 </span>0%</div>
+    </div>
+
+    <!-- 顶部进度轨 (油量表式) -->
+    <div class="global-progress-track">
+      <div id="compact-progress-bar" class="global-progress-fill"></div>
+    </div>
+  </header>
+  </div>
+
+  <!-- ================= 主体刷题视口 ================= -->
+  <main id="practice-main" class="container">
+
+    <!-- 统一顶部状态条槽位（备份守护提醒） -->
+    <div id="practice-status-slot" class="practice-status-slot">
+      <!-- iOS / Safari 数据防丢备份守护横幅（仅在 iOS 非原生壳且长期未同步/备份时显示） -->
+      <div id="ios-backup-guard-banner" class="ios-backup-guard-banner" style="display: none;" role="status" aria-live="polite">
+        <div class="ios-guard-body">
+          <strong class="ios-guard-title-row"><svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg><span id="ios-guard-title">iOS 备份守护提醒</span></strong>
+          <span id="ios-guard-desc">建议定期导出 .qsbak 或开启 WebDAV 自动增量同步，防止系统清理浏览器离线缓存。</span>
+        </div>
+        <div class="ios-guard-actions">
+          <button id="ios-guard-qsbak-btn" class="ios-guard-btn is-primary" type="button">下载 .qsbak</button>
+          <button id="ios-guard-webdav-btn" class="ios-guard-btn" type="button">配置 WebDAV</button>
+          <button id="ios-guard-dismiss-btn" class="ios-guard-btn is-ghost" type="button">稍后提醒</button>
+        </div>
+      </div>
+    </div>
+
+    <section id="card-container" class="question-card">
+      <!-- 左栏：主答题区 (题干、选项、提交) -->
+      <div class="card-main-col">
+        <!-- 电脑端三模式分栏工作区（移动端单栏，默认桌面答后展开伴读；保留两种手动分栏） -->
+        <div class="dl-workspace">
+          <div class="dl-splitter" role="separator" tabindex="0" aria-label="调整左右栏宽度" aria-orientation="vertical" aria-valuemin="20" aria-valuemax="60"></div>
+          <div class="dl-pane-stem">
+            <!-- 题干 -->
+            <div id="lesson-bar" class="study-row"></div>
+            <div id="question-title" class="question-title" tabindex="-1">
+              题目加载中...
+            </div>
+            <!-- 题目状态与高频工具 -->
+            <div class="question-header-zen practice-card-tools">
+              <div class="question-meta-left">
+                <span id="practice-stealth-tag" class="practice-question-detail" hidden><svg class="ic" aria-hidden="true"><use href="#i-target"></use></svg><span>抽测</span></span>
+                <span id="practice-original-number" class="practice-question-detail" hidden></span>
+              </div>
+
+              <div class="question-meta-right">
+                <button id="practice-exit-immersive-btn" class="zen-tool-btn" type="button">退出沉浸</button>
+                <!-- 核心高频胶囊 1：收藏 -->
+                <button id="question-fav-btn" class="zen-tool-btn" title="收藏或取消收藏此题">
+                  <span id="fav-icon" class="ic-slot"><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg></span>
+                  <span id="fav-text">收藏</span>
+                </button>
+
+                <!-- 核心高频胶囊 2：背题模式（独立常驻按钮） -->
+                <button id="toggle-recite-btn" class="zen-tool-btn zen-recite-standalone-btn" type="button" title="一键切换刷题与背题模式">
+                  <span id="recite-icon" class="ic-slot"><svg class="ic" aria-hidden="true"><use href="#i-book"></use></svg></span>
+                  <span id="recite-text">背题</span>
+                </button>
+
+
+              </div>
+            </div>
+
+            <!-- 全局「隐藏答题记录」开启时的醒目提示横幅，一键恢复历史/同步作答记录 -->
+            <div id="hide-records-banner" class="hide-records-banner" style="display: none;" role="status">
+              <span class="hide-records-banner-text">
+                <svg class="ic" aria-hidden="true"><use href="#i-eye-off"></use></svg>
+                <span id="hide-records-banner-msg">当前处于「隐藏答题记录」模式，历史作答选项与解析已隐藏</span>
+              </span>
+              <button id="hide-records-restore-btn" class="hide-records-restore-btn" type="button">恢复显示记录</button>
+            </div>
+          </div>
+
+          <div class="dl-pane-options">
+            <div class="practice-status">
+              <button id="practice-return" type="button" hidden>↩ 回到刚才那题</button>
+              <button id="practice-round" type="button" hidden title="当前已启用仅本轮生效的临时偏好，点击可修改或恢复长期设置">本轮临时设置</button>
+            </div>
+            <button id="revision-badge" type="button" hidden></button>
+            <div id="study-round" class="study-row" hidden></div>
+            <button id="study-reveal" type="button" class="primary-btn" hidden>想好了，展开选项</button>
+            <!-- 选项 -->
+            <div id="options-list"  class="options-list"></div>
+
+            <div id="submit-btn-wrap" class="submit-btn-wrap" style="display: none;">
+              <button id="multi-submit-btn" class="primary-btn">确认提交多选答案</button>
+            </div>
+          </div>
+
+          <div class="dl-pane-analysis" aria-label="答后伴读栏" tabindex="0">
+            <label id="practice-scratch">本题草稿<textarea rows="7" maxlength="5000" placeholder="在这里演算或整理思路，切题后清空"></textarea></label>
+            <!-- 英语题专属：题目汉译卡（答完题或背题模式下展示于题目下方，可随时隐藏） -->
+            <div id="stem-translation-box" class="stem-translation-box" style="display: none;">
+              <div class="stem-trans-card">
+                <div class="stem-trans-header">
+                  <div id="stem-trans-badge" class="stem-trans-badge">题目汉译</div>
+                  <button id="stem-trans-hide-btn" class="stem-trans-hide-btn" type="button" title="隐藏题目汉译（可在工具栏「题目汉译」重新开启）">
+                    <svg class="ic" aria-hidden="true"><use href="#i-eye-off"></use></svg>
+                    <span>隐藏汉译</span>
+                  </button>
+                </div>
+                <div id="stem-trans-text" class="stem-trans-text"></div>
+              </div>
+            </div>
+
+            <!-- 判定与解析（答完题或背题模式下展示于题目下方） -->
+            <div id="analysis-panel" class="analysis-panel">
+              <div class="result-banner-wrap" id="result-banner-wrap">
+                <div class="result-banner-top">
+                  <div id="practice-reading-actions" class="practice-reading-actions">
+                    <div id="analysis-ai-entry-slot" class="analysis-ai-entry-slot"></div>
+                    <button type="button" id="practice-reading-note" class="reading-action"><svg class="ic" aria-hidden="true"><use href="#i-pen"></use></svg><span>笔记</span></button>
+                    <button type="button" id="practice-reading-favorite" class="reading-action" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg><span>收藏</span></button>
+                  </div>
+                  <div class="result-banner-actions">
+                    <details id="practice-result-more" class="practice-result-more">
+                      <summary aria-label="更多答题操作">更多</summary>
+                      <div class="result-actions-wrap">
+                        <button id="toggle-twin-btn" class="redo-single-btn toggle-twin-btn" type="button" aria-expanded="false" title="查看本题对应的易混孪生对比" style="display: none;">
+                          <svg class="ic" aria-hidden="true"><use href="#i-scale"></use></svg>
+                          <span>易混辨析</span>
+                        </button>
+                        <button id="clear-wrong-btn" class="clear-wrong-btn" type="button" title="将本题从错题本清除并重置做错次数" style="display: none;">
+                          <svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>
+                          <span>清除此错题</span>
+                        </button>
+                        <button id="redo-single-btn" class="redo-single-btn" type="button" title="保留首次作答并重新作答">
+                          <svg class="ic" aria-hidden="true"><use href="#i-rotate"></use></svg>
+                          <span>重做此题</span>
+                        </button>
+                        <button id="export-mistake-card-btn" class="redo-single-btn export-card-btn" type="button" title="将本题生成精致手机长图卡片，保存或分享">
+                          <svg class="ic" aria-hidden="true"><use href="#i-camera"></use></svg>
+                          <span>导出错题卡</span>
+                        </button>
+                        <button id="result-more-note-btn" class="redo-single-btn" type="button" title="编辑或删除本题笔记">
+                          <svg class="ic" aria-hidden="true"><use href="#i-pen"></use></svg>
+                          <span>编辑笔记</span>
+                        </button>
+                      </div>
+                    </details>
+                  </div>
+                </div>
+                <div id="result-banner" class="result-banner" role="status"></div>
+              </div>
+
+              <div class="correct-answer-display">
+                <span class="correct-answer-group">正确答案 <strong id="correct-answer-text"></strong></span>
+                <span id="user-answer-wrap" class="user-answer-group" style="display: none;">
+                  <span class="answer-sep" aria-hidden="true">·</span>
+                  <span class="user-answer-label">你的选择</span>
+                  <strong id="user-answer-text"></strong>
+                </span>
+              </div>
+
+
+              <div class="analysis-content" id="analysis-content">
+                <div class="analysis-label-row">
+                  <div class="analysis-label-title">核心拆解</div>
+                  <button type="button" id="analysis-collapse-toggle" class="analysis-collapse-toggle-btn" aria-expanded="true" aria-controls="practice-analysis-reveal" aria-label="收起详细解析" title="展开/收起详细解析 (快捷键 E)">
+                    <span id="practice-analysis-lead" class="analysis-collapsed-summary"></span><span class="toggle-text">收起</span>
+                    <svg class="ic ic-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                  </button>
+                </div>
+                <div id="practice-analysis-reveal" class="practice-analysis-reveal">
+                  <div class="practice-analysis-reveal-inner">
+                    <div id="analysis-ai-note-slot" class="analysis-ai-note-slot"></div>
+                    <div id="analysis-content-inner"></div>
+                  </div>
+                </div>
+              </div>
+              <section id="practice-pitfall" class="practice-pitfall" hidden>
+                <h4>高频避坑</h4>
+                <button id="practice-pitfall-toggle" type="button" aria-expanded="false" aria-controls="result-twin-wrap">对照本题易混辨析</button>
+                <div id="result-twin-wrap" class="result-twin-wrap" style="display: none;"></div>
+              </section>
+
+            </div>
+          </div>
+        </div>
+
+
+      </div>
+
+      <!-- 大屏快捷键辅助栏 -->
+      <div class="card-side-col">
+
+
+        <!-- 大屏/平板横屏专属状态与快捷提示卡 (未答题或背题时常驻展示) -->
+        <div id="desktop-side-companion" class="desktop-side-companion">
+          <div class="companion-card-header">
+            <span class="companion-title">
+              <svg class="ic" aria-hidden="true"><use href="#i-target"></use></svg>
+              <span>触控便捷控制台</span>
+            </span>
+          </div>
+          <div class="companion-tips-body">
+            <div class="companion-tip-item">
+              <span class="companion-key-badge" data-shortcut-badge="options_group">A / B / C / D</span>
+              <span class="companion-tip-desc">键盘快速选定选项</span>
+            </div>
+            <div class="companion-tip-item">
+              <span class="companion-key-badge" data-shortcut-badge="nav_group">← / →</span>
+              <span class="companion-tip-desc">快速切换上一题 / 下一题</span>
+            </div>
+            <div class="companion-tip-item">
+              <span class="companion-key-badge" data-shortcut-badge="nav_space_next">Space</span>
+              <span class="companion-tip-desc">已答或背题模式快速翻页</span>
+            </div>
+            <div class="companion-tip-item">
+              <span class="companion-key-badge" data-shortcut-badge="submit_multi">Enter</span>
+              <span class="companion-tip-desc">快速提交多选答案</span>
+            </div>
+            <div class="companion-tip-item">
+              <span class="companion-key-badge" data-shortcut-badge="toggle_recite">R</span>
+              <span class="companion-tip-desc">切换「刷题做题 / 快速背题」</span>
+            </div>
+            <div class="companion-tip-item">
+              <span class="companion-key-badge" data-shortcut-badge="toggle_recite_opt_trans">T</span>
+              <span class="companion-tip-desc">背题模式隐藏 / 显示选项汉译</span>
+            </div>
+            <div class="companion-tip-item">
+              <span class="companion-key-badge" data-shortcut-badge="open_search">Ctrl+F / /</span>
+              <span class="companion-tip-desc">快速搜索全卷题干与题号</span>
+            </div>
+            <div class="companion-tip-item">
+              <span class="companion-key-badge" data-shortcut-badge="open_sheet">M / G</span>
+              <span class="companion-tip-desc">打开答题卡全览</span>
+            </div>
+          </div>
+          <div class="companion-quick-nav">
+            <button id="companion-prev-btn" class="companion-nav-btn" type="button" title="上一题 (←)">
+              <svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+              <span>上一题</span>
+            </button>
+            <button id="companion-search-btn" class="companion-nav-btn companion-search-btn" type="button" title="搜索题干与全卷关键词 (点击搜题 / Ctrl+F)">
+              <svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg>
+              <span>搜题</span>
+            </button>
+            <button id="companion-sheet-btn" class="companion-nav-btn companion-sheet-btn" type="button" title="打开答题卡 (M)">
+              <svg class="ic" aria-hidden="true"><use href="#i-grid"></use></svg>
+              <span>答题卡</span>
+            </button>
+            <button id="companion-next-btn" class="companion-nav-btn primary" type="button" title="下一题 (→ / 空格)">
+              <span>下一题</span>
+              <svg class="ic" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="empty-state" class="empty-state" style="display: none;"></section>
+  </main>
+
+  
+  <!-- 方案 B 专属：右下角边界微型触控台（极低视觉侵入度，单手大拇指极顺手） -->
+  <aside id="corner-dock" class="corner-dock-ctrl" role="navigation" aria-label="右下角触控翻页">
+    <button id="corner-prev-btn" class="corner-dock-btn prev-btn" type="button" title="上一题 (或向右划屏)">
+      <svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+    </button>
+    <button id="corner-sheet-btn" class="corner-dock-btn sheet-btn" type="button" title="查看答题卡速览">
+      <svg class="ic" aria-hidden="true"><use href="#i-grid"></use></svg>
+      <span id="corner-idx-text">1/411</span>
+    </button>
+    <button id="corner-next-btn" class="corner-dock-btn next-btn" type="button" title="下一题 (或向左划屏)">
+      <svg class="ic" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+    </button>
+  </aside>
+
+  <!-- ================= 底部控制台 (场景化智能五段式) ================= -->
+  <footer class="bottom-dock-wrap">
+    <div class="bottom-dock-inner">
+      <button id="prev-btn" class="dock-nav-btn prev-btn" title="上一题 (或向右划动屏幕)">
+        <span class="dock-arrow"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg></span>
+        <span class="dock-label">上一题</span>
+      </button>
+
+      <!-- 动态操作 1：未答/背题时为收藏；已答时为重做 -->
+      <button id="dock-action-first-btn" class="dock-nav-btn dock-action-btn" type="button" title="收藏 / 重做">
+        <span id="dock-action-first-icon" class="dock-arrow"><svg class="ic" aria-hidden="true"><use href="#i-star"></use></svg></span>
+        <span id="dock-action-first-label" class="dock-label">收藏</span>
+      </button>
+
+      <button id="open-sheet-view-btn" class="dock-sheet-btn" title="打开答题卡速览" aria-label="答题卡，当前第 0 题，共 0 题" aria-haspopup="dialog" aria-controls="sheet-fullscreen-overlay">
+        <span class="dock-sheet-icon"><svg class="ic" aria-hidden="true"><use href="#i-grid"></use></svg></span>
+        <span class="dock-sheet-copy"><span class="dock-sheet-text">答题卡</span><span id="dock-sheet-progress" class="dock-sheet-progress" aria-hidden="true">0/0</span></span>
+      </button>
+
+      <!-- 动态操作 2：未答时为背题；已答时为收藏；背题时为刷题 -->
+      <button id="dock-action-second-btn" class="dock-nav-btn dock-action-btn" type="button" title="背题 / 收藏">
+        <span id="dock-action-second-icon" class="dock-arrow"><svg class="ic" aria-hidden="true"><use href="#i-book"></use></svg></span>
+        <span id="dock-action-second-label" class="dock-label">背题</span>
+      </button>
+
+      <button id="next-btn" class="dock-nav-btn next-btn" title="下一题 (或向左划动屏幕)">
+        <span class="dock-label">下一题</span>
+        <span class="dock-arrow"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"></use></svg></span>
+      </button>
+    </div>
+  </footer>
+
+  <!-- ================= 全屏答题卡速览 ================= -->
+  <div id="sheet-fullscreen-overlay" class="sheet-fullscreen-overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-fullscreen-title">
+    <div class="sheet-fullscreen-window">
+      <div id="sheet-drag-handle" class="sheet-drag-handle" aria-hidden="true"></div>
+      <div class="sheet-fullscreen-header">
+        <div class="sheet-fullscreen-title">
+          <svg class="ic" aria-hidden="true"><use href="#i-grid"></use></svg>
+          <span id="sheet-fullscreen-title">答题卡</span>
+          <span id="sheet-fullscreen-scope-tip" class="sheet-fullscreen-scope-tip">(共 411 题)</span>
+        </div>
+        <button id="close-sheet-fullscreen-btn" class="sheet-fullscreen-close" type="button">
+          <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+          <span>返回做题</span>
+        </button>
+      </div>
+
+      <div class="sheet-search-row">
+        <div class="sheet-search-box">
+          <svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg>
+          <input id="sheet-search-input" class="sheet-search-input" type="text" aria-label="搜索题号、题干或选项" placeholder="搜题号、题干或选项" autocomplete="off" autocorrect="off" spellcheck="false">
+          <button id="sheet-search-clear-btn" class="sheet-search-clear" type="button" title="清空搜索">
+            <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="sheet-search-scope-seg" role="group" aria-label="搜索范围">
+          <button id="sheet-search-scope-current" class="sheet-scope-pill active" type="button">本库</button>
+          <button id="sheet-search-scope-all" class="sheet-scope-pill" type="button">跨科目全搜</button>
+        </div>
+      </div>
+
+      <div class="sheet-fullscreen-stats">
+        <div class="stats-badges-wrap">
+          <div class="stats-badge-item">
+            <span class="stats-badge-dot correct"></span>
+            <span>做对 <strong id="stats-correct-num" style="color: var(--success);">0</strong></span>
+          </div>
+          <div class="stats-badge-item">
+            <span class="stats-badge-dot wrong"></span>
+            <span>做错 <strong id="stats-wrong-num" style="color: var(--error);">0</strong></span>
+          </div>
+          <div class="stats-badge-item">
+            <span class="stats-badge-dot star"></span>
+            <span>收藏 <strong id="stats-star-num" style="color: var(--star);">0</strong></span>
+          </div>
+          <div class="stats-badge-item">
+            <span class="stats-badge-dot unanswered"></span>
+            <span>未答 <strong id="stats-unanswered-num" style="color: var(--ink-3);">0</strong></span>
+          </div>
+        </div>
+
+
+        <div class="sheet-fullscreen-filter-group">
+          <button class="sheet-filter-pill active" data-filter="all">全部</button>
+          <button class="sheet-filter-pill" data-filter="unanswered">未答</button>
+          <button class="sheet-filter-pill" data-filter="correct">做对</button>
+          <button class="sheet-filter-pill" data-filter="wrong">做错</button>
+          <button class="sheet-filter-pill" data-filter="favorite">已收藏</button>
+        </div>
+
+        <!-- 阶段二：视图切换 (标准对错 / 掌握度热力图 / 按章折叠) -->
+        <div class="sheet-fullscreen-view-group">
+          <button id="sheet-mode-standard-btn" class="sheet-view-pill active" type="button">标准对错</button>
+          <button id="sheet-mode-heatmap-btn" class="sheet-view-pill" type="button">掌握度热力图</button>
+          <button id="sheet-group-chapter-btn" class="sheet-view-pill" type="button" aria-pressed="false" hidden>按章折叠</button>
+        </div>
+      </div>
+
+      <div class="sheet-fullscreen-body">
+        <div id="sheet-search-results" class="sheet-search-results" style="display: none;"></div>
+        <div id="sheet-tile-grid" class="sheet-tile-grid"></div>
+
+        <!-- 瓦片轻量预览卡片 (长按/悬停弹出，避免盲跳) -->
+        <div id="sheet-tile-preview-popover" class="sheet-tile-preview-popover" style="display: none;">
+          <div class="tile-preview-header">
+            <span id="tile-preview-tag" class="tile-preview-tag">第 1 题 · 单选题</span>
+            <button id="tile-preview-close" class="tile-preview-close" type="button" title="关闭预览">
+              <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+            </button>
+          </div>
+          <div id="tile-preview-title" class="tile-preview-title"></div>
+          <div class="tile-preview-footer">
+            <div id="tile-preview-answer" class="tile-preview-answer">正确答案: <strong>A</strong></div>
+            <button id="tile-preview-jump-btn" class="primary-btn tile-preview-jump-btn" type="button">直达此题</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 左侧抽屉：题库与章节树 ================= -->
+  <div id="bank-drawer-overlay" class="drawer-overlay">
+    <div class="bank-drawer">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <svg class="ic" aria-hidden="true"><use href="#i-layers"></use></svg>
+          <span>题库与章节目录</span>
+        </div>
+        <button id="close-bank-drawer-btn" class="close-btn" title="关闭">
+          <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- 阶梯一：当前练习题库切换 -->
+        <div class="drawer-group drawer-bank-switch-group">
+          <div class="drawer-section-title">
+            <span>当前练习题库</span>
+          </div>
+          <div id="banks-tab-list" class="banks-tab-list"></div>
+        </div>
+
+        <!-- 阶梯二：分章节与小节目录（核心主树，天然阶梯层级） -->
+        <div class="drawer-group drawer-chapters-group">
+          
+          <div class="drawer-section-title drawer-chapters-header">
+            <span>章节与小节目录</span>
+            <div class="drawer-quick-chips">
+              <button id="quick-all-btn" class="drawer-quick-chip" type="button" title="练习全库所有题目">全库</button>
+              <button id="quick-exam-btn" class="drawer-quick-chip exam" type="button" title="开启全真模拟考试">模考</button>
+            </div>
+          </div>
+          <div id="tree-chapters-list" class="tree-chapters-list"></div>
+        </div>
+
+        <!-- 阶梯三：练习顺序偏好（手风琴阶梯折叠，默认收起不占位） -->
+        <details class="drawer-step-accordion" id="drawer-step-settings">
+          <summary class="drawer-step-summary">
+            <span class="drawer-step-title-wrap">
+              <svg class="ic" aria-hidden="true"><use href="#i-shuffle"></use></svg>
+              <span>练习顺序与偏好</span>
+            </span>
+            <svg class="ic drawer-step-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </summary>
+          <div class="drawer-step-content">
+            <div class="drawer-toggle-row">
+              <div class="drawer-toggle-info">
+                <div class="drawer-toggle-title">
+                  <svg class="ic" aria-hidden="true"><use href="#i-layers"></use></svg>
+                  <span>题目乱序</span>
+                </div>
+                <div class="drawer-toggle-desc">打乱题目顺序，避免只记位置</div>
+              </div>
+              <button id="practice-shuffle-toggle" class="toggle-switch" type="button" role="switch" aria-checked="false" title="开启或关闭随机乱序">
+                <span class="toggle-switch-knob"></span>
+              </button>
+            </div>
+            <div class="drawer-toggle-row">
+              <div class="drawer-toggle-info">
+                <div class="drawer-toggle-title">
+                  <svg class="ic" aria-hidden="true"><use href="#i-shuffle"></use></svg>
+                  <span>选项乱序</span>
+                </div>
+                <div class="drawer-toggle-desc">打乱每题选项顺序（防背字母）</div>
+              </div>
+              <button id="option-shuffle-toggle" class="toggle-switch" type="button" role="switch" aria-checked="false" title="开启或关闭选项乱序">
+                <span class="toggle-switch-knob"></span>
+              </button>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 左侧抽屉：设置中心 (语速 / 音色 / 主题 / 数据 / 关于) ================= -->
+  <div id="settings-drawer-overlay" class="drawer-overlay">
+    <div class="bank-drawer" role="dialog" aria-modal="true" aria-labelledby="settings-drawer-title">
+      <div class="drawer-header">
+        <div class="drawer-title">
+          <svg class="ic" aria-hidden="true"><use href="#i-settings"></use></svg>
+          <span id="settings-drawer-title">设置</span>
+        </div>
+        <button id="close-settings-drawer-btn" class="close-btn" type="button" aria-label="关闭设置" title="关闭设置">
+          <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="drawer-body">
+        <section class="settings-category">
+          <h3 class="abyss-settings-cat">学习</h3>
+          <div class="drawer-group">
+            <div class="drawer-section-title">题库管理与下载</div>
+            <div class="settings-action-list">
+              <button id="settings-act-cloud-bank" class="settings-action-item bank-highlight-action" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">在线题库下载</span>
+                  <span class="settings-action-desc">云端精品题库一键极速下载导入，无需手动传文件</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-act-import-bank" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">本地导入题库包</span>
+                  <span class="settings-action-desc">支持 .bank / .zip / .json，自动识别章节与配图</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+            </div>
+          </div>
+          <div class="drawer-group">
+            <div class="drawer-section-title">长效记忆与认知闭环</div>
+            <label class="settings-action-item stealth-setting-row" for="setting-stealth-exam-toggle">
+              <div class="stealth-setting-info">
+                <div class="stealth-setting-title">隐形考官智能抽测</div>
+                <div class="stealth-setting-desc">连续练习中悄悄抽测此前掌握题目，击破伪熟练</div>
+              </div>
+              <input type="checkbox" id="setting-stealth-exam-toggle" class="stealth-setting-checkbox" checked>
+            </label>
+            <div class="settings-action-item stealth-setting-row" id="setting-stealth-interval-row">
+              <span class="stealth-setting-label">抽测插题频率</span>
+              <select id="setting-stealth-interval-select" class="practice-setting-select stealth-setting-select">
+                <option value="5">每 5 题抽测 1 题</option>
+                <option value="10" selected>每 10 题抽测 1 题 (推荐)</option>
+                <option value="15">每 15 题抽测 1 题</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-category">
+          <h3 class="abyss-settings-cat">语音与 AI</h3>
+          <div class="drawer-group">
+            <div class="drawer-section-title">朗读语速 (英语发音)</div>
+            <div class="speech-rate-group v3-rate-seg" id="speech-rate-lens-group"><i class="speech-rate-lens" aria-hidden="true"></i>
+              <button class="speech-rate-btn" data-speech-rate="0.5" type="button" title="最慢跟读语速：逐词听清，适合基础薄弱或难句精磨">
+                <span class="speech-rate-name">慢速</span>
+                <span class="speech-rate-desc">0.5x</span>
+              </button>
+              <button class="speech-rate-btn" data-speech-rate="0.65" type="button" title="慢速精听，适合逐词跟读与模仿发音">
+                <span class="speech-rate-name">精听</span>
+                <span class="speech-rate-desc">0.65x</span>
+              </button>
+              <button class="speech-rate-btn" data-speech-rate="0.85" type="button" title="高考英语听力播音语速：标准美音、语速适中、吐字清晰、语调平稳（默认）">
+                <span class="speech-rate-name">高考</span>
+                <span class="speech-rate-desc">0.85x</span>
+              </button>
+              <button class="speech-rate-btn" data-speech-rate="1.0" type="button" title="接近常速的强化听力训练">
+                <span class="speech-rate-name">强化</span>
+                <span class="speech-rate-desc">1.0x</span>
+              </button>
+            </div>
+            <div class="speech-rhythm" aria-hidden="true"><span>实时节奏</span><div class="speech-rhythm-bars"><i></i><i></i><i></i><i></i><i></i></div><b id="speech-rhythm-rate">0.85x</b></div>
+            <div class="drawer-toggle-desc" style="margin-top: 8px;">联网时自然神经美音 · 离线自动切系统语音 · 句间自然停顿</div>
+          </div>
+          <div class="drawer-group" id="sherpa-voice-group" style="display:none;">
+            <div class="drawer-section-title">朗读音色 (离线神经语音)</div>
+            <div class="sherpa-voice-list" id="sherpa-voice-list"></div>
+            <div class="drawer-toggle-desc" style="margin-top: 8px;">完全离线合成 · 其余音色需联网下载一次（约60MB）· 加载期间仍可朗读，就绪后自动试听</div>
+          </div>
+          <div class="drawer-group">
+            <div class="drawer-section-title">AI 助教 (外接 API)</div>
+            <div class="settings-action-list">
+              <button id="settings-act-ai" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-spark"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">AI 助教设置</span>
+                  <span class="settings-action-desc" id="settings-act-ai-desc">未配置 · 填入 OpenAI 兼容 API 即可开始</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+            </div>
+            <div class="drawer-toggle-desc" style="margin-top: 8px;">识屏直读当前题目 · 精准锁定考点 · 未作答时引导模式不泄答案 · 仅点按时联网</div>
+          </div>
+        </section>
+
+        <section class="settings-category">
+          <h3 class="abyss-settings-cat">外观与交互</h3>
+          <div class="drawer-group">
+            <div class="drawer-section-title">外观主题</div>
+            <div id="settings-theme-seg" class="settings-theme-seg">
+              <button class="settings-theme-opt" data-theme-opt="light" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg>
+                <span>日间</span>
+              </button>
+              <button class="settings-theme-opt" data-theme-opt="dark" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-moon"></use></svg>
+                <span>夜间</span>
+              </button>
+            </div>
+          </div>
+          <div class="drawer-group" id="practice-customization-settings">
+            <div class="drawer-section-title">解析显示</div>
+            <label class="practice-analysis-label" for="practice-analysis-mode">作答后展开详细解析</label>
+            <select id="practice-analysis-mode" class="practice-setting-select">
+              <option value="wrong">仅错题展开</option>
+              <option value="always">总是展开</option>
+              <option value="manual">手动展开</option>
+            </select>
+          </div>
+          <div class="drawer-group wide-layout-group" id="settings-desktop-layout-group">
+            <div class="drawer-section-title">刷题布局与横竖屏</div>
+            <div id="settings-desktop-layout-seg" class="settings-theme-seg">
+              <button class="settings-theme-opt active" data-desktop-layout-opt="full" type="button" title="横屏题目、选项与解析从上到下平铺">
+                <span>专注纵向</span>
+              </button>
+              <button class="settings-theme-opt" data-desktop-layout-opt="split-analysis" type="button" title="横屏左侧展示题目与选项，右侧常驻展示答案与解析">
+                <span>左题选·右解析</span>
+              </button>
+              <button class="settings-theme-opt" data-desktop-layout-opt="split-options" type="button" title="横屏左侧展示题干，右侧放置选项与解析">
+                <span>左题目·右选解</span>
+              </button>
+              <button class="settings-theme-opt" data-desktop-layout-opt="portrait" type="button" title="竖屏单栏阅读排版，平板自动切竖屏">
+                <span>竖屏样式</span>
+              </button>
+            </div>
+            <div id="screen-orientation-settings-group" class="layout-orientation-sub">
+              <div class="drawer-toggle-desc" style="margin: 10px 0 6px;">屏幕方向（平板默认横屏，与竖屏样式自动联动）</div>
+              <div id="settings-orientation-seg" class="settings-theme-seg">
+                <button class="settings-theme-opt" data-orientation-opt="landscape" type="button" title="固定横屏：宽屏双栏全览，手持时坚决不乱旋转">
+                  <svg class="ic" aria-hidden="true"><use href="#i-screen-landscape"></use></svg>
+                  <span>固定横屏</span>
+                </button>
+                <button class="settings-theme-opt" data-orientation-opt="portrait" type="button" title="固定竖屏：纯净竖版阅读，手持时坚决不乱旋转">
+                  <svg class="ic" aria-hidden="true"><use href="#i-screen-portrait"></use></svg>
+                  <span>固定竖屏</span>
+                </button>
+                <button class="settings-theme-opt" data-orientation-opt="auto" type="button" title="自动旋转：随平板重力传感器自动切换">
+                  <svg class="ic" aria-hidden="true"><use href="#i-screen-auto"></use></svg>
+                  <span>自动旋转</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="drawer-group">
+            <div class="font-rheostat-section-head">
+              <div class="drawer-section-title" style="margin-bottom: 0;">字体大小（独立滑动调节）</div>
+              <button id="font-scale-reset-btn" class="font-rheostat-reset-btn" type="button" title="将题目、选项、解析、题目汉译全部恢复为 115% 标准字号">恢复默认</button>
+            </div>
+            <div class="font-live-sample" id="font-live-sample">
+              <strong>阅读设备维护记录时，哪一项能够帮助我们判断下次检查的时间？</strong>
+              <span>A　Check the maintenance schedule regularly.</span>
+              <small>译文　定期核对维护计划。</small>
+              <p>解析　对照计划和上次记录，确认下次检查日期。</p>
+            </div>
+            <div class="font-rheostat-list">
+              <div class="font-rheostat-item">
+                <div class="font-rheostat-head">
+                  <span class="font-rheostat-label">题目字号</span>
+                  <span class="font-rheostat-val" id="font-val-question">115%</span>
+                </div>
+                <div class="font-rheostat-track-wrap">
+                  <span class="rheostat-end-mark">A-</span>
+                  <input type="range" id="font-slider-question" class="font-rheostat-slider" data-font-target="question" min="0.75" max="2.20" step="0.05" value="1.15" aria-label="题目字号滑动调节">
+                  <span class="rheostat-end-mark rheostat-end-lg">A+</span>
+                </div>
+              </div>
+              <div class="font-rheostat-item">
+                <div class="font-rheostat-head">
+                  <span class="font-rheostat-label">选项字号</span>
+                  <span class="font-rheostat-val" id="font-val-option">115%</span>
+                </div>
+                <div class="font-rheostat-track-wrap">
+                  <span class="rheostat-end-mark">A-</span>
+                  <input type="range" id="font-slider-option" class="font-rheostat-slider" data-font-target="option" min="0.75" max="2.20" step="0.05" value="1.15" aria-label="选项字号滑动调节">
+                  <span class="rheostat-end-mark rheostat-end-lg">A+</span>
+                </div>
+              </div>
+              <div class="font-rheostat-item">
+                <div class="font-rheostat-head">
+                  <span class="font-rheostat-label">解析字号 <span class="font-rheostat-sub">(含 AI / 笔记)</span></span>
+                  <span class="font-rheostat-val" id="font-val-analysis">115%</span>
+                </div>
+                <div class="font-rheostat-track-wrap">
+                  <span class="rheostat-end-mark">A-</span>
+                  <input type="range" id="font-slider-analysis" class="font-rheostat-slider" data-font-target="analysis" min="0.75" max="2.20" step="0.05" value="1.15" aria-label="解析字号滑动调节">
+                  <span class="rheostat-end-mark rheostat-end-lg">A+</span>
+                </div>
+              </div>
+              <div class="font-rheostat-item">
+                <div class="font-rheostat-head">
+                  <span class="font-rheostat-label">题目汉译字号 <span class="font-rheostat-sub">(英文题译文)</span></span>
+                  <span class="font-rheostat-val" id="font-val-translation">115%</span>
+                </div>
+                <div class="font-rheostat-track-wrap">
+                  <span class="rheostat-end-mark">A-</span>
+                  <input type="range" id="font-slider-translation" class="font-rheostat-slider" data-font-target="translation" min="0.75" max="2.20" step="0.05" value="1.15" aria-label="题目汉译字号滑动调节">
+                  <span class="rheostat-end-mark rheostat-end-lg">A+</span>
+                </div>
+              </div>
+            </div>
+            <div id="content-font-preview" class="content-font-preview" aria-label="实时字号样张">
+              <strong class="font-preview-stem">船舶航行中，如何保持稳定工况？</strong>
+              <span class="font-preview-option">A · 关注运行参数与负载变化</span>
+              <small class="font-preview-analysis">解析：结合实际条件，理解每个选项。</small>
+            </div>
+            <div class="speech-rate-group content-font-group" style="margin-top: 10px;">
+              <button class="speech-rate-btn" data-content-font="0.88" data-analysis-font="0.88" type="button" title="一键将题目、选项、解析、题目汉译全部设为小号（88%）">
+                <span class="speech-rate-name">全设小</span>
+                <span class="speech-rate-desc">88%</span>
+              </button>
+              <button class="speech-rate-btn" data-content-font="1.15" data-analysis-font="1.15" type="button" title="一键将题目、选项、解析、题目汉译全部设为标准（115%）">
+                <span class="speech-rate-name">全设标准</span>
+                <span class="speech-rate-desc">115%</span>
+              </button>
+              <button class="speech-rate-btn" data-content-font="1.55" data-analysis-font="1.55" type="button" title="一键将题目、选项、解析、题目汉译全部设为大号（155%）">
+                <span class="speech-rate-name">全设大</span>
+                <span class="speech-rate-desc">155%</span>
+              </button>
+              <button class="speech-rate-btn" data-content-font="2.05" data-analysis-font="2.05" type="button" title="一键将题目、选项、解析、题目汉译全部设为特大（205%）">
+                <span class="speech-rate-name">全设特大</span>
+                <span class="speech-rate-desc">205%</span>
+              </button>
+            </div>
+          </div>
+          <div class="drawer-group" id="settings-ui-edition">
+            <div class="drawer-section-title">界面样式</div>
+            <div class="v4-edition-switch" role="group" aria-label="界面样式">
+              <button type="button" data-ui-edition-choice="classic" aria-pressed="false">经典样式</button>
+              <button type="button" data-ui-edition-choice="spatial" aria-pressed="true">空间样式 · V5</button>
+            </div>
+            <div class="v4-only v5-skin-group">
+              <div class="drawer-section-title v5-skin-title">空间材质风格</div>
+              <div class="v4-edition-switch" role="group" aria-label="空间材质风格">
+                <button type="button" data-ui-skin-choice="liquid" aria-pressed="true">液态光学</button>
+                <button type="button" data-ui-skin-choice="linear" aria-pressed="false">线性精密</button>
+                <button type="button" data-ui-skin-choice="porcelain" aria-pressed="false">暖瓷书卷</button>
+              </div>
+            </div>
+            <p class="settings-action-desc">随时切换，自动记住你的选择。</p>
+          </div>
+          <div class="drawer-group desktop-only-group" id="settings-shortcuts-group">
+            <div class="drawer-section-title">键盘快捷键（电脑端专属）</div>
+            <div class="settings-action-list">
+              <button id="settings-act-shortcuts" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-keyboard"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">自定义键盘快捷键</span>
+                  <span class="settings-action-desc">点击键帽录制个性化键位，冲突确认后替换，支持恢复默认</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-category">
+          <h3 class="abyss-settings-cat">数据与关于</h3>
+          <div class="drawer-group">
+            <div class="drawer-section-title">备份与同步</div>
+            <div class="settings-action-list">
+              <button id="settings-act-lan-sync" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-rotate"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">热点 / 局域网双机同步</span>
+                  <span class="settings-action-desc">手机开热点或连同一 Wi-Fi，免流量双向智能融合</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-act-export" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">导出学习记录备份</span>
+                  <span class="settings-action-desc">答题 / 错题 / 收藏 / 生词本 / 模考历史</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-act-import" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">导入学习记录备份</span>
+                  <span class="settings-action-desc">换机或清缓存后一键恢复进度</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-act-recovery" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">数据与恢复</span>
+                  <span class="settings-action-desc">核对同步明细、管理恢复副本与笔记冲突</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-act-diag" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">导出诊断信息</span>
+                  <span class="settings-action-desc">最近 200 条错误记录，排查问题用</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-act-reset" class="settings-action-item danger" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">重置题目与进度</span>
+                  <span class="settings-action-desc">清空章节 / 题库 / 全部历史记录</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+            </div>
+          </div>
+          <div class="drawer-group">
+            <div class="drawer-section-title">题库记录管理</div>
+            <div class="settings-action-list">
+              <button id="settings-act-redo" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-rotate"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">重做当前题目</span>
+                  <span class="settings-action-desc">清除本题作答，立即重新作答</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-act-clear-wrong" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-x-circle"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">清空当前题库错题本</span>
+                  <span class="settings-action-desc">仅清空错题记录，保留进度与收藏</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+            </div>
+          </div>
+          <div class="drawer-group">
+            <div class="drawer-section-title">学习统计</div>
+            <div class="settings-action-list">
+              <button id="settings-act-stats" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-flame"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">学习统计与打卡</span>
+                  <span class="settings-action-desc">连续打卡 · 每日目标 · 近期正确率趋势</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+            </div>
+          </div>
+          <div class="drawer-group">
+            <div class="drawer-section-title">关于</div>
+            <div class="settings-action-list">
+              <button id="settings-act-update" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">软件更新 / 导入更新包 <span id="settings-update-badge" class="au-new-badge" style="display:none;">NEW</span></span>
+                  <span class="settings-action-desc" id="settings-act-update-desc">检查最新版本或导入 .qsup / 安装包自动解析升级</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-act-onboarding" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-spark"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">新手引导</span>
+                  <span class="settings-action-desc">三步上手：选范围 · 刷题模式 · 模考与统计</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-act-notice" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-file"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">使用须知与免责声明</span>
+                  <span class="settings-action-desc">防扩散告知 · 离线隐私保障 · 免责条款</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-category">
+          <h3 class="abyss-settings-cat">刷题自定义</h3>
+          <div class="drawer-group">
+            <div class="drawer-section-title">刷题界面</div>
+            <fieldset id="practice-display-presets" class="settings-theme-seg" aria-label="界面预设">
+              <button class="settings-theme-opt" type="button" data-display-preset="standard" aria-pressed="false">标准</button>
+              <button class="settings-theme-opt" type="button" data-display-preset="compact" aria-pressed="false">简洁</button>
+            </fieldset>
+            <div id="practice-display-options">
+              <label><input type="checkbox" data-practice-display="type" checked>题型</label>
+              <label><input type="checkbox" data-practice-display="number" checked>题号</label>
+              <label><input type="checkbox" data-practice-display="wrongCount" checked>累计错题次数</label>
+              <label><input type="checkbox" data-practice-display="logo" checked>题库图标</label>
+              <label><input type="checkbox" data-practice-display="recite" checked>背题入口</label>
+              <label class="practice-display-select">
+                答题结果
+                <select data-practice-display="result">
+                  <option value="all">答对和答错</option>
+                  <option value="wrong">仅答错</option>
+                  <option value="none">隐藏结果文字</option>
+                </select>
+              </label>
+              <label class="practice-display-select">
+                答案摘要
+                <select data-practice-display="answer">
+                  <option value="all">全部题型</option>
+                  <option value="multi">仅多选与不定项</option>
+                  <option value="none">隐藏摘要</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="drawer-group">
+            <div class="drawer-section-title">刷题工具</div>
+            <div id="practice-tool-choices"></div>
+            <div class="practice-tool-settings-actions">
+              <button id="practice-tools-clear" class="secondary-btn" type="button">全部取消</button>
+              <button id="practice-tools-reset" class="secondary-btn" type="button">恢复默认</button>
+            </div>
+          </div>
+          <div class="drawer-group">
+            <div class="drawer-section-title">答对自动下一题</div>
+            <label class="practice-layout-toggle"><input id="settings-auto-next" type="checkbox" aria-describedby="study-settings-auto-scope">默认开启自动下一题</label>
+            <div class="drawer-toggle-desc" id="study-settings-auto-scope">长期设置。临时调整可在练习工具里选择「本轮设置」。</div>
+          </div>
+          <div class="drawer-group">
+            <div class="drawer-section-title">顶部工具栏</div>
+            <label class="practice-layout-toggle"><input id="practice-header-autohide" type="checkbox">默认收起，触碰顶部展开（取消勾选则固定）</label>
+          </div>
+          <div class="drawer-group">
+            <div class="drawer-section-title">底栏自定义</div>
+            <label class="practice-layout-toggle"><input id="practice-dock-custom" type="checkbox">固定并自定义中间三个按钮</label>
+            <div class="drawer-toggle-desc">开启后中间三键位置固定不变，便于盲按刷题；关闭时答完题会自动切为「重做 / 收藏」。</div>
+            <div id="practice-dock-options" hidden>
+              <output id="practice-dock-preview" aria-label="底栏预览"></output>
+              <div id="practice-dock-slots"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 重置选项模态弹窗（仅清除类动作，导出/导入/须知统一在设置中心） ================= -->
+  <!-- ================= ⌨️ 键盘快捷键指南弹窗 ================= -->
+  <!-- ================= 📸 精致错题卡片导出弹窗 ================= -->
+  <div id="wrong-card-modal" class="modal-overlay fullpage-modal">
+    <div class="modal-dialog wrong-card-dialog">
+      <div class="modal-header wrong-card-header">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <svg class="ic" style="color:var(--primary);" aria-hidden="true"><use href="#i-camera"></use></svg>
+          <h3 style="margin:0;">精致错题卡片</h3>
+        </div>
+        <p>高清考点排版 · 可长按保存、分享群聊或打印温习</p>
+      </div>
+      <div class="wrong-card-preview-container">
+        <div id="wrong-card-loading" class="wrong-card-loading">正在绘制高清卡片...</div>
+        <canvas id="wrong-card-canvas" class="wrong-card-canvas" style="display:none;"></canvas>
+        <img id="wrong-card-img" class="wrong-card-canvas" style="display:none;" alt="错题卡片 (手机端可长按保存到相册)">
+      </div>
+      <div class="modal-actions wrong-card-actions">
+        <button id="wrong-card-copy-btn" class="modal-cancel-btn" type="button">
+          <svg class="ic" aria-hidden="true"><use href="#i-clipboard"></use></svg>
+          <span>复制图片</span>
+        </button>
+        <button id="wrong-card-download-btn" class="primary-btn" type="button">
+          <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
+          <span>保存图片</span>
+        </button>
+        <button id="wrong-card-close-btn" class="modal-cancel-btn" type="button">关闭</button>
+      </div>
+    </div>
+  </div>
+
+<div id="keyboard-modal" class="modal-overlay">
+    <div class="modal-dialog keyboard-dialog">
+      <div class="modal-header keyboard-modal-header">
+        <div class="keyboard-modal-title-row">
+          <h3 class="modal-title-with-ic"><svg class="ic" aria-hidden="true"><use href="#i-keyboard"></use></svg><span>键盘快捷键设置</span></h3>
+          <button id="keyboard-reset-defaults-btn" class="keyboard-reset-btn" type="button" title="将全部快捷键恢复为出厂默认">↺ 恢复默认</button>
+        </div>
+        <p id="keyboard-modal-subtitle">电脑端专属 · 点击任意右侧键帽后按下新按键即可重新绑定（按 Esc 取消录制）</p>
+      </div>
+      <div id="keyboard-shortcuts-grid" class="keyboard-shortcuts-grid"></div>
+      <div class="modal-actions keyboard-modal-footer" style="padding: 12px 18px 18px;">
+        <span class="keyboard-fixed-tip">固定系统键：<kbd>Esc</kbd> 关闭弹窗/退出沉浸</span>
+        <button id="keyboard-modal-close" class="primary-btn">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="reset-modal" class="modal-overlay">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3>清空做题进度</h3>
+        <p>请选择需要清空的范围：</p>
+      </div>
+      <div class="modal-options-list">
+        <div id="reset-opt-single" class="modal-option-btn">
+          <div class="modal-option-title">
+            <svg class="ic" aria-hidden="true"><use href="#i-rotate"></use></svg>
+            <span>重做当前题目</span>
+          </div>
+          <div class="modal-option-desc">仅清除当前正在查看题目的作答，立即重新做本题</div>
+        </div>
+        <div id="reset-opt-clear-wrong" class="modal-option-btn">
+          <div class="modal-option-title" style="color: var(--error);">
+            <svg class="ic" aria-hidden="true"><use href="#i-x-circle"></use></svg>
+            <span>单独清空当前题库错题本</span>
+          </div>
+          <div class="modal-option-desc">仅清空所有错题记录与做错次数，保留已做对题目的练习进度与收藏</div>
+        </div>
+        <div id="reset-opt-scope" class="modal-option-btn">
+          <div class="modal-option-title">
+            <svg class="ic" aria-hidden="true"><use href="#i-grid"></use></svg>
+            <span>清空当前所选章节记录</span>
+          </div>
+          <div class="modal-option-desc">清空当前大章或小节的答题记录，保留其他章节</div>
+        </div>
+        <div id="reset-opt-bank" class="modal-option-btn">
+          <div class="modal-option-title">
+            <svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>
+            <span>清空当前题库所有记录</span>
+          </div>
+          <div class="modal-option-desc">清空当前整个题库所有章节的作答与错题数据</div>
+        </div>
+        <div id="reset-opt-all" class="modal-option-btn danger">
+          <div class="modal-option-title" style="color: var(--error);">
+            <svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg>
+            <span>清空所有题库全部历史</span>
+          </div>
+          <div class="modal-option-desc">恢复全新初始状态，所有题库答题记录与学习统计清零</div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="reset-modal-cancel" class="modal-cancel-btn">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 💾 学习记录导出弹窗 ================= -->
+  <div id="backup-export-modal" class="modal-overlay fullpage-modal">
+    <div class="modal-dialog backup-dialog">
+      <div class="modal-header">
+        <h3>导出学习记录</h3>
+        <p>备份包含全部题库的答题记录、错题、收藏、模考历史与生词本</p>
+      </div>
+      <div id="backup-export-stats" class="backup-stats"></div>
+      <div class="backup-field">
+        <div class="backup-field-label">备份数据（JSON）</div>
+        <textarea id="backup-export-text" class="backup-textarea" readonly></textarea>
+      </div>
+      <div class="backup-hint">支持下载轻量压缩包（.qsbak）或明文 JSON；苹果/安卓端均可保存至「文件」并传给电脑智能融合，也可点击「复制 JSON」留存备忘录。</div>
+      <div class="modal-actions backup-actions">
+        <button id="backup-export-close" class="modal-cancel-btn" type="button">关闭</button>
+        <button id="backup-export-qsbak" class="modal-cancel-btn" type="button">下载压缩包 (.qsbak · 瘦身80%+)</button>
+        <button id="backup-export-download" class="modal-cancel-btn" type="button">下载 JSON</button>
+        <button id="backup-export-copy" class="primary-btn" type="button">复制 JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 💾 学习记录导入弹窗 ================= -->
+  <div id="backup-import-modal" class="modal-overlay fullpage-modal">
+    <div class="modal-dialog backup-dialog">
+      <div class="modal-header">
+        <h3>导入学习记录</h3>
+        <p>默认采用「智能融合」保留双端进度；如需完全替换可切为「完全覆盖」</p>
+      </div>
+      <div class="backup-mode-seg" role="group" aria-label="导入模式">
+        <button id="backup-mode-merge" class="backup-mode-btn active" type="button">智能融合（推荐，合并双端进度）</button>
+        <button id="backup-mode-overwrite" class="backup-mode-btn" type="button">完全覆盖</button>
+      </div>
+      <div class="backup-field">
+        <div class="backup-field-label-row">
+          <div class="backup-field-label">备份数据（JSON）</div>
+          <div class="backup-text-tools">
+            <button id="backup-import-select-all" class="backup-tool-btn" type="button">全选</button>
+            <button id="backup-import-copy" class="backup-tool-btn" type="button">复制</button>
+            <button id="backup-import-paste" class="backup-tool-btn" type="button">粘贴</button>
+            <button id="backup-import-clear" class="backup-tool-btn danger" type="button">清空</button>
+          </div>
+        </div>
+
+        <textarea id="backup-import-text" class="backup-textarea" placeholder="在此粘贴之前导出的备份 JSON..."></textarea>
+      </div>
+      <div class="backup-import-row">
+        <input type="file" id="backup-file-input" accept=".json,.qsbak,application/json,application/gzip,application/octet-stream" style="display: none;">
+        <button id="backup-select-file-btn" class="backup-file-btn" type="button">选择备份文件 (.json/.qsbak)</button>
+        <span id="backup-import-status" class="backup-import-status"></span>
+      </div>
+      <div class="modal-actions backup-actions">
+        <button id="backup-import-close" class="modal-cancel-btn" type="button">取消</button>
+        <button id="backup-import-confirm" class="primary-btn" type="button" disabled>校验并导入</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 多端同步与备份中心弹窗 ================= -->
+  <div id="lan-sync-modal" class="modal-overlay fullpage-modal">
+    <div class="modal-dialog backup-dialog">
+      <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div>
+          <h3 style="margin:0;">多端同步与备份中心</h3>
+          <p style="margin:2px 0 0;">选择最适合当前场景的同步方式，清晰标明同步范围</p>
+        </div>
+        <button id="lan-sync-top-close" class="close-btn" type="button" title="关闭" aria-label="关闭">
+          <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+
+      <div class="lan-sync-full-body">
+        <!-- 三卡片同步总览入口 -->
+        <div class="sync-center-cards" role="group" aria-label="同步方式快捷入口">
+          <button id="sync-card-lan" class="sync-center-card is-active" type="button">
+            <span class="sync-card-ic"><svg class="ic" aria-hidden="true"><use href="#i-rotate"></use></svg></span>
+            <span class="sync-card-main">
+              <strong>附近设备直连</strong>
+              <small>热点 / 同 Wi-Fi 一键融合</small>
+              <span class="sync-card-scope">全量记录 · 零流量</span>
+            </span>
+          </button>
+          <button id="sync-card-webdav" class="sync-center-card" type="button">
+            <span class="sync-card-ic"><svg class="ic" aria-hidden="true"><use href="#i-cloud"></use></svg></span>
+            <span class="sync-card-main">
+              <strong>WebDAV 自动同步</strong>
+              <small>坚果云 / Nextcloud / AList</small>
+              <span class="sync-card-scope">跨网增量 · 自动同步</span>
+            </span>
+          </button>
+          <button id="sync-card-file" class="sync-center-card" type="button">
+            <span class="sync-card-ic"><svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg></span>
+            <span class="sync-card-main">
+              <strong>文件备份 (.qsbak)</strong>
+              <small>导出/导入离线学习档案</small>
+              <span class="sync-card-scope">跨平台通用 · 随时留档</span>
+            </span>
+          </button>
+        </div>
+
+        <p class="backup-hint">均同步已保存的作答、笔记、个人讲解、生词与练习位置；题库包与在考草稿不传输。同步后可在「设置 → 数据与恢复」核对明细。</p>
+        <!-- 主视区：一键自动同步雷达大按钮 + 双向设备确认卡片 -->
+        <div class="lan-quick-hero">
+          <span id="lan-quick-device-pill" class="lan-quick-device-pill">本机：检测中…</span>
+          <button id="lan-sync-quick-btn" class="lan-radar-btn" type="button">
+            <span class="lan-radar-icon" aria-hidden="true"><svg class="ic" aria-hidden="true"><use href="#i-rotate"></use></svg></span>
+            <span id="lan-sync-quick-btn-text">一键自动同步</span>
+          </button>
+          <div id="lan-sync-quick-status" class="lan-quick-log">两台设备同时点击上方按钮，自动探测并双向全量融合：做题记录、错题收藏、生词本、笔记与打卡统计</div>
+
+          <!-- 双向连接确认卡片（收到对方设备握手请求时展示） -->
+          <div id="lan-quick-confirm-card" class="lan-confirm-card" style="display: none;">
+            <div id="lan-quick-confirm-title" class="lan-confirm-title">发现设备请求与本机全量同步学习数据</div>
+            <div class="lan-confirm-actions">
+              <button id="lan-quick-confirm-deny" class="modal-cancel-btn" type="button">拒绝</button>
+              <button id="lan-quick-confirm-allow" class="primary-btn" type="button">允许同步</button>
+            </div>
+          </div>
+
+          <!-- 苹果 / 纯网页端专属：通过电脑局域网中转页 (/sync) 与 .qsbak 文件双向互传 -->
+          <div id="lan-web-apple-guide" class="lan-web-apple-guide" style="display: none;">
+            <div class="lan-web-apple-title">苹果端 / 网页版与 Windows 电脑互传指南</div>
+            <div class="lan-web-apple-desc">请先在电脑双击“启动题库服务器.bat”，保持窗口开启，再填电脑 IP:8777 打开互传页。软件生成配对码时显示的地址用于 App 直接连接，不能填在这里。互传页支持上传或下载学习记录，再回到刷题壳智能融合导入。</div>
+            <div class="lan-web-apple-row">
+              <input id="lan-web-server-input" class="lan-sync-input" type="text" placeholder="输入电脑局域网地址，例如 192.168.1.8:8777" autocomplete="off">
+            </div>
+            <div class="lan-web-apple-actions">
+              <button id="lan-web-open-sync-btn" class="primary-btn" type="button">打开局域网互传页 (/sync)</button>
+              <button id="lan-web-export-qsbak-btn" class="modal-cancel-btn" type="button">下载 .qsbak 压缩备份</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 底部折叠区：高级 / 手动 4 位配对码 & 云端异地同步 -->
+        <details id="lan-sync-advanced-details" class="lan-advanced-details">
+          <summary><svg class="ic" aria-hidden="true"><use href="#i-sliders"></use></svg><span>手动配对码、云端同步与 WebDAV 配置</span></summary>
+          <div class="lan-advanced-inner">
+            <div class="lan-sync-tip" style="margin-top:12px;">
+              <b>零流量连接指引</b>：① 一台手机打开<b>【个人热点】</b>，另一台手机/平板/电脑连上该热点（信号直连最稳）；② 或两台设备连在同一个 Wi-Fi 下。
+            </div>
+            <div class="lan-sync-tabs" role="tablist">
+              <button id="lan-sync-tab-host" class="lan-sync-tab active" type="button">生成配对码（主机）</button>
+              <button id="lan-sync-tab-join" class="lan-sync-tab" type="button">输入配对码（连接方）</button>
+              <button id="lan-sync-tab-cloud" class="lan-sync-tab" type="button">云端异地同步</button>
+              <button id="lan-sync-tab-webdav" class="lan-sync-tab" type="button">WebDAV 无感同步</button>
+            </div>
+
+            <div id="lan-sync-host-pane">
+              <div class="lan-sync-pin-card">
+                <div class="lan-sync-pin-label">4 位同步配对码（10 分钟内有效）</div>
+                <div id="lan-sync-pin-box" class="lan-sync-pin-display" role="status" aria-label="配对码未生成"><span class="lan-otp-cell">—</span><span class="lan-otp-cell">—</span><span class="lan-otp-cell">—</span><span class="lan-otp-cell">—</span></div>
+                <div id="lan-sync-host-addr" class="lan-sync-host-addr">点击下方按钮启动本机同步服务</div>
+              </div>
+              <div id="lan-sync-host-status" class="lan-sync-status">启动后请在另一台设备点击「输入配对码」即可双向融合</div>
+              <div class="modal-actions backup-actions">
+                <button id="lan-sync-host-close" class="modal-cancel-btn" type="button">关闭</button>
+                <button id="lan-sync-host-stop" class="modal-cancel-btn" type="button" style="display: none;">停止服务</button>
+                <button id="lan-sync-host-start" class="primary-btn" type="button">生成配对码</button>
+              </div>
+            </div>
+
+            <div id="lan-sync-join-pane" style="display: none;">
+              <div class="lan-sync-field">
+                <label for="lan-sync-join-pin">对方显示的 4 位配对码</label>
+                <div class="lan-otp-entry"><div class="lan-otp-visual" aria-hidden="true"><span class="lan-otp-cell">—</span><span class="lan-otp-cell">—</span><span class="lan-otp-cell">—</span><span class="lan-otp-cell">—</span></div><input id="lan-sync-join-pin" class="lan-sync-input pin-input" type="tel" maxlength="4" inputmode="numeric" placeholder="例如 4829" autocomplete="one-time-code" aria-label="对方显示的四位数字配对码"></div>
+              </div>
+              <div class="lan-sync-field">
+                <label for="lan-sync-join-addr">对方地址（开热点可留空自动查找；连同一路由器也可手动填入对方提示的地址）</label>
+                <input id="lan-sync-join-addr" class="lan-sync-input" type="text" placeholder="留空自动搜索，或填如 192.168.43.1:28795" autocomplete="off">
+              </div>
+              <div id="lan-sync-join-status" class="lan-sync-status"></div>
+              <div class="modal-actions backup-actions">
+                <button id="lan-sync-join-close" class="modal-cancel-btn" type="button">取消</button>
+                <button id="lan-sync-join-btn" class="primary-btn" type="button">立即双向智能融合</button>
+              </div>
+            </div>
+
+            <div id="lan-sync-cloud-pane" style="display: none;">
+              <div class="lan-sync-field">
+                <label for="cloud-sync-server-url">同步服务器地址（默认复用激活服务器，也可自建填内网/公网地址）</label>
+                <input id="cloud-sync-server-url" class="lan-sync-input" type="url" placeholder="https://act.example.com 或 http://127.0.0.1:8791" autocomplete="off">
+              </div>
+              <div class="lan-sync-field">
+                <label for="cloud-sync-key-input">多机共享同步口令（跨设备互传必填，需 ≥6 位；留空则仅绑当前激活码）</label>
+                <div style="display:flex; gap:8px; align-items:center;">
+                  <input id="cloud-sync-key-input" class="lan-sync-input" type="text" placeholder="例如：MY-SYNC-8826（两台设备填同一口令）" autocomplete="off" style="flex:1;">
+                  <button id="cloud-sync-key-gen-btn" class="modal-cancel-btn" type="button" style="white-space:nowrap; padding:8px 10px;">生成口令</button>
+                </div>
+              </div>
+              <div id="lan-sync-cloud-status" class="lan-sync-status">仅上传做题进度、错题统计、笔记与生词（自动略过原图，单包上限 2 MB）</div>
+              <div class="modal-actions backup-actions" style="flex-wrap:wrap; gap:8px;">
+                <button id="cloud-sync-close-btn" class="modal-cancel-btn" type="button">关闭</button>
+                <button id="cloud-sync-pull-btn" class="modal-cancel-btn" type="button">从云端拉取合并</button>
+                <button id="cloud-sync-push-btn" class="modal-cancel-btn" type="button">上传进度</button>
+                <button id="cloud-sync-two-way-btn" class="primary-btn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-cloud"></use></svg><span>一键双向智能同步</span></button>
+              </div>
+            </div>
+
+            <div id="lan-sync-webdav-pane" style="display: none;">
+              <div class="lan-sync-field">
+                <label for="webdav-preset-select">网盘服务商预设（按题库分片增量同步，改动才传）</label>
+                <div class="v4-webdav-presets v4-only" role="group" aria-label="WebDAV 服务商快选">
+                  <button type="button" data-webdav-preset="jianguoyun">坚果云</button>
+                  <button type="button" data-webdav-preset="alist">Alist</button>
+                  <button type="button" data-webdav-preset="nextcloud">Nextcloud</button>
+                  <button type="button" data-webdav-preset="custom">自定义</button>
+                </div>
+                <ol class="v4-webdav-diagnostics v4-only" aria-label="连接诊断" aria-live="polite">
+                  <li data-webdav-step="0">① 连通地址<span>待测试</span></li>
+                  <li data-webdav-step="1">② 账号鉴权<span>待测试</span></li>
+                  <li data-webdav-step="2">③ 目录读写<span>待测试</span></li>
+                </ol>
+                <select id="webdav-preset-select" class="lan-sync-input">
+                  <option value="jianguoyun">坚果云 WebDAV（推荐）</option>
+                  <option value="nextcloud">Nextcloud / OwnCloud</option>
+                  <option value="alist">AList / OpenList 聚合网盘</option>
+                  <option value="custom">自定义标准 WebDAV</option>
+                </select>
+                <div id="webdav-preset-hint" class="webdav-preset-hint">坚果云请使用网页端「账户信息 → 安全选项 → 第三方应用管理」生成的专用应用密码。</div>
+              </div>
+              <div class="lan-sync-field">
+                <label for="webdav-server-url">WebDAV 服务器地址</label>
+                <input id="webdav-server-url" class="lan-sync-input" type="url" placeholder="https://dav.jianguoyun.com/dav/" autocomplete="off">
+              </div>
+              <div class="webdav-cred-grid">
+                <div class="lan-sync-field">
+                  <label for="webdav-username">账号 / 用户名</label>
+                  <input id="webdav-username" class="lan-sync-input" type="text" placeholder="例如邮箱或用户名" autocomplete="off">
+                </div>
+                <div class="lan-sync-field">
+                  <label for="webdav-password">应用密码（仅存本机，不进备份）</label>
+                  <div class="webdav-pass-row">
+                    <input id="webdav-password" class="lan-sync-input" type="password" placeholder="粘贴第三方应用密码" autocomplete="off">
+                    <button id="webdav-pass-toggle" class="modal-cancel-btn" type="button">显示</button>
+                  </div>
+                </div>
+              </div>
+              <div class="webdav-meta-row">
+                <div class="lan-sync-field" style="flex:1; margin:0;">
+                  <label for="webdav-remote-dir">远端同步目录名</label>
+                  <input id="webdav-remote-dir" class="lan-sync-input" type="text" placeholder="QuizShellSync" value="QuizShellSync" autocomplete="off">
+                </div>
+                <label class="webdav-switch-row" for="webdav-autosync-toggle">
+                  <input id="webdav-autosync-toggle" type="checkbox" checked>
+                  <span>后台无感自动增量同步</span>
+                </label>
+              </div>
+              <div id="lan-sync-webdav-status" class="lan-sync-status">支持坚果云 / Nextcloud / AList：按题库分片比对哈希，无改动 0 流量跳过，有改动后台静默增量同步</div>
+              <div class="modal-actions backup-actions" style="flex-wrap:wrap; gap:8px;">
+                <button id="webdav-close-btn" class="modal-cancel-btn" type="button">关闭</button>
+                <button id="webdav-test-btn" class="modal-cancel-btn" type="button">测试连接</button>
+                <button id="webdav-save-btn" class="modal-cancel-btn" type="button">保存配置</button>
+                <button id="webdav-sync-now-btn" class="primary-btn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-rotate"></use></svg><span>立即增量同步</span></button>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ⏱️ 全真模拟考试组卷设置与模考记录弹窗 ================= -->
+  <div id="exam-setup-modal" class="modal-overlay fullpage-modal" role="dialog" aria-modal="true" aria-labelledby="exam-setup-title">
+    <div class="modal-dialog exam-setup-dialog">
+      <div class="modal-header exam-setup-hero">
+        <div class="exam-setup-hero-top">
+          <div>
+            <h3 id="exam-setup-title">全真模拟考试</h3>
+          </div>
+          <button id="exam-setup-close-btn" class="exam-setup-close-btn" type="button" aria-label="关闭弹窗">
+            <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div id="exam-setup-tabs" class="abyss-exam-tabs" role="tablist" aria-label="模考">
+          <button type="button" class="abyss-exam-tab active" id="exam-tab-setup" data-exam-tab="setup" role="tab" aria-selected="true" aria-controls="exam-setup-tab-setup">发起模考</button>
+          <button type="button" class="abyss-exam-tab" id="exam-tab-history" data-exam-tab="history" role="tab" aria-selected="false" aria-controls="exam-setup-tab-history" tabindex="-1">模考记录 <span id="exam-history-count-badge" class="abyss-exam-tab-badge" style="display: none;">0</span></button>
+        </div>
+      </div>
+
+      <div id="exam-setup-tab-setup" class="modal-options-list exam-setup-body" role="tabpanel" aria-labelledby="exam-tab-setup">
+        <div id="exam-draft-banner" class="exam-draft-banner" style="display: none;">
+          <div class="exam-draft-info">
+            <div class="exam-draft-title">检测到上次未交卷的模考进度</div>
+            <div id="exam-draft-meta" class="exam-draft-meta"></div>
+          </div>
+          <div class="exam-draft-actions">
+            <button id="exam-resume-draft-btn" class="exam-draft-resume-btn" type="button">继续考试</button>
+            <button id="exam-discard-draft-btn" class="exam-draft-discard-btn" type="button">放弃进度</button>
+          </div>
+        </div>
+        <div class="exam-setup-field">
+          <div class="exam-setup-label">抽题范围</div>
+          <div class="exam-chip-row" id="exam-scope-chips">
+            <button class="exam-chip active" data-scope="bank" type="button">全库随机</button>
+            <button class="exam-chip" id="exam-custom-scope-chip" data-scope="custom" type="button">指定章节 (可多选)</button>
+          </div>
+          <div id="exam-chapter-picker" class="exam-chapter-picker" style="display: none;">
+            <div class="exam-chapter-picker-head">
+              <span id="exam-chapter-summary">已选 0 章 · 0 题</span>
+              <div class="exam-chapter-picker-actions">
+                <button id="exam-chapter-select-all" type="button">全选</button>
+                <button id="exam-chapter-clear" type="button">清空</button>
+              </div>
+            </div>
+            <div id="exam-chapter-list" class="exam-chapter-list"></div>
+          </div>
+        </div>
+
+        <div class="exam-setup-field">
+          <div class="exam-setup-label">试卷题量</div>
+          <div class="exam-chip-row" id="exam-count-chips">
+            <button class="exam-chip" data-count="30" type="button">30 题</button>
+            <button class="exam-chip active" data-count="50" type="button">50 题</button>
+            <button class="exam-chip" data-count="100" type="button">100 题</button>
+            <button class="exam-chip" data-count="all" type="button">全部题</button>
+          </div>
+        </div>
+
+        <div class="exam-setup-field">
+          <div class="exam-setup-label">考试时长</div>
+          <div class="exam-chip-row" id="exam-duration-chips">
+            <button class="exam-chip" data-min="30" type="button">30 分钟</button>
+            <button class="exam-chip active" data-min="60" type="button">60 分钟</button>
+            <button class="exam-chip" data-min="90" type="button">90 分钟</button>
+            <button class="exam-chip" data-min="120" type="button">120 分钟</button>
+          </div>
+        </div>
+
+        <div class="exam-setup-field exam-feedback-field">
+          <label class="exam-feedback-option">
+            <input id="exam-instant-feedback" type="checkbox" aria-describedby="exam-instant-feedback-help">
+            <span>逐题显示答案</span>
+          </label>
+          <div id="exam-instant-feedback-help" class="exam-feedback-help">每题确认后锁定作答，并立即显示对错、正确答案和解析。关闭时交卷后统一查看。</div>
+        </div>
+
+        <div class="exam-setup-field">
+          <label class="exam-feedback-option">
+            <input id="exam-auto-next" type="checkbox" aria-describedby="exam-auto-next-help">
+            <span>答对自动下一题</span>
+          </label>
+          <div id="exam-auto-next-help" class="exam-feedback-help">开启后逐题判分，答错停留并显示解析。多选题确认提交后判分。</div>
+        </div>
+
+        <p id="paper-excluded" hidden aria-live="polite"></p>
+        <details id="paper-settings">
+          <summary>章节配额与重复题</summary>
+          <label>组卷方式<select id="paper-mode">
+            <option value="random">按抽题范围随机</option><option value="fixed">每章固定题数</option><option value="ratio">章节比例（%）</option>
+          </select></label>
+          <label>配额来源<select id="paper-source"><option>个人设置</option><option>教师建议</option><option>正式规则（自行录入）</option></select></label>
+          <div id="paper-rows"></div>
+          <label>纳入待核题（按原作业暂判）<input type="checkbox" id="paper-pending"></label>
+          <label>优先避开最近三卷<input type="checkbox" id="paper-avoid" checked></label>
+          <label>保留常错题（错两次及以上）<input type="checkbox" id="paper-keep"></label>
+          <p id="paper-preview" aria-live="polite"></p>
+        </details>
+        <div id="exam-last-result-line"  class="exam-last-result-line" style="display: none;"></div>
+      </div>
+
+      <div id="exam-setup-tab-history" class="modal-options-list exam-history-body" role="tabpanel" aria-labelledby="exam-tab-history" style="display: none;">
+        <div id="exam-history-summary" class="abyss-exam-history-summary"></div>
+        <div id="exam-history-filters" class="abyss-exam-filter-row">
+          <button type="button" class="abyss-exam-filter-chip active" data-history-filter="all">全部记录</button>
+          <button type="button" class="abyss-exam-filter-chip" data-history-filter="hasWrong">含错题</button>
+          <button type="button" class="abyss-exam-filter-chip" data-history-filter="failed">未及格</button>
+        </div>
+        <div id="exam-history-list" class="abyss-exam-history-list"></div>
+      </div>
+
+      <div id="exam-setup-actions" class="modal-actions">
+        <button id="exam-setup-cancel" class="modal-cancel-btn" type="button">取消</button>
+        <button id="exam-setup-start" class="primary-btn" type="button">立即开考</button>
+      </div>
+      <div id="exam-history-actions" class="modal-actions" style="display: none;">
+        <button id="exam-history-close-btn" class="modal-cancel-btn" type="button">关闭</button>
+        <button id="exam-history-new-btn" class="primary-btn" type="button">新建模考</button>
+      </div>
+    </div>
+  </div>
+
+  
+
+  <!-- ================= 二级操作确认弹窗 ================= -->
+  <div id="confirm-modal" class="modal-overlay">
+    <div class="modal-dialog confirm-dialog">
+      <div class="confirm-icon-wrap" id="confirm-icon">
+        <svg class="ic" aria-hidden="true"><use href="#i-alert"></use></svg>
+      </div>
+      <div class="modal-header confirm-header">
+        <h3 id="confirm-title">确认操作</h3>
+        <p id="confirm-message">请确认是否继续此操作？</p>
+      </div>
+      <div class="modal-actions confirm-actions">
+        <button id="confirm-btn-cancel" class="modal-cancel-btn">取消</button>
+        <button id="confirm-btn-ok" class="primary-btn confirm-ok-btn danger">确认</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 高清原理图查看器 ================= -->
+  <div id="image-lightbox-modal" class="image-lightbox-overlay" role="dialog" aria-modal="true">
+    <div class="image-lightbox-header">
+      <div class="lightbox-title-wrap">
+        <span class="lightbox-title-badge">高清原理图</span>
+        <span id="lightbox-zoom-badge" class="lightbox-zoom-badge">100%</span>
+      </div>
+      <div class="lightbox-toolbar">
+        <button id="lightbox-zoom-out" class="lightbox-btn" title="缩小 (-)" aria-label="缩小">
+          <svg class="ic" aria-hidden="true"><use href="#i-zoom-out"></use></svg>
+        </button>
+        <button id="lightbox-zoom-reset" class="lightbox-btn" title="1:1 适应屏幕" aria-label="适应屏幕">
+          <svg class="ic" aria-hidden="true"><use href="#i-reset"></use></svg>
+        </button>
+        <button id="lightbox-zoom-in" class="lightbox-btn" title="放大 (+)" aria-label="放大">
+          <svg class="ic" aria-hidden="true"><use href="#i-zoom-in"></use></svg>
+        </button>
+        <button id="lightbox-pin-btn" class="lightbox-btn lightbox-pin-btn" type="button" title="钉住附图以便边看图边作答">
+          <svg class="ic" aria-hidden="true"><use href="#i-pin"></use></svg>
+          <span>钉住</span>
+        </button>
+        <button id="lightbox-close" class="lightbox-close-btn" title="关闭 (Esc 或 点击背景)" aria-label="关闭">
+          <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="image-lightbox-viewport" class="image-lightbox-viewport">
+      <img id="image-lightbox-img" class="image-lightbox-img" src="" alt="题图大图" draggable="false">
+    </div>
+
+    <div class="lightbox-footer-tip">双击放大 · 双指缩放 · 滚轮缩放 · 拖拽平移</div>
+  </div>
+
+  <!-- ================= 📌 识图题“钉住附图”停靠/浮窗面板 ================= -->
+  <div id="pinned-image-dock" class="pinned-image-dock" style="display: none;" role="region" aria-label="钉住的题目附图">
+    <div id="pinned-image-header" class="pinned-image-header">
+      <div class="pinned-image-title-wrap">
+        <span class="pinned-image-badge"><svg class="ic" aria-hidden="true"><use href="#i-pin"></use></svg><span>钉住附图</span></span>
+        <span id="pinned-img-zoom-badge" class="pinned-img-zoom-badge">100%</span>
+        <div id="pinned-img-nav-group" class="pinned-img-nav-group" style="display: none;">
+          <button id="pinned-img-prev" class="pinned-img-btn" type="button" title="上一张附图">‹</button>
+          <span id="pinned-img-counter" class="pinned-img-counter">1/1</span>
+          <button id="pinned-img-next" class="pinned-img-btn" type="button" title="下一张附图">›</button>
+        </div>
+      </div>
+      <div class="pinned-image-toolbar">
+        <button id="pinned-img-zoom-out" class="pinned-img-btn" type="button" title="缩小">−</button>
+        <button id="pinned-img-zoom-reset" class="pinned-img-btn" type="button" title="还原 1:1">1:1</button>
+        <button id="pinned-img-zoom-in" class="pinned-img-btn" type="button" title="放大">+</button>
+        <button id="pinned-img-size-btn" class="pinned-img-btn" type="button" title="切换停靠高度档位">高度</button>
+        <button id="pinned-img-mode-btn" class="pinned-img-btn" type="button" title="切换顶部吸顶 / 可拖拽浮窗">浮窗</button>
+        <button id="pinned-img-lightbox-btn" class="pinned-img-btn" type="button" title="全屏高清大图查看">大图</button>
+        <button id="pinned-img-close-btn" class="pinned-img-close-btn" type="button" title="取消钉住 (Esc)" aria-label="关闭钉住附图">
+          <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+    </div>
+    <div id="pinned-image-viewport" class="pinned-image-viewport">
+      <img id="pinned-image-img" class="pinned-image-img" src="" alt="钉住的题目附图" draggable="false">
+    </div>
+    <div id="pinned-image-resize-handle" class="pinned-image-resize-handle" title="上下拖动调节附图高度"></div>
+  </div>
+
+  <!-- ================= 英语生词本 ================= -->
+  <div id="vocab-modal-overlay" class="vocab-modal-overlay">
+    <div class="vocab-modal-window">
+      <div class="vocab-modal-header">
+        <div class="vocab-modal-title">
+          <svg class="ic" aria-hidden="true"><use href="#i-book-open"></use></svg>
+          <span>英语生词本</span>
+          <span id="vocab-total-pill" class="vocab-total-pill">0 词</span>
+        </div>
+        <div class="vocab-header-actions">
+          <button id="add-custom-vocab-btn" class="vocab-action-pill" title="手动添加新单词">
+            <svg class="ic" aria-hidden="true"><use href="#i-plus"></use></svg>
+            <span>记新词</span>
+          </button>
+          <button id="close-vocab-modal-btn" class="close-btn" title="关闭生词本">
+            <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="vocab-tabs-nav">
+        <button id="vocab-tab-card-btn" class="vocab-tab-item active" data-tab="card">
+          <svg class="ic" aria-hidden="true"><use href="#i-cards"></use></svg>
+          <span>卡片背诵</span>
+        </button>
+        <button id="vocab-tab-list-btn" class="vocab-tab-item" data-tab="list">
+          <svg class="ic" aria-hidden="true"><use href="#i-layers"></use></svg>
+          <span>我的词库 (<span id="vocab-my-count">0</span>)</span>
+        </button>
+        <button id="vocab-tab-test-btn" class="vocab-tab-item" data-tab="test">
+          <svg class="ic" aria-hidden="true"><use href="#i-zap"></use></svg>
+          <span>自测</span>
+        </button>
+      </div>
+
+      <div class="vocab-modal-body">
+        <div id="vocab-view-card" class="vocab-view-panel active">
+          <div id="vocab-card-box" class="vocab-flashcard-box"></div>
+        </div>
+
+        <div id="vocab-view-list" class="vocab-view-panel">
+          <div class="vocab-search-row">
+            <input type="text" id="vocab-search-input" class="vocab-search-input" placeholder="搜索生词或中文释义...">
+            <button id="vocab-select-mode-btn" class="vocab-action-pill" type="button" title="勾选单词后单独或批量朗读">
+              <svg class="ic" aria-hidden="true"><use href="#i-check"></use></svg>
+              <span>勾选朗读</span>
+            </button>
+            <div class="vocab-filter-group">
+              <button class="vocab-filter-btn active" data-filter="all">全部</button>
+              <button class="vocab-filter-btn" data-filter="unmastered">待背</button>
+              <button class="vocab-filter-btn" data-filter="mastered">已掌握</button>
+            </div>
+          </div>
+          <div class="vocab-toolbar-row">
+            <select id="vocab-sort-select" class="vocab-sort-select" title="排序方式">
+              <option value="added">按加入时间</option>
+              <option value="alpha">按字母 A-Z</option>
+              <option value="mastery">按掌握程度</option>
+              <option value="due">按复习到期</option>
+              <option value="freq">按真题考频</option>
+            </select>
+            <div id="vocab-tag-chip-row" class="vocab-tag-chip-row"></div>
+          </div>
+          <div id="vocab-list-container" class="vocab-list-container"></div>
+        </div>
+
+        <div id="vocab-view-test" class="vocab-view-panel">
+          <div id="vocab-test-box" class="vocab-test-box"></div>
+        </div>
+      </div>
+
+      <!-- 勾选朗读浮动操作条 -->
+      <div id="vocab-select-bar" class="vocab-select-bar" inert aria-hidden="true">
+        <span id="vocab-select-count" class="vocab-select-count">已选 0 词</span>
+        <button id="vocab-select-speak-btn" class="vocab-select-speak-btn" type="button" disabled>
+          <svg class="ic" aria-hidden="true"><use href="#i-volume"></use></svg>
+          <span>朗读选中</span>
+        </button>
+        <button id="vocab-select-tag-btn" class="vocab-select-act-btn" type="button" title="批量设置标签">
+          <svg class="ic" aria-hidden="true"><use href="#i-tag"></use></svg>
+          <span>标签</span>
+        </button>
+        <button id="vocab-select-master-btn" class="vocab-select-act-btn" type="button" title="批量标记为已掌握">
+          <svg class="ic" aria-hidden="true"><use href="#i-check-circle"></use></svg>
+          <span>掌握</span>
+        </button>
+        <button id="vocab-select-remove-btn" class="vocab-select-act-btn danger" type="button" title="批量移出生词本">
+          <svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>
+          <span>移除</span>
+        </button>
+        <button id="vocab-select-done-btn" class="vocab-select-done-btn" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 生词本标签设置弹窗（需盖住生词本，层级同加词弹窗） -->
+  <div id="vocab-tag-dialog" class="modal-overlay">
+    <div class="modal-dialog add-word-dialog vocab-tag-dialog">
+      <div class="modal-header">
+        <h3>设置分类标签</h3>
+        <p id="vocab-tag-subtitle">为单词设置分类标签</p>
+      </div>
+      <div id="vocab-tag-list" class="vocab-tag-list"></div>
+      <div class="add-word-field" style="margin-top: 12px;">
+        <label for="vocab-tag-input">自定义标签</label>
+        <input type="text" id="vocab-tag-input" class="add-word-input" placeholder="例如: 主机系统 / 泵与阀件" maxlength="12">
+      </div>
+      <div class="modal-actions">
+        <button id="vocab-tag-cancel-btn" class="modal-cancel-btn">取消</button>
+        <button id="vocab-tag-confirm-btn" class="primary-btn">保存标签</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 手动添加生词子弹窗 -->
+  <div id="add-word-dialog" class="modal-overlay">
+    <div class="modal-dialog add-word-dialog">
+      <div class="modal-header">
+        <h3>添加单词到生词本</h3>
+        <p>录入新专业英语词汇，随时加入背诵计划</p>
+      </div>
+      <div class="add-word-form">
+        <div class="add-word-field">
+          <label for="input-word">英文单词 / 术语</label>
+          <input type="text" id="input-word" class="add-word-input" placeholder="例如: camshaft">
+        </div>
+        <div class="add-word-field" style="margin-top: 12px;">
+          <label for="input-meaning">中文释义</label>
+          <input type="text" id="input-meaning" class="add-word-input" placeholder="例如: 凸轮轴">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="cancel-add-word-btn" class="modal-cancel-btn">取消</button>
+        <button id="confirm-add-word-btn" class="primary-btn">确认收录</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 📝 题目笔记全屏编辑页 ================= -->
+  <button type="button" id="practice-advance" hidden>即将切题 · 点按暂停</button>
+  <aside id="practice-keys" aria-label="当前快捷键" hidden></aside>
+  <div id="study-modal" class="modal-overlay practice-dialog" role="dialog" aria-modal="true" aria-labelledby="study-title">
+    <div class="modal-dialog">
+      <div class="modal-header"><h3 id="study-title">学习工具</h3><button type="button" data-dismiss class="close-btn" title="关闭" aria-label="关闭"><svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg></button></div>
+      <div id="study-content"></div>
+    </div>
+  </div>
+  <div id="assist-modal"  class="modal-overlay practice-dialog" role="dialog" aria-modal="true" aria-labelledby="assist-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <button type="button" data-dismiss class="modal-cancel-btn">取消</button>
+        <h3 id="assist-title">练习操作</h3>
+        <button type="button" id="assist-apply" class="primary-btn">应用</button>
+      </div>
+      <div class="assist-content">
+        <label>左右滑动切题<input type="checkbox" id="assist-swipe"></label>
+        <label>底栏位置<select id="assist-hand"><option value="right">右手</option><option value="left">左手</option></select></label>
+        <label id="assist-language-row" hidden>英语训练<select id="assist-language"></select></label>
+        <fieldset>
+          <legend>练习偏好</legend>
+          <label>题目乱序<input type="checkbox" id="assist-shuffle"></label>
+          <label>自动朗读英文题干<input type="checkbox" id="assist-read"></label>
+          <label>答对自动切题<input type="checkbox" id="assist-auto"></label>
+          <label>生效时间<select id="assist-duration"><option value="round">仅本轮</option><option value="always">长期保存</option></select></label>
+          <p>仅本轮的三项偏好在切换主任务或退出后恢复。</p>
+          <button id="assist-reset" type="button" class="secondary-btn" hidden>结束本轮设置</button>
+        </fieldset>
+      </div>
+    </div>
+  </div>
+  <div id="note-modal" class="modal-overlay fullpage-modal" role="dialog" aria-modal="true" aria-labelledby="note-modal-title">
+    <div class="modal-dialog note-dialog">
+      <div class="modal-header note-modal-header">
+        <button id="note-cancel-btn" class="modal-cancel-btn" type="button" aria-label="返回取消">
+          <svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+          <span>返回</span>
+        </button>
+        <div class="note-modal-title-group">
+          <h3 id="note-modal-title">题目笔记</h3>
+        </div>
+        <div class="note-head-actions">
+          <button id="note-header-delete-btn" class="note-header-del-btn" type="button" aria-label="删除本题笔记" title="删除本题笔记" style="display: none;">
+            <svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>
+          </button>
+          <button id="note-save-btn" class="primary-btn" type="button">保存</button>
+        </div>
+      </div>
+      <div id="note-versions" class="note-versions" hidden>
+            <p>已保留其他设备的笔记版本</p>
+            <div id="note-version-timeline" class="note-ver-timeline" role="group" aria-label="笔记版本时间线"></div>
+        <small>载入后可继续编辑，点击保存后生效。</small>
+      </div>
+      <textarea id="note-textarea" class="note-textarea" maxlength="20000" aria-label="笔记正文" aria-describedby="note-modal-subtitle" placeholder="记下这题的关键、易错点或口诀"></textarea>
+      <div class="note-modal-meta">
+        <span id="note-save-state" class="note-save-state" role="status">已保存</span><span id="note-char-count">0 / 20000</span>
+        <span id="note-modal-subtitle">笔记随学习记录同步与备份</span>
+      </div>
+      <div class="modal-actions note-actions" style="display: none;">
+        <button id="note-delete-btn" class="note-del-link-btn" type="button" style="display: none;">
+          <svg class="ic" aria-hidden="true"><use href="#i-trash"></use></svg>
+          <span>删除笔记</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ⏱️ 全真模拟考试主视口 ================= -->
+  <div id="exam-screen" class="exam-screen">
+    <header class="exam-header">
+      <div class="exam-header-row">
+        <div class="exam-header-left">
+          <span class="exam-mode-pill">
+            <svg class="ic" aria-hidden="true"><use href="#i-zap"></use></svg>
+            <span id="exam-mode-label">全真模考</span>
+          </span>
+          <span id="exam-scope-name" class="exam-scope-name"></span>
+        </div>
+        <div class="exam-header-right">
+          <span id="exam-timer" class="exam-timer">--:--</span>
+          <button id="exam-quit-btn" class="exam-header-quit" type="button">放弃考试</button>
+        </div>
+      </div>
+      <div class="exam-header-sub">
+        <span id="exam-progress-text">已答 0 / 0 题</span>
+        <div id="exam-review-mode-switch" class="abyss-exam-review-switch" style="display: none;">
+          <button type="button" class="abyss-exam-rev-btn" data-review-filter="wrong">只看错题</button>
+          <button type="button" class="abyss-exam-rev-btn" data-review-filter="all">整卷回顾</button>
+        </div>
+      </div>
+      <div class="exam-progress-track">
+        <div id="exam-progress-fill" class="exam-progress-fill"></div>
+      </div>
+    </header>
+
+    <main id="exam-body" class="exam-body">
+      <div id="exam-empty-box" class="exam-empty-tip" style="display: none;"></div>
+      <section id="exam-card" class="exam-card">
+        <div class="question-header-row question-header-zen">
+          <div class="question-meta-left">
+            <span id="exam-type-tag" class="question-type-tag">单选题</span>
+            <span class="meta-sep" aria-hidden="true">·</span>
+            <span id="exam-idx-tag" class="question-idx-tag">第 1 / 50 题</span>
+            <button id="paper-mark" type="button" aria-pressed="false">待检查</button>
+            <span id="exam-answered-tag"  class="exam-answered-tag">未作答</span>
+          </div>
+          <div class="question-meta-right">
+            <button id="exam-speak-btn" class="zen-tool-btn" type="button" title="朗读英文题干" style="display: none;">
+              <svg class="ic" aria-hidden="true"><use href="#i-volume"></use></svg>
+              <span>朗读</span>
+            </button>
+          </div>
+        </div>
+        <div class="dl-workspace">
+          <div class="dl-splitter" role="separator" tabindex="0" aria-label="调整左右栏宽度" aria-orientation="vertical" aria-valuemin="20" aria-valuemax="60"></div>
+          <div class="dl-pane-stem">
+            <div id="exam-question-title" class="question-title exam-question-title">题目加载中...</div>
+          </div>
+          <div class="dl-pane-options">
+            <div id="exam-options-list" class="options-list"></div>
+            <div id="exam-multi-tip" class="exam-multi-tip" style="display: none;">选择所有正确选项，交卷前可修改</div>
+            <div id="exam-multi-submit-wrap" class="submit-btn-wrap" hidden>
+              <button id="exam-multi-submit-btn" class="primary-btn" type="button" disabled>确认提交多选答案</button>
+            </div>
+          </div>
+          <div class="dl-pane-analysis" aria-label="答后伴读栏" tabindex="0">
+            <div id="exam-stem-trans-box" class="stem-translation-box exam-stem-trans" style="display: none;">
+              <div class="stem-trans-card">
+                <div class="stem-trans-header">
+                  <div id="exam-stem-trans-badge" class="stem-trans-badge">题目汉译</div>
+                  <button id="exam-stem-trans-hide-btn" class="stem-trans-hide-btn" type="button" title="隐藏题目汉译">
+                    <svg class="ic" aria-hidden="true"><use href="#i-eye-off"></use></svg>
+                    <span>隐藏汉译</span>
+                  </button>
+                </div>
+                <div id="exam-stem-trans-text" class="stem-trans-text"></div>
+              </div>
+            </div>
+            <div id="exam-review-panel" class="analysis-panel exam-review-panel">
+              <div id="exam-result-banner" class="result-banner" role="status"></div>
+              <div class="correct-answer-display exam-answer-compare">
+                <span id="exam-user-answer-wrap" class="exam-answer-pill is-user">你的选择 <strong id="exam-user-answer">未作答</strong></span>
+                <span class="exam-answer-pill is-correct">正确答案 <strong id="exam-correct-answer"></strong></span>
+              </div>
+              <div class="analysis-content">
+                <div class="analysis-label-row"><div class="analysis-label-title">核心拆解</div></div>
+                <div id="exam-analysis-inner"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+
+    <footer class="exam-dock-wrap">
+      <div class="exam-dock-inner">
+        <button id="exam-prev-btn" class="exam-dock-btn" type="button">
+          <span class="dock-arrow"><svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg></span>
+          <span>上一题</span>
+        </button>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <button id="exam-sheet-btn" class="exam-dock-btn" type="button">
+          <svg class="ic" aria-hidden="true"><use href="#i-grid"></use></svg>
+          <span>答题卡</span>
+        </button>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <button id="exam-next-btn" class="exam-dock-btn" type="button">
+          <span>下一题</span>
+          <span class="dock-arrow"><svg class="ic" aria-hidden="true"><use href="#i-chevron-right"></use></svg></span>
+        </button>
+        <span class="dock-divider" aria-hidden="true"></span>
+        <button id="exam-submit-btn" class="exam-submit-btn" type="button">交卷</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ================= 模考答题卡浮层 ================= -->
+  <div id="exam-sheet-overlay" class="exam-sheet-overlay">
+    <div class="sheet-fullscreen-window">
+      <div class="sheet-fullscreen-header">
+        <div class="sheet-fullscreen-title">
+          <svg class="ic" aria-hidden="true"><use href="#i-grid"></use></svg>
+          <span>模考答题卡</span>
+          <span id="exam-sheet-scope-tip" class="sheet-fullscreen-scope-tip"></span>
+        </div>
+        <button id="exam-sheet-close-btn" class="sheet-fullscreen-close" type="button">
+          <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+          <span>返回考试</span>
+        </button>
+      </div>
+      <div class="sheet-fullscreen-stats">
+        <div id="exam-sheet-stats-inner" class="exam-sheet-stats-inner"></div>
+      </div>
+      <div class="sheet-fullscreen-body">
+        <div id="paper-checks"></div>
+        <div id="exam-sheet-tiles"  class="sheet-tile-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= ⏱️ 模考成绩单 ================= -->
+  <div id="exam-result-screen" class="exam-result-screen">
+    <div class="exam-result-window">
+      <div class="exam-report-summary">
+      <div class="exam-result-hero">
+        <div class="exam-result-head">
+          <span class="exam-mode-pill big">
+            <svg class="ic" aria-hidden="true"><use href="#i-zap"></use></svg>
+            <span id="exam-result-title">全真模考 · 成绩单</span>
+          </span>
+          <div id="exam-result-meta" class="exam-result-meta"></div>
+        </div>
+        <div class="exam-score-wrap">
+          <div id="exam-score-circle" class="exam-score-circle">
+            <div class="exam-score-inner">
+              <strong id="exam-score-num">0</strong>
+              <span class="exam-score-unit">分</span>
+            </div>
+          </div>
+
+          <div id="exam-score-verdict" class="exam-score-verdict"></div>
+        </div>
+      </div>
+      <div class="exam-result-stats">
+        <div class="exam-stat-item correct"><strong id="exam-stat-correct">0</strong><span>答对</span></div>
+        <div class="exam-stat-item wrong"><strong id="exam-stat-wrong">0</strong><span>答错</span></div>
+        <div class="exam-stat-item blank"><strong id="exam-stat-blank">0</strong><span>未答</span></div>
+      </div>
+      <div id="exam-wrong-note" class="exam-wrong-note" style="display: none;"></div>
+      <div class="exam-report-timing">共 <b id="exam-stat-total">0</b> 题 · 用时 <b id="exam-stat-time">00:00</b></div>
+      <div class="exam-result-actions">
+        <button id="exam-review-wrong-btn" class="exam-result-btn" type="button">只看错题与未答</button>
+        <button id="exam-review-all-btn" class="exam-result-btn" type="button">逐题复盘 · 整卷解析</button>
+        <button id="exam-result-history-btn" class="exam-result-btn" type="button">模考记录</button>
+        <button id="exam-exit-btn" class="exam-result-btn primary" type="button">完成并返回练习</button>
+      </div>
+      </div>
+      <div class="exam-report-detail">
+      <div id="paper-results"></div>
+      <div id="exam-result-list-section"  class="exam-result-list-section" style="display: none;">
+        <div class="exam-result-list-head">
+          <span class="exam-result-list-title">本次题目与错题清单</span>
+          <div id="exam-result-list-tabs" class="exam-result-list-tabs">
+            <button type="button" class="exam-result-list-tab active" data-result-filter="wrong">错题与未答</button>
+            <button type="button" class="exam-result-list-tab" data-result-filter="all">全部题目</button>
+            <button type="button" class="exam-result-list-tab" data-result-filter="correct">答对</button>
+          </div>
+        </div>
+        <div id="exam-result-q-list" class="exam-result-q-list"></div>
+      </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================= 📊 学习统计与打卡全屏页 ================= -->
+  <div id="stats-screen" class="stats-screen">
+    <header class="stats-header">
+      <button id="stats-close-btn" class="stats-back-btn" type="button" aria-label="返回练习">
+        <svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+        <span>返回</span>
+      </button>
+      <div class="stats-header-title">
+        <svg class="ic" aria-hidden="true"><use href="#i-flame"></use></svg>
+        <h2>学习统计</h2>
+      </div>
+      <span class="stats-header-space" aria-hidden="true"></span>
+    </header>
+    <div id="stats-body" class="stats-body"></div>
+  </div>
+
+
+  <!-- 壳模式：题库全部来自用户导入（IndexedDB），不再内置 questions.js -->
+  <div id="shell-empty-state" class="shell-empty-state" style="display: none;">
+    <div class="shell-empty-inner">
+      <div class="shell-empty-icon">
+        <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
+      </div>
+      <h2 class="shell-empty-title">还没有题库</h2>
+      <p class="shell-empty-desc">导入一个题库包（.bank / .zip / .json）即可开始刷题。<br>支持单选 / 多选 / 判断题、题目图片、英语朗读与汉译。</p>
+      <button id="shell-empty-import-btn" class="shell-empty-import-btn" type="button">
+        <svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg>
+        <span>导入题库包</span>
+      </button>
+      <button id="shell-empty-cloud-btn" class="shell-empty-import-btn shell-empty-cloud-btn" type="button">
+        <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
+        <span>在线题库下载</span>
+      </button>
+      <div class="shell-empty-caps" aria-label="核心能力">
+        <span>完全离线</span>
+        <span>英语朗读</span>
+        <span>SRS 错题本</span>
+      </div>
+      <div class="shell-empty-hint">题库包由出题方分发 · 导入后完全离线可用</div>
+    </div>
+  </div>
+  <input type="file" id="shell-bank-file-input" style="display: none;">
+
+  <!-- 壳专属：在线题库下载面板（清单 + 流式下载 + 自动导入），不随 lianti 同步 -->
+  <div id="bank-cloud-screen" class="bank-cloud-screen" style="display: none;">
+    <header class="bc-header">
+      <button id="bc-close-btn" class="ai-back-btn" type="button" aria-label="返回">
+        <svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+        <span>返回</span>
+      </button>
+      <div class="ai-header-title">
+        <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
+        <h2>在线题库</h2>
+      </div>
+      <span class="bc-header-space" aria-hidden="true"></span>
+    </header>
+    <div class="bc-body">
+      <div class="bc-server-row">
+        <div class="bc-server-info">
+          <div class="bc-server-label">题库分发站</div>
+          <div id="bc-server-url" class="bc-server-url">未配置</div>
+        </div>
+        <button id="bc-server-reload" class="bc-server-btn" type="button">刷新</button>
+        <button id="bc-server-edit" class="bc-server-btn" type="button">更改</button>
+      </div>
+      <div id="bc-config-box" class="bc-config-box" style="display: none;">
+        <div class="bc-config-row">
+          <input id="bc-url-input" class="bc-url-input" type="text" inputmode="url"
+                 placeholder="清单地址，如 https://xxx/manifest.json" autocomplete="off" spellcheck="false">
+          <button id="bc-auto-btn" class="bc-server-btn" type="button">自动搜索</button>
+          <button id="bc-url-save" class="bc-url-save" type="button">保存</button>
+        </div>
+        <div class="bc-config-hint">与电脑连同一个 Wi-Fi 时点「自动搜索」即可；或手动填清单网址（manifest.json），填一次即可。</div>
+      </div>
+      <div id="bc-status" class="bc-status" style="display: none;"></div>
+      <div id="bc-list" class="bc-list"></div>
+      <div class="bc-direct-group">
+        <div class="bc-direct-title">有单个文件的下载链接？</div>
+        <div class="bc-config-row">
+          <input id="bc-direct-url" class="bc-url-input" type="text" inputmode="url"
+                 placeholder="粘贴 .bank / .zip / .json 直链" autocomplete="off" spellcheck="false">
+          <button id="bc-direct-go" class="bc-url-save" type="button">下载导入</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 软件更新中心弹窗（在线推送 + .qsup 热更新 + 静默覆盖升级） ================= -->
+  <div id="app-update-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="au-modal-title">
+    <div class="modal-dialog au-modal-dialog">
+      <div class="modal-header au-modal-header">
+        <div>
+          <h3 id="au-modal-title" style="margin:0;">软件更新中心</h3>
+          <p class="au-sub-hint">支持在线推送与离线发包自解析 · 升级全程保留题库与激活状态</p>
+        </div>
+        <button id="au-close-btn" class="close-btn" type="button" title="关闭">
+          <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="au-body">
+        <div class="au-env-card">
+          <div class="au-env-row">
+            <span class="au-ver-pill" id="au-cur-version">v1.1.7</span>
+            <span class="au-plat-pill" id="au-platform-tag">Windows 桌面版</span>
+            <button id="au-rollback-btn" class="au-link-btn" type="button" style="display:none;">恢复内置原版</button>
+          </div>
+          <div class="au-env-meta" id="au-mode-text">正在检测运行环境…</div>
+        </div>
+
+        <div class="au-section">
+          <div class="au-section-title">在线检查更新（云端 / 局域网推送）</div>
+          <div class="au-url-row">
+            <input id="au-manifest-url" class="bc-url-input" type="text" inputmode="url"
+                   placeholder="更新清单地址，如 http://192.168.1.8:8777/update.json" autocomplete="off" spellcheck="false">
+            <button id="au-check-btn" class="primary-btn au-check-btn" type="button">检查更新</button>
+          </div>
+          <div class="au-lan-row">
+            <button id="au-lan-discover-btn" class="modal-cancel-btn au-lan-btn" type="button">搜索局域网更新站</button>
+            <button id="au-lan-hall-btn" class="modal-cancel-btn au-lan-btn" type="button" style="display:none;">打开局域网更新大厅</button>
+            <span id="au-lan-watch-badge" class="au-lan-watch-badge" style="display:none;"></span>
+          </div>
+          <div id="au-remote-card" class="au-pkg-card" style="display:none;">
+            <div class="au-pkg-title" id="au-remote-title"></div>
+            <pre class="au-pkg-notes" id="au-remote-notes"></pre>
+            <div class="au-pkg-actions" id="au-remote-actions"></div>
+          </div>
+        </div>
+
+        <div class="au-section">
+          <div class="au-section-title">离线发包自解析（无需重跑安装向导）</div>
+          <div id="au-drop-zone" class="au-drop-zone">
+            <div class="au-drop-desc">把发给你的 <b>.qsup 热更新包</b> 拖到这里，或点击下方选择本地更新包（支持 .qsup / Windows Setup.exe）</div>
+            <button id="au-pick-local-btn" class="modal-cancel-btn au-pick-btn" type="button">选择本地更新包（.qsup / Setup.exe）</button>
+            <input type="file" id="au-local-file-input" accept=".qsup,.zip,application/zip,application/octet-stream" style="display:none;">
+          </div>
+          <div id="au-local-card" class="au-pkg-card" style="display:none;">
+            <div class="au-pkg-title" id="au-local-title"></div>
+            <pre class="au-pkg-notes" id="au-local-meta"></pre>
+            <div class="au-pkg-actions">
+              <button id="au-local-apply-btn" class="primary-btn au-pkg-btn" type="button">立即解析并完成更新</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="au-progress-wrap" class="au-progress-wrap" style="display:none;">
+          <div class="au-progress-track"><div id="au-progress-bar" class="au-progress-bar"></div></div>
+          <div id="au-progress-text" class="au-progress-text"></div>
+        </div>
+        <div id="au-status" class="au-status" style="display:none;"></div>
+        <div class="au-footer-actions">
+          <button id="au-relaunch-btn" class="primary-btn au-relaunch-btn" type="button" style="display:none;">立即重启生效</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全局轻量通知 -->
+  <div id="app-toast" class="app-toast" aria-live="polite"></div>
+
+  <!-- ================= AI 助教精讲面板 ================= -->
+  <div id="ai-screen" class="ai-screen" role="dialog" aria-modal="true" aria-labelledby="ai-panel-title" style="display:none;">
+    <header class="ai-header">
+      <button id="ai-close-btn" class="ai-back-btn" type="button" aria-label="返回练习">
+        <svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+        <span>返回</span>
+      </button>
+      <div class="ai-header-title">
+        <svg class="ic" aria-hidden="true"><use href="#i-spark"></use></svg>
+        <h2 id="ai-panel-title">AI 助教</h2>
+      </div>
+      <button id="ai-shot-btn" class="ai-shot-btn" type="button" title="拍照、相册或截图识题">识题</button>
+      <button id="ai-panel-settings-btn" class="ai-shot-btn" type="button" title="AI 助教设置">设置</button>
+    </header>
+    <nav class="ai-mode-tabs" aria-label="讲解深度">
+      <button class="ai-mode-tab" data-ai-mode="quick" type="button" title="快速查看核心结论" aria-pressed="false">速览<span>先看结论</span></button>
+      <button class="ai-mode-tab active" data-ai-mode="standard" type="button" title="用白话讲清判断过程" aria-pressed="true">精讲<span>把题讲明白</span></button>
+      <button class="ai-mode-tab" data-ai-mode="deep" type="button" title="进一步理解原理和适用条件" aria-pressed="false">深挖<span>理解背后原理</span></button>
+    </nav>
+    <div id="ai-context-banner" class="ai-context-banner" style="display:none;"></div>
+    <div id="ai-body" class="ai-body"></div>
+    <footer class="ai-ask-footer" id="ai-ask-footer">
+      <div class="ai-composer-suggestions" aria-label="快捷追问">
+        <button type="button" class="ai-chip ai-chip-btn" data-ai-followup="我还是没懂，请用更直白的话解释关键原理，不要重复上一段讲解">没看懂，换个说法</button>
+        <button type="button" class="ai-chip ai-chip-btn" data-ai-followup="请把这道题的判断过程一步一步拆开，说明每一步为什么这样判断">一步步讲</button>
+        <button type="button" class="ai-chip ai-chip-btn" data-ai-followup="举一个贴合本题场景的具体例子，帮我理解这个考点">举个例子</button>
+      </div>
+      <div class="ai-ask-row">
+        <textarea id="ai-ask-input" class="ai-ask-input" rows="1" aria-label="向 AI 助教提问" placeholder="哪一步没看懂？" maxlength="1200" autocomplete="off"></textarea>
+        <button class="ai-btn ai-btn-primary ai-ask-send-btn" id="ai-ask-btn" type="button">发送</button>
+      </div>
+      <div class="ai-ask-hint">围绕本题接着问<span>Enter 发送 · Shift+Enter 换行</span></div>
+    </footer>
+  </div>
+
+  <!-- ================= 📝 AI 助教笔记提取与自选保存弹窗 ================= -->
+  <div id="ai-note-picker-modal" class="modal-overlay fullpage-modal ai-note-picker-overlay" role="dialog" aria-modal="true" aria-labelledby="ai-note-picker-title" style="z-index: var(--z-ai-note-picker, 3200);">
+    <div class="modal-dialog ai-note-picker-dialog">
+      <div class="modal-header">
+        <div class="note-modal-title-group">
+          <h3 id="ai-note-picker-title">整理成复习卡片</h3>
+          <p id="ai-note-picker-subtitle">挑选需要的模块，预览后存入本题笔记</p>
+        </div>
+        <button id="ai-note-picker-close-btn" class="close-btn" type="button" title="关闭" aria-label="关闭卡片预览">
+          <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="ainote-picker-layout">
+        <details class="ainote-selection" id="ai-note-picker-selection" open>
+          <summary>选择保留的内容<span id="ai-note-picker-selection-count"></span></summary>
+          <div class="ainote-presets">
+            <button type="button" data-ai-note-preset="core">复习重点</button>
+            <button type="button" data-ai-note-preset="all">全部内容</button>
+            <button type="button" data-ai-note-preset="none">清空选择</button>
+          </div>
+          <div class="ai-note-picker-chips" id="ai-note-picker-chips"></div>
+        </details>
+        <section class="ainote-preview-pane" aria-label="保存效果预览">
+          <div class="ainote-view-switch">
+            <button type="button" data-ai-note-view="preview" aria-pressed="true">卡片预览</button>
+            <button type="button" data-ai-note-view="edit" aria-pressed="false">编辑文字</button>
+          </div>
+          <div id="ai-note-picker-preview" class="ainote-preview"></div>
+          <textarea id="ai-note-picker-textarea" class="note-textarea" maxlength="20000" placeholder="可修改文字和段落，切回卡片预览查看效果…" aria-label="编辑保存的讲解原文" hidden></textarea>
+          <button id="ai-note-picker-reset" class="ai-text-btn" type="button" hidden>放弃手动修改，恢复模块选择</button>
+        </section>
+      </div>
+      <div class="note-modal-meta">
+        <span id="ai-note-picker-char-count">0 / 20000</span>
+        <span>保存后在本题笔记中按卡片显示，原文仍可编辑</span>
+      </div>
+      <div class="modal-actions note-actions">
+        <button id="ai-note-picker-cancel-btn" class="modal-cancel-btn" type="button">取消</button>
+        <button id="ai-note-picker-save-btn" class="primary-btn" type="button">保存复习卡片</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= AI 助教设置 ================= -->
+  <div id="ai-settings-screen" class="ai-screen" role="dialog" aria-modal="true" aria-labelledby="ai-settings-title" style="display:none;">
+    <header class="ai-header">
+      <button id="ai-settings-close-btn" class="ai-back-btn" type="button" aria-label="返回">
+        <svg class="ic" aria-hidden="true"><use href="#i-chevron-left"></use></svg>
+        <span>返回</span>
+      </button>
+      <div class="ai-header-title">
+        <svg class="ic" aria-hidden="true"><use href="#i-spark"></use></svg>
+        <h2 id="ai-settings-title">AI 助教设置</h2>
+      </div>
+      <span class="ai-header-space" aria-hidden="true"></span>
+    </header>
+    <div class="ai-body">
+      <div class="ai-settings-intro">连接你使用的模型，设置一次即可围绕题目持续提问。</div>
+      <label class="ai-field ai-field-switch">
+        <span>启用 AI 助教</span>
+        <span id="ai-set-enabled-state" class="ai-switch-state off">已停用</span>
+        <input id="ai-set-enabled" type="checkbox">
+      </label>
+      <section class="ai-settings-section"><h3>连接 AI 服务</h3>
+      <label class="ai-field">
+        <span>服务接入方式</span>
+        <select id="ai-set-provider-mode">
+          <option value="custom" selected>自定义 API Key（直连服务商）</option>
+          <option value="gateway">官方体验网关（免填 Key，需联网激活凭证）</option>
+        </select>
+      </label>
+      <div id="ai-set-gateway-wrap" style="display:none;">
+        <label class="ai-field">
+          <span>中转体验网关地址（默认读取激活服务器地址）</span>
+          <input id="ai-set-gateway-url" type="url" placeholder="如 https://act.example.com" autocomplete="off">
+        </label>
+      </div>
+      <div id="ai-set-custom-wrap">
+        <div class="ai-presets-row" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+          <button type="button" class="ai-chip ai-chip-btn" data-ai-preset="deepseek">DeepSeek</button>
+          <button type="button" class="ai-chip ai-chip-btn" data-ai-preset="siliconflow">硅基流动</button>
+          <button type="button" class="ai-chip ai-chip-btn" data-ai-preset="qwen">通义千问</button>
+          <button type="button" class="ai-chip ai-chip-btn" data-ai-preset="zhipu">智谱开放平台</button>
+        </div>
+        <label class="ai-field">
+          <span>API 地址（OpenAI 兼容，到 /v1 或 /v4 为止）</span>
+          <input id="ai-set-baseurl" type="url" placeholder="如 https://open.bigmodel.cn/api/paas/v4" autocomplete="off">
+        </label>
+        <label class="ai-field">
+          <span>API Key（只存在本机，不导出、不进备份）</span>
+          <input id="ai-set-key" type="password" placeholder="sk-… 或厂商密钥" autocomplete="off">
+        </label>
+        <label class="ai-field">
+          <span>模型名</span>
+          <input id="ai-set-model" type="text" placeholder="如 glm-4-flash / gpt-4o-mini" autocomplete="off">
+        </label>
+        <details class="ai-settings-advanced"><summary>识题模型（可选）</summary><label class="ai-field">
+          <span>视觉模型名（拍照/截图识题用，留空则与上方一致）</span>
+          <input id="ai-set-vmodel" type="text" placeholder="如 glm-4v-flash / gpt-4o-mini" autocomplete="off">
+        </label></details>
+      </div>
+      </section>
+      <section class="ai-settings-section"><h3>使用偏好</h3>
+      <div class="ai-field-row">
+        <label class="ai-field">
+          <span>每日上限（次）</span>
+          <input id="ai-set-limit" type="number" min="1" max="500" value="50">
+        </label>
+        <label class="ai-field">
+          <span>默认模式</span>
+          <select id="ai-set-mode">
+            <option value="quick">速览</option>
+            <option value="standard" selected>精讲</option>
+            <option value="deep">深挖</option>
+          </select>
+        </label>
+      </div>
+      </section>
+      <section class="ai-settings-section"><h3>思考与生成额度</h3>
+        <label class="ai-field"><span>最长等待（分钟，0 = 不限时）</span>
+          <input id="ai-set-duration" type="number" min="0" max="1440" step="1" value="0">
+        </label>
+        <label class="ai-field"><span>连续无输出等待（秒，0 = 不限时）</span>
+          <input id="ai-set-idle" type="number" min="0" max="86400" step="1" value="300">
+        </label>
+        <label class="ai-field"><span>单次 token 额度（0 = 服务商默认）</span>
+          <input id="ai-set-tokens" type="number" min="0" max="1048576" step="1" value="0">
+        </label>
+        <p class="ai-field-hint">思考持续输出时会继续等待。复杂题可增加 token 额度，思考和回答可能共用额度；服务商仍可能限制时长和长度。等待期间可随时点击停止，不会自动重新生成。</p>
+      </section>
+      <details class="ai-settings-advanced"><summary>离线精讲与缓存</summary><div class="ai-field">
+        <span>本地离线精讲包</span>
+        <div id="ai-local-status" class="ai-set-status">未扫描</div>
+        <div class="ai-actions" style="margin-top:6px;">
+          <button class="ai-btn" id="ai-set-scanpack" type="button">扫描本地包</button>
+          <button class="ai-btn ai-btn-ghost" id="ai-set-clear" type="button">清空 AI 缓存</button>
+        </div>
+        <div id="ai-local-path" class="ai-privacy" style="border:none;padding-top:4px;">目录：App 专属目录 import/（电脑 adb push 或手机文件管理器放入 JSON）</div>
+      </div></details>
+      <details class="ai-settings-advanced"><summary>数据与隐私</summary><div class="ai-privacy">
+        <b>工作方式与隐私</b>：点「AI 讲解」时，应用把当前题目的题干、选项、题库答案与解析、章节、你的作答状态发给
+        你配置的 AI 服务；连续追问会带上本题最近的对话。你的笔记与生词本<b>绝不发送</b>。未作答时为引导模式，AI 不会直接给答案。
+        同题同模式的结果会缓存在本机，重复查看不再耗额度。
+      </div></details>
+    </div>
+    <footer class="ai-settings-footer">
+      <div id="ai-set-status" class="ai-set-status" role="status" aria-live="polite"></div>
+      <div class="ai-actions ai-settings-actions">
+        <button class="ai-btn ai-btn-primary" id="ai-set-save" type="button">保存设置</button>
+        <button class="ai-btn" id="ai-set-test" type="button">测试连接</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ================= 🩺 AI 章节高频错题聚类诊脉报告弹窗 ================= -->
+  <div id="ai-diagnosis-modal" class="modal-overlay fullpage-modal">
+    <div class="modal-dialog ai-diag-dialog">
+      <div class="modal-header ai-diag-header">
+        <div>
+          <h3 class="modal-title-with-ic"><svg class="ic" aria-hidden="true"><use href="#i-spark"></use></svg><span>AI 章节高频错题聚类诊脉</span></h3>
+          <p>横向聚类揪出共性病灶，一键生成专攻题单与复盘笔记</p>
+        </div>
+        <div class="ai-diag-head-ctrl">
+          <select id="ai-diag-chapter-select" class="ai-diag-chapter-select" aria-label="选择诊脉章节范围">
+            <option value="all">全部章节错题</option>
+          </select>
+          <button id="ai-diag-close-btn" class="close-btn" type="button" title="关闭" aria-label="关闭">
+            <svg class="ic" aria-hidden="true"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+      </div>
+      <div id="ai-diag-body" class="ai-diag-body"></div>
+    </div>
+  </div>
+
+  <!-- 划词汉译卡：必须位于脚本加载前，避免 QuizApp 提前实例化时 DOM 尚未解析 -->
+  <div id="text-select-trans-card" class="text-select-trans-card" style="display: none;"></div>
+
+  <!-- 导入离线题库数据与逻辑 -->
+  <!-- dictionary.js(1.6MB) 已改为启动后空闲懒加载（app.js MarineDictLoader），不再阻塞首屏 -->
+  <script src="security_crypto.js"></script>
+  <script src="bank_cleaner.js"></script>
+  <script src="shell_importer.js"></script>
+  <script src="fsrs_engine.js"></script>
+  <script src="ai/ai_notes.js"></script>
+  <script src="app.js"></script>
+  <!-- 壳专属：生词本增强（例句/词根/图解数据 vocab_enrich.js 已改为打开生词本时由 VocabEnrichLoader 按需懒加载，不阻塞首屏） -->
+  <script src="vocab_plus.js"></script>
+  <!-- 壳专属：背诵模式（填空逐空揭示/大题采分点/自评入错题本） -->
+  <script src="recite_plus.js"></script>
+  <!-- 壳适配：手机端刷题页交互精修（答案回填 / 答错提示胶囊 / 页眉读数区），不随 lianti 同步 -->
+  <script src="ui_refine.js"></script>
+  <!-- 壳专属：在线题库下载（清单 + 流式下载 + 自动导入），不随 lianti 同步 -->
+  <script src="bank_cloud.js"></script>
+  <!-- 壳专属：双轨软件更新中心（在线推送 + .qsup 热更新 + 静默覆盖升级） -->
+  <script src="app_updater.js"></script>
+  <!-- 壳专属：激活码门禁（一次性激活码 + 设备绑定），不随 lianti 同步 -->
+  <script src="activation.js"></script>
+  <script src="shell_bootstrap.js"></script>
+  <!-- AI 助教（识屏直读 + 外接 OpenAI 兼容 API）：defer 非阻塞加载，按顺序在 DOMContentLoaded 前执行完毕 -->
+  <script defer src="ai/ai_prompts.js"></script>
+  <script defer src="ai/ai_cache.js"></script>
+  <script defer src="ai/ai_client.js"></script>
+  <script defer src="ai/ai_context.js"></script>
+  <script defer src="ai/ai_screen.js"></script>
+  <script defer src="ai/ai_ui.js"></script>
+  <script defer src="ai/ai_diagnosis.js"></script>
+  <script defer src="ai/ai_bootstrap.js"></script>
+  <script>
+    // 启动屏容错保护：激活门禁或主引导正常进行中不干预，仅在真正异常卡死时安全关闭
+    setTimeout(function() {
+      if (window.__ACTIVATION_GATE_ACTIVE || window.__SHELL_BOOTSTRAPPING) return;
+      var s = document.getElementById('app-splash-screen');
+      if (s && !s._isDismissed) {
+        if (!window.app && typeof QuizApp !== 'undefined') {
+          try { window.app = new QuizApp(); } catch(e) {}
+        }
+        s._isDismissed = true;
+        s.classList.add('splash-hiding');
+        setTimeout(function() { s.style.display = 'none'; }, 480);
+        try {
+          if (window.app && typeof window.app.openNoticeScreen === 'function') {
+            var isAgreed = localStorage.getItem('quiz_notice_permanent_agreed') === 'true';
+            if (!isAgreed) window.app.openNoticeScreen();
+          }
+        } catch (e) {}
+      }
+    }, 8000);
+  </script>
+
+  <!-- PWA 离线运行支持（仅纯 Web/iOS Safari 注册，原生 Android/Desktop 桥接环境不拦截） -->
+  <script>
+    if (!window.__SecurityEngine) {
+      if (navigator.storage && typeof navigator.storage.persist === 'function') {
+        navigator.storage.persist().catch(function() {});
+      }
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function(reg) {
+            console.log('[QuizShell PWA] ServiceWorker registered with scope:', reg.scope);
+          }).catch(function(err) {
+            console.warn('[QuizShell PWA] ServiceWorker registration failed:', err);
+          });
+        });
+      }
+    }
+  </script>
+</body>
+</html>

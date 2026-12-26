@@ -1,0 +1,856 @@
+/* [分片→style.css] 壳专属深海皮肤：内容区分框、题头/选项/底栏玻璃质感、解析词汇卡、生词卡片、设置折叠｜只改分片；改完 npm run build:parts */
+/* --- 本地离线精讲包卡片（与在线 AI 结果区分：绿色系） --- */
+.ai-deep-card { border-color: var(--success); background: var(--surface-2); }
+.ai-deep-card .ai-card-label { color: var(--success); }
+.ai-deep-cards { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+.ai-deep-cards .ai-card { margin-bottom: 0; }
+
+/* ================= 壳专属：内容区内侧区分框（不随 lianti 同步） ================= */
+/* 2026-10-31 晚读图重设：内容区描边框取消，回到无框沉浸式版面（见文件尾"深海科技蓝皮肤"块）。
+   保留本组选择器仅作占位，避免后续同步合并时接缝歧义。 */
+.container {
+  outline: none;
+}
+
+/* ==========================================================================
+   壳专属：深海科技蓝皮肤（2026-10-31 读图重设，不随 lianti 同步）
+   --------------------------------------------------------------------------
+   依据用户提供的夜间模式效果图整体换肤：
+   · 纯色画布 + 玻璃蓝面板 + 亮海蓝渐变主行动色 + 青色强调 + 翡翠绿判分；
+   · 顶栏去实体卡、与画布同色渐隐（滚动内容在标题下渐没，不遮挡不突兀）；
+   · 选项/工具条/胶囊筛选全面玻璃化大圆角；正确项=翡翠渐变整卡点亮；
+   · 只动视觉层：不改任何 DOM 结构 / ID / 事件绑定 / 业务逻辑。
+   ========================================================================== */
+
+/* ---------- 顶栏：渐变切片悬浮层 ----------
+   顶栏透明，::before 把 body::before 的同一张渐变图"对齐切片"进来
+   （背景 100vw×100vh、定位 0 0，只露顶栏高度那一条）→ 与页面渐变无缝，
+   且切片不透明，滚动内容从顶栏下经过被干净盖住。 */
+.app-header {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: none;
+  box-shadow: none;
+}
+.app-header::after { content: none; }
+.app-header::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: -1;
+  background-color: var(--bg);
+  background-image: var(--bg-grad);
+  background-size: 100% 100vh;
+  background-position: 0 0;
+  background-repeat: no-repeat;
+}
+
+/* 顶部进度轨：细圆轨 + 主渐变（保留打卡进度功能） */
+.global-progress-track {
+  height: 4px;
+  width: calc(100% - 28px);
+  max-width: 872px;
+  margin: 2px auto 10px;
+  border-radius: 999px;
+  background: var(--glass-border);
+  overflow: hidden;
+}
+.global-progress-fill {
+  border-radius: 999px;
+  background: var(--primary-grad);
+  box-shadow: none;
+}
+
+/* ---------- 题库选择区：名称升为主标题、模式行降为副标题（对应效果图层级） ---------- */
+.bank-selector-btn { padding: 5px 8px 5px 5px; border-radius: 14px; }
+.bank-selector-btn:hover { background: var(--glass-bg); border-color: var(--glass-border); }
+.bank-name-text {
+  font-size: 1.02rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.scope-type-pill {
+  color: var(--on-primary);
+  background: var(--primary-grad);
+  border-radius: 999px;
+  padding: 1.5px 8px;
+}
+.scope-title-text { font-size: 0.8rem; font-weight: 500; color: var(--ink-2); letter-spacing: 0; }
+.bank-chevron-icon { width: 13px; height: 13px; color: var(--ink-3); }
+
+/* ---------- 右上按钮：玻璃药丸 ---------- */
+.icon-action-btn,
+.theme-toggle-btn {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  color: var(--ink-2);
+}
+.icon-action-btn { border-radius: 12px; }
+.theme-toggle-btn { border-radius: 999px; }
+
+/* ---------- 练习范围页签（2026-10-31 六稿对照参考图校色） ----------
+   参考图语言：页签直接浮在背景上（无容器盒），激活项=亮蓝渐变药丸+光晕，
+   未激活项=柔和浅蓝文字，下划线=比药丸更亮的青色流光条 */
+.pill-group {
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  padding: 3px 0;
+}
+.pill-btn { color: var(--ink-2); border-radius: 999px; }
+.pill-btn.active {
+  background: var(--primary-grad);
+  color: var(--on-primary);
+  box-shadow: 0 0 14px var(--glow-primary), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.pill-btn.wrong-tab.active {
+  background: var(--error-tint);
+  color: var(--error);
+  box-shadow: inset 0 0 0 1px var(--error-line);
+}
+.pill-btn.star-tab.active {
+  background: var(--star-tint);
+  color: var(--star);
+  box-shadow: inset 0 0 0 1px var(--star-line);
+}
+
+/* 进度读数：关键数字用青色强调（对应效果图 25% 高亮） */
+.compact-progress-tag b { color: var(--accent); }
+
+/* ---------- 题目头：去分隔线；题型徽章=青色玻璃药丸 + 微光晕（对应参考图） ---------- */
+.question-header-row { border-bottom: none; padding-bottom: 2px; }
+.question-type-tag {
+  color: var(--accent);
+  background: var(--accent-tint);
+  border-radius: 999px;
+  padding: 4px 11px;
+  box-shadow: 0 0 10px var(--glow-accent), inset 0 0 8px var(--glow-accent);
+}
+
+/* ---------- 工具条 / 收藏 / 笔记 / 背题 / 隐藏记录：玻璃药丸 ---------- */
+.stem-trans-toggle-pill,
+.question-favorite-btn,
+.toggle-recite-btn,
+.toggle-hide-records-btn,
+.question-note-btn {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+}
+
+/* ---------- 工具条高亮态（2026-10-31 三稿，对照参考图逐项校色） ----------
+   参考图语言：功能开启时图标点亮为青色、文字保持主墨色（夜间=白）、
+   药丸仍是深色玻璃底，只加一圈青色微光描边；
+   模式类激活（背题中）才用实心渐变填充来区分层级。 */
+.stem-trans-toggle-pill.active,
+.stem-trans-toggle-pill.speaking,
+.question-note-btn.active,
+.toggle-hide-records-btn.active {
+  background: var(--glass-bg);
+  border-color: rgba(82, 203, 242, 0.42);
+  color: var(--ink);
+  box-shadow: 0 0 10px var(--glow-accent), inset 0 0 8px var(--glow-accent);
+}
+.stem-trans-toggle-pill.active .ic,
+.stem-trans-toggle-pill.speaking .ic,
+.question-note-btn.active .ic,
+.toggle-hide-records-btn.active .ic { color: var(--accent); }
+
+.toggle-recite-btn.active {
+  background: var(--primary-grad);
+  border-color: transparent;
+  color: var(--on-primary);
+  box-shadow: 0 0 14px var(--glow-primary), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+}
+
+/* ---------- 题干 ---------- */
+.question-title { font-size: 1.16rem; line-height: 1.78; }
+
+/* ---------- 题目/答案汉译卡：玻璃蓝卡 ---------- */
+.stem-trans-card {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+.stem-trans-card.is-answer {
+  background: var(--primary-tint);
+  border-color: var(--primary-tint-2);
+  box-shadow: 0 0 14px rgba(63, 162, 255, 0.16), inset 0 0 14px rgba(63, 162, 255, 0.07);
+}
+.stem-trans-badge { color: var(--accent); letter-spacing: 0.14em; }
+.stem-trans-text { color: var(--ink); }
+
+/* ---------- 选项：玻璃大圆角卡 + 圆形字母键 ---------- */
+.options-list { gap: 10px; }
+.option-item {
+  position: relative;
+  overflow: hidden;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  padding: 13px 15px;
+  min-height: 56px;
+  box-shadow: var(--shadow-1);
+}
+.option-key {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--key-bg);
+  color: var(--key-ink);
+  font-size: 0.86rem;
+  box-shadow: 0 2px 6px -2px rgba(9, 24, 48, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* 已选择（多选未提交）：主色霓虹描边 + 光晕（与正确态同族、亮度稍低） */
+.option-item.selected {
+  background: var(--primary-tint);
+  border-color: transparent;
+  box-shadow:
+    inset 0 0 0 1.5px var(--primary),
+    inset 0 0 12px var(--glow-soft),
+    0 0 16px var(--glow-primary);
+}
+.option-item.selected .option-key {
+  background: var(--primary-grad);
+  color: var(--on-primary);
+  box-shadow: 0 0 10px var(--glow-primary);
+}
+
+/* 正确：流光点亮卡（分主题配色：夜间=蓝色流光对应参考图，
+   日间=翡翠绿/墨绿流光，走 --lit-* 主题令牌）+ 周期性流光扫过 */
+.option-item.correct {
+  background: var(--lit-grad);
+  border-color: var(--lit-border);
+  box-shadow: var(--lit-shadow);
+}
+.option-item.correct .option-key {
+  background: var(--lit-key-bg);
+  color: var(--lit-key-ink);
+  box-shadow: var(--lit-key-shadow);
+}
+.option-item.correct .option-text {
+  color: var(--lit-text, #ffffff);
+  font-weight: 600;
+}
+.option-item.correct .option-translation {
+  color: var(--lit-trans, rgba(255, 255, 255, 0.90));
+  font-weight: 600;
+}
+.option-item.correct::after {
+  border-color: var(--lit-key-bg, #ffffff);
+  margin-bottom: 2px;
+}
+
+/* 针对日间模式的强保证：确保选项汉译绝对深色清晰，彻底杜绝浅底白字！ */
+body[data-theme="light"] .option-item.correct .option-text {
+  color: #0c2d48;
+}
+body[data-theme="light"] .option-item.correct .option-translation {
+  color: #1e40af;
+  font-weight: 600;
+}
+body[data-theme="light"] .option-item.correct::after {
+  border-color: #0284c7;
+}
+
+/* 流光扫过：仅在答对瞬间单次轻量滑过（只动 transform，绝不常驻后台无限触发合成器） */
+.option-item.correct::before {
+  content: "";
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(100deg, transparent 0%, rgba(210, 240, 255, 0.14) 44%, rgba(240, 250, 255, 0.26) 50%, rgba(210, 240, 255, 0.14) 56%, transparent 100%);
+  transform: translateX(-130%) skewX(-18deg);
+  animation: optionLightSweep 0.85s var(--ease-out) 1 forwards;
+  pointer-events: none;
+}
+@keyframes optionLightSweep {
+  0%   { transform: translateX(-130%) skewX(-18deg); }
+  100% { transform: translateX(430%) skewX(-18deg); }
+}
+
+/* 错误：红玻璃 + 红霓虹描边 */
+.option-item.wrong {
+  background: var(--error-tint);
+  border-color: transparent;
+  box-shadow:
+    inset 0 0 0 1.5px var(--error),
+    inset 0 0 12px var(--glow-error),
+    0 0 14px var(--glow-error);
+}
+.option-item.wrong .option-key { background: var(--error); color: #ffffff; box-shadow: 0 0 10px var(--glow-error); }
+.option-item.wrong .option-translation { color: var(--error); opacity: 0.85; }
+
+/* 背题模式：正确项自带流光扫过，去掉旧的绿色呼吸环（避免蓝卡外圈闪绿） */
+body.recite-on .option-item.correct { animation: none; }
+
+/* 背题模式：用户开启“隐藏选项汉译”时即时隐藏全部选项中文翻译 */
+body.recite-on.recite-hide-opt-trans .option-translation,
+body.recite-on[data-recite-hide-opt-trans="true"] .option-translation {
+  display: none !important;
+}
+
+@media (hover: hover) {
+  .option-item:not(.locked):hover {
+    background: var(--primary-tint);
+    border-color: var(--primary-tint-2);
+    box-shadow: var(--shadow-1);
+  }
+}
+
+/* ---------- 底部控制台：玻璃胶囊 + 主渐变"下一题" ---------- */
+.bottom-dock-inner {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+}
+.dock-nav-btn { color: var(--ink-2); }
+.dock-nav-btn.next-btn {
+  background: var(--primary-grad);
+  color: var(--on-primary);
+  border-radius: 999px;
+  box-shadow: 0 0 18px var(--glow-primary), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.dock-nav-btn.next-btn:not(:disabled):hover { background: var(--primary-grad); }
+.dock-divider { background: var(--glass-border); }
+.dock-sheet-btn { color: var(--ink-2); }
+
+/* ---------- 参考图点睛细节（2026-10-31 五稿：逐帧对照参考图截图补齐） ---------- */
+
+/* 激活页签下方的青色流光下划线（参考图"全部"页签）：比药丸更亮的青色强调 */
+.pill-btn { position: relative; }
+.pill-btn.active::after {
+  content: "";
+  position: absolute;
+  left: 14%;
+  right: 14%;
+  bottom: -6px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+/* 题型徽章（单选题等）前的小星芒图标：青色，随文字同色 */
+.question-type-tag::before {
+  content: "";
+  display: inline-block;
+  width: 0.92em;
+  height: 0.92em;
+  margin-right: 4px;
+  vertical-align: -0.08em;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3l1.9 5.3L19.2 10.2l-5.3 1.9L12 17.4l-1.9-5.3L4.8 10.2l5.3-1.9z'/></svg>") center / contain no-repeat;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3l1.9 5.3L19.2 10.2l-5.3 1.9L12 17.4l-1.9-5.3L4.8 10.2l5.3-1.9z'/></svg>") center / contain no-repeat;
+}
+
+/* 汉译/答案翻译徽章前的小灯泡图标（参考图"💡 答案翻译"），颜色随文字 */
+.stem-trans-badge::before {
+  content: "";
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 4px;
+  vertical-align: -0.1em;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M9.5 17.5h5M10.5 20.5h3M12 3.5a5.5 5.5 0 0 1 3.7 9.6c-.7.6-1.2 1.4-1.2 2.4h-5c0-1-.5-1.8-1.2-2.4A5.5 5.5 0 0 1 12 3.5z'/></svg>") center / contain no-repeat;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M9.5 17.5h5M10.5 20.5h3M12 3.5a5.5 5.5 0 0 1 3.7 9.6c-.7.6-1.2 1.4-1.2 2.4h-5c0-1-.5-1.8-1.2-2.4A5.5 5.5 0 0 1 12 3.5z'/></svg>") center / contain no-repeat;
+}
+
+/* 答案翻译卡：描边光晕略提亮，贴近参考图的青蓝亮边 */
+.stem-trans-card.is-answer {
+  box-shadow: 0 0 16px var(--glow-soft), inset 0 0 16px var(--glow-soft);
+}
+
+/* 选项流光尊重"减弱动态效果"系统设置（守卫沿用文件中部既定约定） */
+@media (prefers-reduced-motion: reduce) {
+  .option-item.correct::before { animation: none; }
+}
+
+/* ---------- 解析区：核心词汇折叠模块独立成卡（2026-10-31 用户反馈与解析正文重合） ---------- */
+.analysis-collapse {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-1);
+  margin: 2px 0 12px;
+}
+.analysis-collapse summary { color: var(--accent); }
+.analysis-collapse summary .ic { color: var(--accent); }
+
+/* ---------- 生词本词库卡片（六稿重构：音标外露 / 朗读居右 / 点词进详情卡） ---------- */
+.vocab-item-card { border-radius: 16px; }
+.vocab-item-phonetic {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.vocab-item-chip-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.vocab-item-chip-row:empty { display: none; }
+.vocab-item-side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.vocab-item-side .vocab-speak-btn { border-radius: 50%; }
+.vocab-item-side .vocab-del-btn { border: none; background: transparent; }
+
+/* 详情卡头部操作组（返回词库 / 管理 / 到期优先） */
+.vp-card-meta-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+
+/* ---------- 设置抽屉折叠胶囊（壳专属：模块默认收起，点谁开谁） ---------- */
+
+.set-acc {
+
+  margin: 0 0 10px;
+
+  border-radius: 16px;
+
+  background: var(--glass-bg);
+
+  border: 1px solid var(--glass-border);
+
+  overflow: hidden;
+
+}
+
+.set-acc-head {
+
+  display: flex;
+
+  align-items: center;
+
+  gap: 8px;
+
+  width: 100%;
+
+  min-height: 46px;
+
+  padding: 11px 14px;
+
+  background: transparent;
+
+  border: none;
+
+  cursor: pointer;
+
+  color: var(--ink);
+
+  font-family: inherit;
+
+  text-align: left;
+
+}
+
+.set-acc-title { font-size: 0.86rem; font-weight: 700; white-space: nowrap; }
+
+.set-acc-summary {
+
+  margin-left: auto;
+
+  margin-right: 6px;
+
+  font-size: 0.68rem;
+
+  color: var(--ink-3);
+
+  max-width: 52%;
+
+  overflow: hidden;
+
+  text-overflow: ellipsis;
+
+  white-space: nowrap;
+
+}
+
+.set-acc-chev { flex: none; color: var(--ink-3); transition: transform var(--dur-base) var(--ease-io); }
+
+.set-acc.open .set-acc-chev { transform: rotate(180deg); }
+
+.set-acc.open { border-color: var(--primary-tint-2); }
+
+.set-acc-body { display: none; padding: 2px 12px 12px; }
+
+.set-acc.open .set-acc-body { display: block; }
+
+.set-acc-body .drawer-group { margin-bottom: 0; }
+
+/* ---------- 解析区显著化（壳专属：正文卡片化 + 标签强化） ---------- */
+
+.analysis-label-title { font-size: 0.78rem; color: var(--ink-2); }
+
+.analysis-label-title::before { width: 4px; height: 13px; background: var(--accent); }
+
+.analysis-original-box {
+
+  background: var(--glass-bg);
+
+  border: 1px solid var(--glass-border);
+
+  border-radius: 16px;
+
+  padding: 12px 14px;
+
+  margin-top: 2px;
+
+  box-shadow: var(--shadow-1);
+
+}
+
+/* ---------- 输入框全局可选中（壳专属修复：Android WebView 继承 body 的
+
+   user-select:none 会禁掉长按粘贴菜单——API Key、API 地址、搜索框、
+
+   备份 JSON 等所有输入场景均依赖粘贴） ---------- */
+
+input, textarea, select {
+
+  -webkit-user-select: text;
+
+  user-select: text;
+
+}
+
+/* ---------- AI 设置：模型自动获取（壳专属） ---------- */
+
+.vp-fetch-btn { flex: none; }
+
+#vp-model-status, .vp-model-status { display: block; font-size: 0.7rem; color: var(--ink-3); margin-top: 6px; min-height: 1em; }
+
+.vp-model-status.ok { color: var(--success); font-weight: 600; }
+
+.vp-model-status.err { color: var(--error); }
+
+.vp-model-chips {
+
+  display: flex; flex-wrap: wrap; gap: 6px;
+
+  max-height: 150px; overflow-y: auto;
+
+  margin-top: 8px; padding: 2px;
+
+}
+
+.vp-model-chip {
+
+  font-size: 0.72rem; padding: 4px 10px;
+
+  border-radius: 999px;
+
+  background: var(--surface-2); border: 1px solid var(--line);
+
+  color: var(--ink-2); cursor: pointer; font-family: inherit;
+
+}
+
+.vp-model-chip.on { background: var(--primary-tint); border-color: var(--primary); color: var(--primary); font-weight: 600; }
+
+/* ---------- AI 设置字段工具行（复制/粘贴/显示，壳专属） ---------- */
+
+.vp-field-tools { display: flex; gap: 6px; margin-top: 8px; }
+
+.vp-field-btn {
+
+  font-size: 0.7rem; padding: 4px 12px; border-radius: 999px;
+
+  background: var(--surface-2); border: 1px solid var(--line);
+
+  color: var(--ink-2); cursor: pointer; font-family: inherit;
+
+}
+
+.vp-field-btn:active { background: var(--primary-tint); color: var(--primary); }
+/* ---------- AI 识屏整备（壳专属）：截题瞬间临时隐藏非题目元素 ---------- *//* 截屏识题时由 ai_bootstrap 加 body.ai-capture-q：只留题干与选项，
+
+   解析/答案翻译（会泄答案）/读数带/工具条/头部全部让位，回顶后画面干净 */
+body.ai-capture-q .app-header,
+body.ai-capture-q .analysis-panel,
+body.ai-capture-q .stem-translation-box,
+body.ai-capture-q .bottom-dock-wrap,
+body.ai-capture-q .question-toolbar,
+body.ai-capture-q .global-progress-track,
+body.ai-capture-q .corner-dock-ctrl,
+body.ai-capture-q .text-select-trans-card,
+body.ai-capture-q .app-toast,
+body.ai-capture-q .stealth-exam-toast,
+body.ai-capture-q .exam-review-panel,
+body.ai-capture-q .exam-dock-wrap,
+body.ai-capture-q .desktop-side-companion {
+  display: none !important;
+}
+
+/* ================= 刷题壳 · 在线题库下载面板（壳专属尾块，不随 lianti 同步） ================= */
+.bank-cloud-screen {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: var(--z-bank-cloud, 220);
+  display: none; flex-direction: column;
+  background: var(--bg); color: var(--ink);
+}
+.bc-header {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  background: var(--surface); border-bottom: 1px solid var(--line-soft);
+}
+.bc-header-space { width: 64px; flex: none; }
+.bc-body { flex: 1; overflow-y: auto; padding: 14px 14px 30px; -webkit-overflow-scrolling: touch; }
+
+.bc-server-row {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--surface); border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg); padding: 10px 12px; margin-bottom: 12px;
+}
+.bc-server-info { flex: 1; min-width: 0; }
+.bc-server-label { font-size: 0.66rem; color: var(--ink-3); margin-bottom: 2px; }
+.bc-server-url { font-size: 0.74rem; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-server-btn {
+  flex: none; font-size: 0.72rem; padding: 7px 12px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); cursor: pointer; font-family: inherit;
+}
+.bc-server-btn:active { background: var(--primary-tint); color: var(--primary); }
+
+.bc-config-box {
+  background: var(--surface); border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg); padding: 12px; margin-bottom: 12px;
+}
+.bc-config-row { display: flex; gap: 8px; }
+.bc-url-input {
+  flex: 1; min-width: 0; font-size: 0.78rem; padding: 10px 12px;
+  border-radius: var(--r-md); border: 1px solid var(--line);
+  background: var(--surface-2); color: var(--ink); font-family: inherit;
+}
+.bc-url-input:focus { outline: none; border-color: var(--primary); background: var(--surface); }
+.bc-url-save {
+  flex: none; border: none; border-radius: var(--r-md); background: var(--primary); color: var(--on-primary);
+  font-size: 0.78rem; font-weight: 700; padding: 0 16px; cursor: pointer; font-family: inherit;
+}
+.bc-url-save:active { background: var(--primary-strong); }
+.bc-url-save:disabled { opacity: 0.6; }
+.bc-config-hint { font-size: 0.66rem; color: var(--ink-3); margin-top: 8px; line-height: 1.5; }
+
+.bc-status {
+  font-size: 0.74rem; color: var(--ink-2); background: var(--surface);
+  border: 1px dashed var(--line); border-radius: var(--r-md);
+  padding: 10px 12px; margin-bottom: 12px; line-height: 1.5;
+}
+.bc-status.err { color: var(--error); border-color: var(--error-line); background: var(--error-tint); }
+
+.bc-list { display: flex; flex-direction: column; gap: 10px; }
+.bc-item {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface); border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg); padding: 12px;
+}
+.bc-item.installed { border-color: var(--success-line); }
+.bc-item-main { flex: 1; min-width: 0; }
+.bc-item-name { font-size: 0.82rem; font-weight: 700; line-height: 1.4; }
+.bc-item-meta { font-size: 0.66rem; color: var(--ink-3); margin-top: 3px; }
+.bc-item-desc { font-size: 0.66rem; color: var(--ink-2); margin-top: 4px; line-height: 1.5; }
+.bc-item-btn {
+  flex: none; min-width: 64px; border: none; border-radius: 999px;
+  background: var(--primary); color: var(--on-primary);
+  font-size: 0.74rem; font-weight: 700; padding: 9px 14px; cursor: pointer; font-family: inherit;
+}
+.bc-item-btn:disabled { opacity: 0.65; }
+.bc-item.installed .bc-item-btn {
+  background: var(--surface-2); color: var(--primary); border: 1px solid var(--primary-tint-2);
+}
+.bc-item.failed { border-color: var(--error-line); }
+.bc-item.failed .bc-item-btn { background: var(--error); color: var(--on-primary); }
+
+.bc-progress { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.bc-progress-track { flex: 1; height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.bc-progress-bar {
+  height: 100%; width: 0; border-radius: 999px; background: var(--primary-grad);
+  transition: width var(--dur-base) var(--ease-out);
+}
+.bc-progress-bar.indeterminate {
+  width: 30%;
+  animation: bc-indet 1.1s var(--ease-io) infinite;
+}
+@keyframes bc-indet { 0% { transform: translateX(-40%); } 100% { transform: translateX(300%); } }
+.bc-progress-text { flex: none; font-size: 0.62rem; color: var(--ink-3); min-width: 86px; text-align: right; }
+
+.bc-direct-group { margin-top: 18px; }
+.bc-direct-title { font-size: 0.7rem; color: var(--ink-3); margin-bottom: 8px; }
+
+/* 空状态第二入口：与主按钮同形、次级配色 */
+.shell-empty-cloud-btn {
+  background: var(--surface); color: var(--primary);
+  border: 1px solid var(--primary-tint-2); box-shadow: none;
+}
+
+/* ==========================================================
+   壳专属 · 背诵模式卡片（recite_plus.js）
+   填空逐空揭示 / 名词·简答采分点展开 / 先想后看自评
+   ========================================================== */
+.rp-hint {
+  margin: 2px 0 10px; padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--primary-tint-2); color: var(--ink-2);
+  font-size: 12.5px; line-height: 1.6;
+}
+.rp-actions {
+  display: flex; align-items: center; gap: 12px;
+  margin: 4px 0 10px;
+}
+.rp-progress { font-size: 12.5px; color: var(--ink-3); }
+.rp-progress b { color: var(--primary); font-size: 14px; }
+
+.rp-btn {
+  appearance: none; border: 0; cursor: pointer;
+  padding: 9px 18px; border-radius: 999px;
+  font-size: 14px; font-weight: 600; line-height: 1;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), opacity var(--dur-fast) linear;
+}
+.rp-btn:active { transform: scale(.96); }
+.rp-btn.rp-ok { background: var(--success-tint); color: var(--success); border: 1px solid var(--success-line); }
+.rp-btn.rp-miss { background: var(--error-tint); color: var(--error); border: 1px solid var(--error-line); }
+.rp-btn.rp-ghost {
+  background: var(--surface-2); color: var(--primary);
+  border: 1px solid var(--primary-tint-2); font-weight: 500;
+}
+
+/* 自评行：全部揭示前弱化提示「先想后看」，全部揭示后高亮可评 */
+.rp-rate-row {
+  display: flex; align-items: center; gap: 10px;
+  margin-top: 2px; padding-top: 12px; border-top: 1px dashed var(--line-soft);
+  opacity: .45; transition: opacity var(--dur-base) var(--ease-out);
+}
+.rp-rate-row.ready, .rp-rate-row.rated { opacity: 1; }
+.rp-rate-tip { flex: 1; font-size: 12px; color: var(--ink-3); }
+.rp-rate-row.rated .rp-btn { pointer-events: none; opacity: .55; }
+
+/* 填空空位 chip：题干内嵌，点空揭示 */
+.rp-blank {
+  display: inline-block; margin: 0 3px; padding: 0 12px;
+  min-width: 3.4em; text-align: center; cursor: pointer;
+  border-bottom: 2px solid var(--primary);
+  background: var(--primary-tint-2); border-radius: 6px 6px 0 0;
+  user-select: none; -webkit-user-select: none;
+}
+.rp-blank-n { font-size: 13px; color: var(--primary); font-weight: 700; margin-right: 4px; }
+.rp-blank-a {
+  display: inline-block; font-weight: 700; color: var(--primary-strong, var(--primary));
+  opacity: 0; overflow-wrap: anywhere; white-space: normal;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.rp-blank.revealed .rp-blank-a { opacity: 1; }
+.rp-blank.revealed { cursor: default; }
+
+/* 大题采分点列表 */
+.rp-points { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 10px; }
+.rp-point {
+  border-radius: 12px; overflow: hidden;
+  background: var(--surface-2); border: 1px solid var(--line-soft);
+}
+.rp-point-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 14px; cursor: pointer; user-select: none; -webkit-user-select: none;
+}
+.rp-point-n { font-size: 13.5px; font-weight: 700; color: var(--primary); }
+.rp-point-eye { font-size: 12px; color: var(--ink-3); }
+.rp-point-body {
+  display: none; padding: 0 14px 12px;
+  font-size: 14px; line-height: 1.75; color: var(--ink);
+}
+.rp-point.revealed .rp-point-body { display: block; }
+.rp-point.revealed { border-color: var(--primary-tint); background: var(--surface); }
+
+/* ================= 壳专属增强：界面体验优化 (P1 关键界面) ================= */
+/* 1. 判断题与短双选项双列并排紧凑卡片 */
+.options-list.is-judge-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+.options-list.is-judge-options .option-item {
+  margin-bottom: 0;
+  min-height: 52px;
+  justify-content: center;
+  text-align: center;
+  padding: 12px 14px;
+  border-radius: var(--r-md, 12px);
+}
+.options-list.is-judge-options .option-item .option-key {
+  margin-right: 8px;
+}
+.options-list.is-judge-options .option-item .option-text {
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+/* 2. 选项按压微反馈 */
+.option-item:not(.locked):active {
+  transform: scale(0.985);
+  transition: transform 60ms ease-out;
+}
+
+/* 3. 答题卡当前题号高亮描边（静态高亮，避免千格网格下阴影高频重绘） */
+.sheet-tile.current {
+  position: relative;
+  font-weight: 800;
+  box-shadow: 0 0 0 2px var(--primary), 0 0 10px var(--primary-tint);
+  z-index: 2;
+}
+
+/* 4. 底部安全区优化 (针对 iPhone 与全面屏安卓) */
+.bottom-dock-wrap {
+  padding-bottom: max(8px, var(--safe-bottom, env(safe-area-inset-bottom)));
+}
+
+/* ==========================================================================
+   全端全形态自适应（手机竖屏 · 平板横竖屏 · PC 电脑端）综合响应式架构
+   --------------------------------------------------------------------------
+   设计目标：
+   1. 手机端（< 768px）：保持原有去框铺满/单列流式经典体验不变；
+   2. 平板竖屏（768px ~ 1024px portrait）：单列大卡片排版，字号和点击区适度放大；
+   3. 平板横屏与 PC 电脑端（>= 900px landscape 或 >= 1024px）：
+      - 主体采用左右双栏黄金分割（左侧做题区 + 右侧解析/大屏伴随区）
+      - 右栏粘滞贴顶（position: sticky; top: 76px），解析即时呈现，左右双眼对照零滚屏
+      - 顶部 Header 栏高度紧凑排开，释放宝贵垂直空间
+      - 模态框/弹窗居中卡片化，答题卡瓷贴网格大屏扩展（10~15列/行）
+      - PC 键盘快捷键视觉徽标与大屏伴随面板（Desktop Companion）
+   ========================================================================== */
+
+/* ---------- 基础两列容器在移动端向下兼容 ---------- */
+.card-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+.card-side-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+/* 默认小屏手机隐藏大屏伴随卡片 */
+.desktop-side-companion {
+  display: none;
+}
+
+/* 顶部键盘帮助按钮 */
+.keyboard-help-btn {
+  display: inline-flex;
+}
+

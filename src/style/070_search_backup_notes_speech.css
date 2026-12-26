@@ -1,0 +1,644 @@
+/* [分片→style.css] 答题卡搜索、乱序开关、备份与笔记弹窗、朗读按钮与语速、解析折叠模块｜只改分片；改完 npm run build:parts */
+/* ==========================================================================
+   🔍 答题卡搜索与题号直达
+   ========================================================================== */
+.sheet-search-row {
+  padding: 10px 16px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line-soft);
+  flex: none;
+  position: sticky;
+  top: 0;
+  z-index: 25;
+}
+.sheet-search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  transition: border-color var(--dur-fast) var(--ease-io), box-shadow var(--dur-fast) var(--ease-io);
+}
+.sheet-search-box:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-tint);
+}
+.sheet-search-box .ic { font-size: 15px; color: var(--ink-3); flex: none; }
+.sheet-search-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.84rem;
+  outline: none;
+}
+.sheet-search-input::placeholder { color: var(--ink-3); }
+.sheet-search-clear {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-3);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 0;
+}
+.sheet-search-clear:active { background: var(--line); }
+
+.sheet-search-results {
+  display: none;
+  flex-direction: column;
+  gap: 7px;
+}
+.sheet-search-meta {
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  padding: 2px 2px 6px;
+  line-height: 1.5;
+}
+.sheet-search-result {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  text-align: left;
+  padding: 11px 13px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-io), background-color var(--dur-fast) var(--ease-io), transform var(--dur-fast) var(--ease-out);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 84px;
+  contain: layout style;
+}
+.sheet-search-result:active { transform: scale(0.995); background: var(--surface-2); }
+@media (hover: hover) {
+  .sheet-search-result:hover { border-color: var(--primary-tint-2); background: var(--surface-2); }
+}
+.sheet-search-result-top { display: flex; align-items: center; gap: 8px; width: 100%; }
+.sheet-search-result-idx {
+  flex: none;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+.sheet-search-result-chapter {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.68rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-search-result-status {
+  flex: none;
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--ink-3);
+}
+.sheet-search-result-status.ok { background: var(--success-tint); color: var(--success); }
+.sheet-search-result-status.bad { background: var(--error-tint); color: var(--error); }
+.sheet-search-result-text {
+  font-size: 0.8rem;
+  line-height: 1.65;
+  color: var(--ink-2);
+  word-break: break-word;
+}
+.sheet-search-result-text mark {
+  background: var(--star-tint);
+  color: var(--star);
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 700;
+}
+.sheet-jump-row {
+  width: 100%;
+  padding: 15px;
+  border-radius: var(--r-md);
+  border: 1px dashed var(--primary-tint-2);
+  background: var(--primary-tint);
+  color: var(--primary-strong);
+  font-family: inherit;
+  font-size: 0.87rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+.sheet-jump-row:active { background: var(--primary-tint-2); }
+
+/* ==========================================================================
+   🎲 随机乱序开关
+   ========================================================================== */
+.drawer-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 13px;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.drawer-toggle-info { min-width: 0; }
+.drawer-toggle-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.drawer-toggle-title .ic { font-size: 15px; color: var(--ink-3); }
+.drawer-toggle-desc { margin-top: 3px; font-size: 0.7rem; color: var(--ink-3); }
+.toggle-switch {
+  position: relative;
+  width: 46px;
+  height: 27px;
+  flex: none;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-3);
+  cursor: pointer;
+  transition: background var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+.toggle-switch-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgba(9, 32, 42, 0.35);
+  transition: transform var(--dur-base) var(--ease-out);
+}
+.toggle-switch.active {
+  background: var(--primary-grad);
+  border-color: transparent;
+}
+.toggle-switch.active .toggle-switch-knob { transform: translateX(19px); }
+
+/* ==========================================================================
+   💾 学习记录备份与恢复
+   ========================================================================== */
+.backup-dialog { max-width: 470px; }
+.backup-stats { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 13px; }
+.backup-stat-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+.backup-stat-pill b { color: var(--primary); font-weight: 800; }
+.backup-field { margin-bottom: 10px; }
+.backup-field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.backup-field-label-row .backup-field-label { margin-bottom: 0; }
+.backup-text-tools { display: flex; gap: 6px; flex-wrap: wrap; }
+.backup-tool-btn {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.backup-tool-btn:active { background: var(--surface-3); }
+.backup-tool-btn.danger { color: var(--error); border-color: var(--error-line); background: var(--error-tint); }
+.backup-field-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--ink-3);
+  letter-spacing: 0.05em;
+  margin-bottom: 6px;
+}
+.backup-textarea {
+  width: 100%;
+  height: 150px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+  font-size: 0.72rem;
+  line-height: 1.55;
+  padding: 10px 11px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.backup-textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-tint); }
+.backup-hint {
+  font-size: 0.72rem;
+  line-height: 1.6;
+  color: var(--ink-3);
+  margin-bottom: 4px;
+}
+.backup-import-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+.backup-file-btn {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.backup-file-btn:active { background: var(--surface-3); }
+.backup-import-status { font-size: 0.74rem; color: var(--ink-3); }
+.backup-import-status.ok { color: var(--success); }
+.backup-import-status.err { color: var(--error); }
+.backup-actions { flex-wrap: wrap; }
+.backup-actions .primary-btn { flex: 1 1 100%; width: 100%; }
+.backup-actions .modal-cancel-btn { flex: 1 1 130px; white-space: nowrap; }
+
+/* ==========================================================================
+   📝 题目笔记
+   ========================================================================== */
+.question-note-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 9px;
+  border-radius: var(--r-sm);
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color var(--dur-fast) var(--ease-io),
+              border-color var(--dur-fast) var(--ease-io),
+              background-color var(--dur-fast) var(--ease-io);
+}
+.question-note-btn .ic-slot { font-size: 14px; }
+.question-note-btn.active {
+  color: var(--primary);
+  background: var(--primary-tint);
+  border-color: var(--primary-tint-2);
+}
+@media (hover: hover) {
+  .question-note-btn:hover { border-color: var(--primary-tint-2); color: var(--primary); }
+}
+
+.note-dialog { max-width: 460px; }
+.note-textarea {
+  width: 100%;
+  min-height: 150px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.88rem;
+  line-height: 1.75;
+  padding: 11px 13px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.note-textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-tint); }
+.note-modal-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 7px;
+  font-size: 0.7rem;
+  color: var(--ink-3);
+}
+.note-actions { flex-wrap: wrap; }
+.note-actions .modal-cancel-btn { flex: 1; }
+.note-actions .primary-btn { flex: 1.4; width: auto; }
+.note-delete-btn { color: var(--error); border-color: var(--error-line); background: var(--error-tint); }
+
+.analysis-note-card {
+  margin-bottom: 10px;
+  padding: 11px 13px;
+  border-radius: var(--r-md);
+  background: var(--primary-tint);
+  border: 1px solid var(--primary-tint-2);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.analysis-note-body {
+  font-size: 0.86rem;
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: normal;
+  word-break: break-word;
+}
+
+/* ==========================================================================
+   🔊 轮机英语发音
+   ========================================================================== */
+.vocab-speak-btn {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--primary);
+  cursor: pointer;
+  padding: 0;
+  transition: background var(--dur-fast) var(--ease-io), transform var(--dur-fast) var(--ease-out);
+}
+.vocab-speak-btn .ic { font-size: 14px; }
+.vocab-speak-btn:active { transform: scale(0.9); background: var(--primary-tint); }
+.vocab-speak-btn.big {
+  width: 34px;
+  height: 34px;
+  border-color: var(--primary-tint-2);
+  background: var(--primary-tint);
+}
+.vocab-speak-btn.big .ic { font-size: 18px; }
+.flashcard-word {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.vocab-item-word {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+/* ================= 🔊 朗读播放态与语速设置 ================= */
+
+/* 生词朗读按钮：朗读中点亮并脉冲呼吸 */
+.vocab-speak-btn.speaking {
+  background: var(--primary-tint);
+  border-color: var(--primary-tint-2);
+  color: var(--primary);
+  animation: speakPulse 1.1s ease-in-out infinite;
+}
+.vocab-speak-btn.speaking:active { transform: scale(0.9); }
+
+@keyframes speakPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.55; transform: scale(0.92); }
+}
+
+/* 左侧抽屉：朗读语速四档按钮与字号三档按钮（精致网格、防断行防超框） */
+.speech-rate-group {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+}
+.speech-rate-group.content-font-group {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+@media (max-width: 340px) {
+  .speech-rate-group {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+}
+.speech-rate-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  padding: 6px 4px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-io),
+              background-color var(--dur-fast) var(--ease-io),
+              color var(--dur-fast) var(--ease-io);
+}
+.speech-rate-btn .speech-rate-desc {
+  font-size: 0.62rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.speech-rate-btn.active {
+  color: var(--primary);
+  background: var(--primary-tint);
+  border-color: var(--primary-tint-2);
+}
+.speech-rate-btn.active .speech-rate-desc { color: var(--primary); }
+.speech-rate-btn:active { transform: scale(0.98); }
+
+/* ================= 解析区可展开折叠模块 (题目汉译 / 核心词汇) ================= */
+.analysis-collapse {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+.analysis-collapse + .analysis-collapse { margin-top: 8px; }
+.analysis-collapse summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  list-style: none;
+  user-select: none;
+  transition: color var(--dur-fast) var(--ease-io), background-color var(--dur-fast) var(--ease-io);
+}
+.analysis-collapse summary::-webkit-details-marker { display: none; }
+.analysis-collapse summary .ic {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--ink-3);
+  transition: transform var(--dur-base) var(--ease-io);
+}
+.analysis-collapse[open] summary .ic { transform: rotate(180deg); }
+.analysis-collapse summary:hover { color: var(--primary); }
+.analysis-collapse .analysis-collapse-hint {
+  margin-left: auto;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.analysis-collapse[open] .analysis-collapse-hint { display: none; }
+.analysis-collapse-body { padding: 2px 12px 12px; }
+
+/* ================= 生词勾选朗读 ================= */
+/* 勾选模式按钮激活态 */
+.vocab-action-pill.active {
+  color: var(--on-primary);
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.vocab-action-pill.active .ic { color: var(--on-primary); }
+
+/* 勾选模式的词条卡片：可点整行勾选 */
+.vocab-item-card.selectable { cursor: pointer; }
+.vocab-item-card.checked {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+}
+
+/* 勾选框 */
+.vocab-check-box {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  border: 1.5px solid var(--line-strong, var(--line));
+  background: var(--surface);
+  color: transparent;
+  transition: background-color var(--dur-fast) var(--ease-io),
+              border-color var(--dur-fast) var(--ease-io),
+              color var(--dur-fast) var(--ease-io);
+}
+.vocab-item-card.checked .vocab-check-box {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+.vocab-check-box .ic { width: 14px; height: 14px; }
+
+/* 勾选朗读浮动操作条（生词本弹窗内底部悬浮） */
+.vocab-modal-window { position: relative; }
+.vocab-select-bar {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: max(12px, var(--safe-bottom, env(safe-area-inset-bottom)));
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 26px -8px rgba(16, 36, 42, 0.35), 0 2px 8px -2px rgba(16, 36, 42, 0.15);
+  animation: panelFadeUp var(--dur-base) var(--ease-out);
+}
+.vocab-select-count {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.vocab-select-speak-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  border: none;
+  border-radius: var(--r-md);
+  background: var(--primary);
+  color: var(--on-primary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-io), transform var(--dur-fast) var(--ease-out);
+}
+.vocab-select-speak-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.vocab-select-speak-btn:not(:disabled):active { transform: scale(0.97); }
+.vocab-select-speak-btn.reading { background: var(--error); }
+.vocab-select-speak-btn .ic { font-size: 15px; }
+.vocab-select-done-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* 解析词汇 chip 上的单独朗读小喇叭 */
+.vocab-chip { display: inline-flex; align-items: center; }
+.vocab-chip-speak {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  flex: none;
+}
+.vocab-chip-speak .ic { width: 13px; height: 13px; }
+.vocab-chip-speak:active { transform: scale(0.88); background: var(--primary-tint); }
+.vocab-chip-speak.speaking { animation: speakPulse 1.1s ease-in-out infinite; }
+

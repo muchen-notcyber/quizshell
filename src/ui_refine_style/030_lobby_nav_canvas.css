@@ -1,0 +1,494 @@
+/* [分片→ui_refine.css] 备考中心大厅「深海航图」：令牌、日间/夜间画布、磨砂顶栏与悬浮胶囊导航｜只改分片；改完 npm run build:parts */
+/* Ctrl+K 命令面板 */
+#abyss-cmdk-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-cmdk, 3500);
+  display: none;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 10vh 16px 24px;
+  background: var(--scrim);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+#abyss-cmdk-overlay.open {
+  display: flex;
+}
+.abyss-cmdk-box {
+  width: 100%;
+  max-width: 720px;
+  max-height: min(80dvh, 780px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+  animation: abyssQuestionIn 160ms var(--ease-out);
+}
+.abyss-cmdk-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.abyss-cmdk-head .ic {
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+  flex: none;
+}
+.abyss-cmdk-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.96rem;
+}
+.abyss-cmdk-esc {
+  font-family: var(--font-num, monospace);
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  cursor: pointer;
+  min-height: 36px;
+  flex: none;
+}
+.abyss-cmdk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); flex: none; }
+.abyss-cmdk-filters { display: flex; flex-wrap: wrap; gap: 5px; }
+.abyss-cmdk-filters button, .abyss-cmdk-tools select { border: 1px solid var(--line); border-radius: 9px; min-height: 38px; padding: 6px 12px; background: var(--surface-2); color: var(--ink-3); font: inherit; font-size: .8rem; cursor: pointer; }
+.abyss-cmdk-filters button[aria-pressed="true"] { background: var(--primary-tint); border-color: var(--primary); color: var(--primary); font-weight: 700; }
+.abyss-cmdk-tools select { min-width: 0; max-width: 100%; flex: 1 1 160px; }
+.abyss-cmdk-summary { padding: 10px 18px 2px; color: var(--ink-3); font-size: .75rem; line-height: 1.6; flex: none; }
+.abyss-cmdk-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: .72rem; flex: none; }
+.abyss-cmdk-foot button, .abyss-cmdk-more { border: 1px solid var(--line); background: var(--surface-2); color: var(--primary); border-radius: 8px; padding: 8px 12px; font: inherit; cursor: pointer; }
+.abyss-cmdk-foot button[hidden] { display: none; }
+.abyss-cmdk-more { display: block; margin: 10px auto; font-size: .8rem; }
+#abyss-cmdk-overlay button:focus-visible, #abyss-cmdk-overlay select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@media (max-width: 600px) {
+  #abyss-cmdk-overlay { padding: max(12px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); align-items: flex-start; }
+  .abyss-cmdk-box { max-height: calc(100dvh - 28px); border-radius: 16px; }
+  .abyss-cmdk-input { font-size: 16px; }
+  .abyss-cmdk-tools { padding: 10px 12px; gap: 8px; }
+  .abyss-cmdk-filters { width: 100%; justify-content: space-between; }
+  .abyss-cmdk-filters button { padding: 8px 12px; min-height: 42px; }
+  .abyss-cmdk-item { flex-wrap: wrap; min-height: 64px; }
+  .abyss-cmdk-item-main { flex-basis: calc(100% - 32px); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .abyss-cmdk-item-hint { padding-left: 26px; }
+}
+.abyss-cmdk-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+}
+.abyss-cmdk-group {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--ink-3);
+  letter-spacing: 0.06em;
+  padding: 8px 10px 4px;
+}
+.abyss-cmdk-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+.abyss-cmdk-item:hover,
+.abyss-cmdk-item.is-selected {
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+.abyss-cmdk-item .ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  opacity: 0.85;
+}
+.abyss-cmdk-item-main {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.abyss-cmdk-item-hint {
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  flex: none;
+}
+.abyss-cmdk-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 0.86rem;
+}
+
+/* ==========================================================================
+   §14 备考中心大厅 (#abyss-home-view) ——「深海航图」仪表与悬浮胶囊设计系统
+   ========================================================================== */
+
+#abyss-home-view {
+  /* 深海航图独立令牌（日间默认：暖纸白基底 + 深海蓝仪表 + 香槟金点缀） */
+  --abyss-paper: #F4F2EC;
+  --abyss-card: #FFFFFF;
+  --abyss-card-border: 1px solid rgba(18, 23, 34, 0.045);
+  --abyss-card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px -12px rgba(16, 24, 40, 0.11);
+  --abyss-navy-0: #07121F;
+  --abyss-navy-1: #0E2140;
+  --abyss-navy-2: #173462;
+  --abyss-navy-glow: #24508F;
+  --abyss-brand: #3461F0;
+  --abyss-brand-2: #1F3FBF;
+  --abyss-brand-rgb: 52, 97, 240;
+  --abyss-btn-grad: linear-gradient(135deg, #3F6DFF 0%, var(--abyss-brand-2) 100%);
+  --abyss-bar-grad: linear-gradient(90deg, #6E8CFF 0%, var(--abyss-brand) 100%);
+  --abyss-gold: #D4AF6A;
+  --abyss-gold-2: #F1DDB0;
+  --abyss-gold-deep: #B98A3E;
+  --abyss-gold-dim: rgba(212, 175, 106, 0.36);
+  --abyss-ok: #1E9E6A;
+  --abyss-warn: #E0603F;
+  --abyss-amber: #E39B2D;
+  --abyss-header-bg: rgba(244, 242, 236, 0.84);
+  --abyss-dock-bg: rgba(255, 255, 255, 0.84);
+  --abyss-dock-border: rgba(18, 23, 34, 0.08);
+  --abyss-dock-shadow: 0 14px 36px -12px rgba(16, 24, 40, 0.24), 0 2px 8px -2px rgba(16, 24, 40, 0.08);
+  --abyss-r-xl: 22px;
+  --abyss-r-lg: 18px;
+  --abyss-r-md: 14px;
+
+  position: fixed;
+  inset: 0;
+  /* 位于练习页顶栏/手写条/空状态之上，所有抽屉 150、统计 165、模考 170、业务弹窗 180、在线题库 220 之下 */
+  z-index: var(--z-home, 145);
+  display: none;
+  flex-direction: column;
+  background: var(--abyss-paper);
+  color: var(--ink);
+  overflow: hidden;
+}
+#abyss-home-view.open {
+  display: flex;
+}
+
+/* 护眼主行动按钮：青黛主色 + 暖象牙白字 */
+
+/* 夜间 · 极夜深海 */
+html[data-theme="dark"] #abyss-home-view,
+body[data-theme="dark"] #abyss-home-view {
+  --abyss-paper: #080C14;
+  --abyss-card: #111827;
+  --abyss-card-border: 1px solid rgba(255, 255, 255, 0.06);
+  --abyss-card-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.72);
+  --abyss-brand: #4C76FF;
+  --abyss-brand-2: #2B4FE0;
+  --abyss-brand-rgb: 76, 118, 255;
+  --abyss-btn-grad: linear-gradient(135deg, #527CFF 0%, var(--abyss-brand-2) 100%);
+  --abyss-ok: #3DD598;
+  --abyss-warn: #FF6B70;
+  --abyss-header-bg: rgba(8, 12, 20, 0.82);
+  --abyss-dock-bg: rgba(17, 24, 39, 0.84);
+  --abyss-dock-border: rgba(255, 255, 255, 0.09);
+  --abyss-dock-shadow: 0 18px 42px -12px rgba(0, 0, 0, 0.75);
+}
+
+.abyss-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- 1. 磨砂顶栏与双形态悬浮胶囊导航 ---------- */
+.abyss-shell-header {
+  flex: none;
+  position: relative;
+  z-index: 10;
+  /* 注意：此处不使用 backdrop-filter，避免成为内部手机端 fixed 底栏的包含块 */
+  background: var(--abyss-paper);
+  border-bottom: 1px solid var(--line-soft);
+  padding-top: var(--safe-top, env(safe-area-inset-top, 0px));
+}
+@media (min-width: 768px) {
+  .abyss-shell-header {
+    background: var(--abyss-header-bg);
+    backdrop-filter: blur(16px) saturate(1.3);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+  }
+}
+.abyss-shell-header-inner {
+  max-width: 1020px;
+  margin: 0 auto;
+  height: 54px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  box-sizing: border-box;
+}
+.abyss-shell-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.94rem;
+  font-weight: 750;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.abyss-shell-brand > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.abyss-shell-brand::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--abyss-gold);
+  box-shadow: 0 0 8px var(--abyss-gold-dim);
+  flex: none;
+}
+.abyss-shell-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.abyss-shell-actions > [hidden] { display: none; }
+#abyss-mine-settings .ic { width: 17px; height: 17px; }
+@media (max-width: 767px), (max-height: 540px) and (orientation: landscape) and (pointer: coarse) {
+  body:not(.is-tablet-edition, [data-platform="tablet"]) .app-header :is(#settings-btn, #global-search-btn, #abyss-cmdk-trigger) {
+    display: none !important;
+  }
+  .abyss-shell-actions .abyss-back-practice-btn { min-height: 40px; }
+}
+.abyss-home-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: var(--abyss-card-border);
+  background: var(--abyss-card);
+  color: var(--ink-2);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  transition: background 140ms var(--ease-io), color 140ms var(--ease-io), border-color 140ms var(--ease-io);
+}
+.abyss-home-icon-btn:hover {
+  border-color: var(--abyss-gold-dim);
+  color: var(--ink);
+}
+.abyss-home-icon-btn .ic {
+  width: 16px;
+  height: 16px;
+}
+.abyss-back-practice-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 34px;
+  padding: 0 13px;
+  margin-left: 2px;
+  border-radius: 10px;
+  border: var(--abyss-card-border);
+  background: var(--abyss-card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+  transition: border-color 140ms ease, color 140ms ease, transform 120ms ease;
+}
+.abyss-back-practice-btn:hover {
+  border-color: var(--abyss-brand);
+  color: var(--abyss-brand);
+}
+.abyss-back-practice-btn:active {
+  transform: scale(0.97);
+}
+.abyss-back-practice-btn .ic {
+  width: 14px;
+  height: 14px;
+}
+
+/* 导航栏基础样式 */
+.abyss-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 150ms var(--ease-io), background 150ms var(--ease-io), box-shadow 150ms var(--ease-io);
+  -webkit-tap-highlight-color: transparent;
+}
+.abyss-tab:hover {
+  color: var(--ink);
+}
+.abyss-tab.is-active {
+  color: var(--ink);
+  font-weight: 700;
+}
+.abyss-tab-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.abyss-tab .ic {
+  width: 16px;
+  height: 16px;
+  opacity: 0.78;
+}
+.abyss-tab.is-active .ic {
+  opacity: 1;
+  color: var(--abyss-brand);
+}
+
+/* 桌面/平板端：顶栏居中悬浮磨砂胶囊分段条 */
+@media (min-width: 768px) {
+  .abyss-tabbar {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    height: 40px;
+    border-radius: 14px;
+    background: var(--abyss-dock-bg);
+    border: 1px solid var(--abyss-dock-border);
+    backdrop-filter: blur(16px) saturate(1.3);
+    -webkit-backdrop-filter: blur(16px) saturate(1.3);
+    box-shadow: 0 2px 10px -4px rgba(16, 24, 40, 0.12);
+  }
+  .abyss-tab {
+    height: 30px;
+    padding: 0 13px;
+    border-radius: 10px;
+  }
+  .abyss-tab.is-active {
+    background: var(--abyss-card);
+    box-shadow: 0 1px 3px rgba(16, 24, 40, 0.10);
+  }
+  body[data-theme="dark"] .abyss-tab.is-active {
+    background: rgba(255, 255, 255, 0.09);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+  .abyss-tab.is-active::after {
+    content: "";
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--abyss-gold);
+    margin-left: 2px;
+  }
+}
+
+/* 手机端：底部悬浮磨砂玻璃胶囊 */
+@media (max-width: 767px) {
+  .abyss-shell-header-inner {
+    min-height: 50px;
+    height: auto;
+    padding: 5px 12px;
+    gap: 8px;
+  }
+  .abyss-tabbar {
+    position: fixed;
+    left: 14px;
+    right: 14px;
+    bottom: calc(14px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+    z-index: 20;
+    max-width: 440px;
+    height: 64px;
+    margin: 0 auto;
+    padding: 0 6px;
+    border-radius: 22px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    background: var(--abyss-dock-bg);
+    border: 1px solid var(--abyss-dock-border);
+    backdrop-filter: blur(20px) saturate(1.45);
+    -webkit-backdrop-filter: blur(20px) saturate(1.45);
+    box-shadow: var(--abyss-dock-shadow);
+  }
+  .abyss-tab {
+    flex-direction: column;
+    gap: 3px;
+    height: 64px;
+    padding: 6px 4px 8px;
+    font-size: 0.68rem;
+  }
+  .abyss-tab .ic {
+    width: 20px;
+    height: 20px;
+  }
+  .abyss-tab.is-active {
+    color: var(--ink);
+  }
+  .abyss-tab.is-active .ic {
+    color: var(--ink);
+  }
+  .abyss-tab.is-active::after {
+    content: "";
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    width: 4px;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: var(--abyss-gold);
+    box-shadow: 0 0 8px var(--abyss-gold-dim);
+  }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  .abyss-shell-header-inner { gap: 8px; padding-inline: 12px; }
+  .abyss-tab { padding-inline: 7px; }
+  .abyss-shell-actions { gap: 5px; }
+}
+@media (max-width: 360px) {
+  .abyss-shell-brand { gap: 4px; }
+  .abyss-shell-brand::before { display: none; }
+  .abyss-shell-actions .abyss-back-practice-btn { padding-inline: 8px; }
+}
+

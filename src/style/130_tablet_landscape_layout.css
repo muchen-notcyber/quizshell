@@ -1,0 +1,683 @@
+/* [分片→style.css] 平板横屏专项：高密度顶栏、双栏比例、翻页控制条｜只改分片；改完 npm run build:parts */
+/* 3. 伴侣区常驻翻页控制条（2×2 网格排布，彻底杜绝窄侧栏单行四按钮挤压折行与溢出） */
+.companion-quick-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line-soft);
+}
+#companion-prev-btn { order: 1; }
+#companion-next-btn { order: 2; }
+#companion-search-btn { order: 3; }
+#companion-sheet-btn { order: 4; }
+.companion-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 38px;
+  height: auto;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-sizing: border-box;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+.companion-nav-btn .ic {
+  flex-shrink: 0;
+}
+.companion-nav-btn span {
+  white-space: nowrap;
+}
+.companion-nav-btn:hover {
+  background: var(--surface-3);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.companion-nav-btn.primary {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+}
+.companion-nav-btn.primary:hover {
+  filter: brightness(1.08);
+}
+.companion-nav-btn.companion-search-btn {
+  color: var(--primary);
+  border-color: var(--primary-tint-2);
+  background: var(--primary-tint);
+}
+.companion-nav-btn.companion-search-btn:hover {
+  background: var(--primary);
+  color: #fff;
+}
+
+/* 4. 平板横屏与宽屏深度适配：顶栏单行压缩、题库选择器小巧、底栏移出中央、题目高度释放 200px */
+
+@media (min-width: 800px) and (orientation: landscape), (min-width: 1024px) {
+  /* 筛选与读数紧缩（采用弹性居中与自适应高度，防止文字偏上/溢出胶囊） */
+  .pill-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 4px;
+  }
+  .pill-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 4px 12px;
+    font-size: 0.78rem;
+    height: auto !important;
+    min-height: 28px;
+    line-height: 1.25;
+    white-space: nowrap;
+    box-sizing: border-box;
+  }
+  .pill-btn.active::after {
+    bottom: 2px;
+    height: 2px;
+    left: 26%;
+    right: 26%;
+    opacity: 0.85;
+  }
+  .pill-btn.vocab-tab-pill {
+    padding: 4px 11px;
+  }
+  .vocab-pill-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+    padding: 1px 6px;
+  }
+  .compact-progress-tag {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+  }
+  .global-progress-track {
+    max-width: min(96vw, 1720px);
+    margin: 3px auto 0;
+    height: 2px;
+    background: transparent;
+    padding: 0;
+  }
+
+  /* 主刷题容器：宽屏高密度充盈排布，横向完全铺满 */
+  body:not(.is-immersive-mode) .container {
+    max-width: min(98vw, 2400px) !important;
+  }
+  .container {
+    width: 100%;
+    padding: 10px 22px 20px;
+    box-sizing: border-box;
+  }
+
+  /* 双栏卡片布局：左侧主答题区黄金扩展，充盈饱满撑满视口高度 */
+  .question-card {
+    display: flex;
+    flex-direction: row;
+    gap: 30px;
+    padding: 26px 32px 30px;
+    border-radius: 24px;
+    align-items: stretch;
+    min-height: var(--practice-full-card-min-height) !important;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* 左栏：主答题区 (未出解析占 78% 宽展视野，出解析平滑占 70%) */
+  .card-main-col {
+    flex: 3.8 1 78%;
+    min-width: 0;
+    width: 78%;
+    gap: calc(20px * var(--question-font-scale, 1.15));
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    transition: flex 0.22s cubic-bezier(0.16, 1, 0.3, 1), width 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* 右栏：辅助分析与解析区（做题时占 22%，出解析平滑展开至 30%） */
+  .card-side-col {
+    flex: 1 1 22%;
+    min-width: 0;
+    width: 22%;
+    gap: 16px;
+    box-sizing: border-box;
+    transition: flex 0.22s cubic-bezier(0.16, 1, 0.3, 1), width 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .question-card:has(.analysis-panel.show) .card-side-col {
+    flex: 1 1 22%;
+    width: 22%;
+  }
+
+  .question-header-row {
+    padding-bottom: 8px;
+    margin-bottom: 4px;
+  }
+
+  /* 题干排版：大屏护眼大气大字号，横向与纵向充实铺开 */
+  .question-title {
+    font-size: var(--practice-question-size) !important;
+    line-height: 1.8;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 12px;
+    letter-spacing: 0.012em;
+    padding: 2px 0 8px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .exam-question-title {
+    font-size: calc(1.72rem * var(--question-font-scale, 1.15)) !important;
+    line-height: 1.8;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  /* 平板横屏与电脑宽屏：选项纵向单列舒展排列，彻底占满左半边屏幕，高度饱满与右侧解析完美对称 */
+  .options-list,
+  .options-list.short-options-grid {
+    display: flex;
+    flex-direction: column;
+    grid-template-columns: none;
+    gap: calc(16px * var(--option-font-scale, 1.15));
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    width: 100%;
+    margin-top: 8px;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+  }
+
+  .option-item,
+  .options-list.short-options-grid .option-item {
+    min-height: calc(78px * var(--option-font-scale, 1.15)) !important;
+    padding: calc(18px * var(--option-font-scale, 1.15)) calc(26px * var(--option-font-scale, 1.15));
+    border-radius: var(--r-xl);
+    display: flex;
+    align-items: center;
+    gap: calc(20px * var(--option-font-scale, 1.15));
+    width: 100%;
+    box-sizing: border-box;
+    margin-bottom: 0;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+  }
+
+  .option-item .option-badge,
+  .option-item .option-key {
+    width: calc(44px * var(--option-font-scale, 1.15));
+    height: calc(44px * var(--option-font-scale, 1.15));
+    min-width: calc(44px * var(--option-font-scale, 1.15));
+    border-radius: 50%;
+    font-size: calc(1.24rem * var(--option-font-scale, 1.15));
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .option-item:not(.correct):not(.wrong) .option-text {
+    color: var(--ink);
+  }
+  .option-item .option-text {
+    flex: 1 1 auto;
+    font-size: calc(1.28rem * var(--option-font-scale, 1.15)) !important;
+    line-height: 1.68;
+    word-break: break-word;
+  }
+  .option-item.wrong .option-text {
+    color: var(--error);
+    font-weight: 600;
+  }
+
+  .option-item .option-translation {
+    font-size: calc(1.08rem * var(--option-font-scale, 1.15));
+    line-height: 1.55;
+    margin-top: 6px;
+  }
+
+  /* 判断题（正确/错误 2 选项）在平板横屏与桌面端并排，尺寸与字号和普通选项协调 */
+  .options-list.is-judge-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: calc(16px * var(--option-font-scale, 1.15));
+  }
+  .options-list.is-judge-options .option-item {
+    min-height: calc(78px * var(--option-font-scale, 1.15)) !important;
+    padding: calc(16px * var(--option-font-scale, 1.15)) calc(22px * var(--option-font-scale, 1.15));
+  }
+  .options-list.is-judge-options .option-item .option-text {
+    font-size: calc(1.22rem * var(--option-font-scale, 1.15));
+  }
+
+  /* 多选提交按钮在电脑端保持适度宽度，不拉满全屏巨条 */
+  .submit-btn-wrap {
+    margin-top: 4px;
+  }
+  .submit-btn-wrap .primary-btn {
+    width: auto !important;
+    min-width: 240px;
+    max-width: 360px;
+    padding: 10px 28px;
+    height: auto !important;
+    min-height: 46px;
+    border-radius: 999px;
+  }
+
+  /* 底部悬浮控制台优化：移至右下侧，按内容自适应宽度的单行精致胶囊，彻底杜绝文字竖排溢出 */
+  .bottom-dock-wrap {
+    padding-left: 20px;
+    padding-right: 28px;
+    padding-bottom: 12px;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+  }
+  .bottom-dock-inner {
+    width: max-content;
+    max-width: min(680px, calc(100vw - 48px));
+    margin: 0 0 0 auto;
+    pointer-events: auto;
+    padding: 5px 10px;
+    border-radius: 999px;
+    align-items: center;
+    background: var(--surface) !important;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.28);
+  }
+  .dock-nav-btn,
+  .dock-action-btn,
+  .dock-sheet-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    height: auto !important;
+    min-height: 40px;
+    padding: 6px 13px;
+    font-size: 0.85rem;
+    line-height: 1.25;
+  }
+  .dock-nav-btn.next-btn {
+    flex: 0 0 auto;
+    margin: 2px 2px 2px 4px;
+    padding: 7px 16px;
+    min-height: 38px;
+    border-radius: 999px;
+  }
+  .dock-nav-btn .dock-label,
+  .dock-action-btn .dock-label,
+  .dock-sheet-btn .dock-sheet-text {
+    white-space: nowrap;
+  }
+  .dock-divider {
+    height: 20px;
+    margin: 0 4px;
+    align-self: center;
+  }
+}
+
+/* ==========================================================================
+   彻底消除背题模式与已答题模式下选项的任何点击、悬停、按压缩放与背景变化
+   ========================================================================== */
+.option-item.locked,
+.option-item.locked:hover,
+.option-item.locked:active,
+.option-item.locked:focus,
+.option-item.correct,
+.option-item.correct:hover,
+.option-item.correct:active,
+.option-item.correct:focus,
+.option-item.wrong,
+.option-item.wrong:hover,
+.option-item.wrong:active,
+.option-item.wrong:focus,
+body.recite-on .option-item,
+body.recite-on .option-item:hover,
+body.recite-on .option-item:active,
+body.recite-on .option-item:focus {
+  cursor: default;
+  transform: none;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+/* 未选中的锁定项：悬停与点击时保持静止背景与边框，严禁变蓝变灰 */
+.option-item.locked:not(.correct):not(.wrong):hover,
+.option-item.locked:not(.correct):not(.wrong):active,
+body.recite-on .option-item:not(.correct):hover,
+body.recite-on .option-item:not(.correct):active {
+  background: var(--surface-2);
+  border-color: var(--line-soft);
+  box-shadow: none;
+  transform: none;
+}
+
+/* 正确答案项：悬停与点击时保持高亮绿色渐变，严禁任何闪烁 */
+.option-item.locked.correct:hover,
+.option-item.locked.correct:active,
+body.recite-on .option-item.correct:hover,
+body.recite-on .option-item.correct:active {
+  background: var(--lit-grad);
+  border-color: var(--lit-border);
+  box-shadow: var(--lit-shadow);
+  transform: none;
+}
+
+/* 错误答案项：悬停与点击时保持红色警示，严禁任何变色 */
+.option-item.locked.wrong:hover,
+.option-item.locked.wrong:active {
+  background: var(--error-tint);
+  border-color: var(--error-line);
+  box-shadow: none;
+  transform: none;
+}
+
+/* ==========================================================================
+   平板与桌面横屏强力保障：题目与选项始终保持充盈舒展、铺满屏幕左侧
+   ========================================================================== */
+body.is-tablet-edition:not([data-desktop-layout]) .card-main-col,
+body[data-platform="tablet"]:not([data-desktop-layout]) .card-main-col {
+  flex: 3.2 1 72%;
+  width: 72%;
+  min-width: 0;
+  box-sizing: border-box;
+  gap: calc(18px * var(--question-font-scale, 1.15));
+}
+body.is-tablet-edition:not([data-desktop-layout]) .card-side-col,
+body[data-platform="tablet"]:not([data-desktop-layout]) .card-side-col {
+  flex: 1 1 28%;
+  width: 28%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+body.is-tablet-edition:not([data-desktop-layout]) .question-card:has(.analysis-panel.show) .card-main-col,
+body[data-platform="tablet"]:not([data-desktop-layout]) .question-card:has(.analysis-panel.show) .card-main-col {
+  flex: 2.6 1 72%;
+  width: 72%;
+}
+body.is-tablet-edition:not([data-desktop-layout]) .question-card:has(.analysis-panel.show) .card-side-col,
+body[data-platform="tablet"]:not([data-desktop-layout]) .question-card:has(.analysis-panel.show) .card-side-col {
+  flex: 1 1 28%;
+  width: 28%;
+}
+body.is-tablet-edition .question-title,
+body[data-platform="tablet"] .question-title {
+  font-size: calc(1.65rem * var(--question-font-scale, 1.15));
+  line-height: 1.8;
+  font-weight: 600;
+  margin-bottom: 14px;
+  width: 100%;
+}
+body.is-tablet-edition .exam-question-title,
+body[data-platform="tablet"] .exam-question-title {
+  font-size: calc(1.65rem * var(--question-font-scale, 1.15));
+  line-height: 1.8;
+  font-weight: 600;
+}
+body.is-tablet-edition .options-list,
+body.is-tablet-edition .options-list.short-options-grid,
+body[data-platform="tablet"] .options-list,
+body[data-platform="tablet"] .options-list.short-options-grid {
+  display: flex;
+  flex-direction: column;
+  grid-template-columns: none;
+  gap: 14px;
+  width: 100%;
+}
+body.is-tablet-edition .option-item,
+body[data-platform="tablet"] .option-item {
+  min-height: 64px;
+  padding: 15px 20px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 0;
+}
+body.is-tablet-edition .option-item .option-text,
+body[data-platform="tablet"] .option-item .option-text {
+  font-size: calc(1.15rem * var(--option-font-scale, 1));
+  line-height: 1.65;
+}
+body.is-tablet-edition .option-item .option-badge,
+body.is-tablet-edition .option-item .option-key,
+body[data-platform="tablet"] .option-item .option-badge,
+body[data-platform="tablet"] .option-item .option-key {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   隐藏外接智能键盘快捷键与相关界面元素（纯触控设备专属）
+   ========================================================================== */
+body.is-tablet-edition #keyboard-help-btn,
+body.is-tablet-edition .companion-tips-body,
+body.is-tablet-edition .companion-badge {
+  display: none !important;
+}
+
+@media (min-width: 800px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+  #keyboard-help-btn {
+    display: none !important;
+  }
+  .companion-tips-body {
+    display: none !important;
+  }
+}
+@media (min-width: 800px) and (orientation: landscape) {
+  .desktop-side-companion {
+    padding: 10px 14px;
+    gap: 6px;
+  }
+  .companion-card-header {
+    padding-bottom: 6px;
+  }
+}
+
+/* ==========================================================================
+   方案 A：精致降噪与极简呼吸式刷题排版
+   ========================================================================== */
+
+/* 1. 单行精致题头（全屏防挤压防溢出，优雅自适应） */
+.question-header-zen {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  width: 100%;
+  box-sizing: border-box;
+  padding-bottom: 8px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.question-header-zen .question-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.question-header-zen .meta-sep {
+  color: var(--ink-3);
+  font-weight: 700;
+  user-select: none;
+}
+.question-header-zen .question-meta-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  margin-left: 8px;
+  max-width: 100%;
+}
+
+/* 核心常驻按钮样式：收藏、更多工具 */
+.zen-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  height: auto;
+  padding: 4px 11px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-sizing: border-box;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+.zen-tool-btn:hover {
+  background: var(--surface-3);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.zen-tool-btn .ic {
+  width: 14px;
+  height: 14px;
+}
+.zen-tool-btn.has-ink {
+  color: #e5484d;
+  border-color: rgba(229, 72, 77, 0.4);
+  background: rgba(229, 72, 77, 0.08);
+}
+
+/* 背题模式独立常驻按钮高亮样式 */
+.zen-tool-btn.zen-recite-standalone-btn.active {
+  color: #059669;
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.12);
+  font-weight: 700;
+}
+body[data-theme="dark"] .zen-tool-btn.zen-recite-standalone-btn.active {
+  color: #34d399;
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(16, 185, 129, 0.22);
+}
+.zen-vocab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 700;
+  background: rgba(99, 102, 241, 0.2);
+  color: inherit;
+}
+
+/* 更多工具下拉气泡 */
+.zen-more-wrap {
+  position: relative;
+  z-index: 50;
+}
+.zen-more-btn .ic-chevron-down {
+  width: 12px;
+  height: 12px;
+  margin-left: -1px;
+  transition: transform 0.2s ease;
+}
+.zen-more-wrap.is-open .zen-more-btn .ic-chevron-down {
+  transform: rotate(180deg);
+}
+.zen-more-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: var(--z-dropdown, 300) !important;
+  min-width: 160px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transform-origin: top right;
+  animation: fadeInDown var(--dur-fast) var(--ease-out);
+}
+@keyframes fadeInDown {
+  from { opacity: 0; transform: scale(0.96) translateY(-4px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.zen-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--ink);
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.12s ease, opacity 0.12s ease, box-shadow 0.12s ease;
+}
+.zen-dropdown-item:hover {
+  background: var(--surface-2);
+  color: var(--primary);
+}
+.zen-dropdown-item .ic {
+  width: 15px;
+  height: 15px;
+  color: var(--ink-2);
+}
+.zen-dropdown-item:hover .ic {
+  color: var(--primary);
+}
+.zen-dropdown-item.active {
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* 2. 旧版平板端（未启用统一布局时）隐藏屏幕正下方冗余 dock；启用统一布局后与电脑端一致保留底部控制台 */
+body.is-tablet-edition:not([data-desktop-layout]):not([data-custom-dock]) .bottom-dock-wrap {
+  display: none !important;
+}
+body.is-tablet-edition:not([data-desktop-layout]):not([data-custom-dock]) .container {
+  padding-bottom: 24px;
+}
+@media (min-width: 800px) and (orientation: landscape) and (hover: none) and (pointer: coarse) {
+  body:not([data-desktop-layout]):not([data-custom-dock]) .bottom-dock-wrap {
+    display: none !important;
+  }
+  body:not([data-desktop-layout]) .container {
+    padding-bottom: 24px;
+  }
+}
+

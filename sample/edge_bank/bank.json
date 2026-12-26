@@ -1,0 +1,42 @@
+{
+ "name": "边界测试库",
+ "questions": [
+  {
+   "question": "<p>内嵌图：</p><img src=\"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASUAAABQAQAAAAB3hF4cAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAALiMAAC4jAXilP3YAAAGGSURBVEjH7ZS9boNADMdBGTqmYzaeIVuZGPoofYJuHSodU7tE7SPkUUoUKTxGiDJkTbYbTuf644DjwjUdMmIJ+Mv87LONkwRuWQ2gb1MwURM1URN1d+roOU9RqvGcmzj1QHer6F5lvfYoPE6EKThi1muP2uJVUgLD8TbJxij864Rz2lGSzKgRChKM1XOQZOqasoyeMUEjFFTYSzUfUkYaxQGcM3FbPL7JghN5CkTp1k8REFDf3HnqUekIxRVQYxfn9nVHUQWWenRvfD2keEbuDc8upCxRPO+DS5VFKPl2sj8NpXIRHoVV4HSalsKduJDWV9SBuz+umRL9o5VPmbwtecvzrp02Q2pJkkqu3VcpcYJ1EVCv1D3twa5wXtYB9eLCYae6VPChhpR+xqp4vKVzUsoypHAn5Nexsfkn9jiTTlfDE7HmSjw2x/2ouLoTJIN5kW3lYZfrXj9dUa0t15207ypGLXrK/EEV/6FWyqPgbpR9i5745VGPUWrfU7CIUqM2URMVGOhfxdsJvhuInJYAAAAASUVORK5CYII=\"/>",
+   "options": [
+    "A. 甲",
+    "B. 乙"
+   ],
+   "answer": "B"
+  },
+  {
+   "question": "<p>包内图：</p><img src=\"images/ea43a20240422163041626.png\"/>",
+   "options": [
+    "A. 甲",
+    "B. 乙"
+   ],
+   "answer": "A"
+  },
+  {
+   "question": "<p>连写多选</p>",
+   "options": [
+    "x",
+    "y",
+    "z",
+    "w"
+   ],
+   "answer": "AC"
+  },
+  {
+   "id": "legacy_baked",
+   "question": "<p>The purpose of the _________ is to prevent the return of exhaust gas.</p>",
+   "options": [
+    { "key": "A", "text": "<p>scavenging valve</p>" },
+    { "key": "B", "text": "<p>non-return valve</p>" }
+   ],
+   "answer": "B",
+   "translation": "_________的作用是防止废气返回。",
+   "analysis": "<div class=\"analysis-trans-card\"><div class=\"analysis-trans-title\">🌐 题目中文对照与考点句</div><div class=\"analysis-trans-body\">_________的作用是防止废气返回。</div></div><div class=\"option-translations-card\"><div class=\"option-trans-title\">🔤 选项中文对照</div><div class=\"option-trans-grid\"><div class=\"trans-item\"><span class=\"trans-key\">A</span><span class=\"trans-text\">扫气阀</span></div><div class=\"trans-item\"><span class=\"trans-key\">B</span><span class=\"trans-text\">止回阀</span></div></div></div><div class=\"analysis-vocab-card\"><div class=\"analysis-vocab-chips\"><button type=\"button\" class=\"vocab-chip\" data-word=\"exhaust gas\" data-meaning=\"废气\">exhaust gas</button></div></div><div class=\"analysis-original-box\"><p>解析：_________的作用是防止废气返回。</p><p>exhaust gas废气</p><p>相关链接:止回阀用于防止废气倒流回气缸。</p></div>"
+  }
+ ]
+}

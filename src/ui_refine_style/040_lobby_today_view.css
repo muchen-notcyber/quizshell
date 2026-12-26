@@ -1,0 +1,637 @@
+/* [分片→ui_refine.css] 暖纸/深海画布与统一卡片容器、「今日」视图续刷主卡｜只改分片；改完 npm run build:parts */
+/* ---------- 2. 暖纸/深海画布与统一卡片容器 ---------- */
+.abyss-home-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  padding: 0;
+}
+@media (max-width: 767px) {
+  .abyss-home-scroll {
+    padding: 0;
+  }
+}
+.abyss-home-inner {
+  max-width: 960px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* 精密 1px 细线表面卡片（去厚重阴影，明暗主题阶梯对齐 DESIGN.md） */
+#abyss-home-view .abyss-card {
+  background: var(--abyss-card);
+  border: var(--abyss-card-border);
+  border-radius: var(--abyss-r-lg);
+  box-shadow: var(--shadow-1);
+  padding: 18px;
+}
+#abyss-home-view .abyss-card .abyss-card {
+  box-shadow: none;
+  background: var(--surface-2);
+}
+
+.abyss-home-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 4px 2px 6px;
+}
+.abyss-sub-topbar {
+  padding: 4px 2px 10px;
+}
+.abyss-home-greet h2,
+.abyss-sub-title h2 {
+  margin: 0;
+  font-size: clamp(1.32rem, 3.2vw, 1.62rem);
+  font-weight: 750;
+  letter-spacing: -0.015em;
+  line-height: 1.24;
+  color: var(--ink);
+}
+.abyss-sub-title p {
+  margin: 5px 0 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-3);
+  overflow-wrap: anywhere;
+}
+
+.abyss-card-head,
+.abyss-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.abyss-sec-head {
+  padding: 6px 2px 2px;
+}
+.abyss-panel-card .abyss-sec-head {
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.abyss-card-head h3,
+.abyss-sec-head h3 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.abyss-card-head h3::before,
+.abyss-sec-head h3::before {
+  content: "";
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--abyss-gold) 0%, var(--abyss-gold-deep) 100%);
+  flex: none;
+}
+.abyss-sec-head > span {
+  font-size: 0.76rem;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.abyss-sec-head button {
+  border: 0;
+  background: transparent;
+  padding: 2px 0;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.abyss-sec-head button:hover {
+  color: var(--abyss-brand);
+}
+.abyss-mastery-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.abyss-mastery-actions button[aria-pressed="true"] {
+  color: var(--abyss-brand);
+  font-weight: 700;
+}
+
+/* 主行动按钮（品牌蓝渐变 + 柔和投影） */
+.abyss-gold-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 13px;
+  border: 0;
+  background: var(--abyss-btn-grad);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 650;
+  cursor: pointer;
+  flex: none;
+  white-space: nowrap;
+  box-shadow: 0 10px 22px -10px rgba(var(--abyss-brand-rgb), 0.70), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 140ms var(--ease-out), box-shadow 160ms var(--ease-io), opacity 140ms ease;
+}
+.abyss-gold-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 26px -10px rgba(var(--abyss-brand-rgb), 0.80), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.abyss-gold-btn:active {
+  transform: scale(0.985);
+}
+.abyss-gold-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+  transform: none;
+  box-shadow: none;
+}
+.abyss-gold-btn .ic {
+  width: 15px;
+  height: 15px;
+}
+.abyss-text-link {
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+.abyss-text-link:hover {
+  color: var(--ink);
+}
+
+/* ---------- 3. 「今日」视图：续刷主卡 ---------- */
+.abyss-top-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+
+.abyss-hero {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: var(--abyss-r-xl);
+  overflow: hidden;
+  color: #EAF0FA;
+  background:
+    radial-gradient(120% 90% at 100% 0%, var(--abyss-navy-glow) 0%, rgba(36, 80, 143, 0) 56%),
+    linear-gradient(160deg, var(--abyss-navy-2) 0%, var(--abyss-navy-1) 46%, var(--abyss-navy-0) 100%);
+  box-shadow:
+    0 20px 42px -18px rgba(7, 18, 31, 0.65),
+    inset 0 0 0 1px rgba(241, 221, 176, 0.14);
+}
+.abyss-hero-contour {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.17;
+  pointer-events: none;
+}
+.abyss-hero-compass {
+  position: absolute;
+  right: -46px;
+  bottom: -58px;
+  width: 210px;
+  height: 210px;
+  opacity: 0.065;
+  pointer-events: none;
+}
+.abyss-hero-body {
+  position: relative;
+  z-index: 1;
+  padding: 18px 20px 18px;
+}
+#abyss-hero-bank-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  font-size: clamp(1.25rem, 4vw, 1.55rem);
+  font-weight: 750;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#abyss-hero-bank-chip .ic { width: 17px; height: 17px; flex: none; }
+.study-edition, .study-position {
+  font-size: .84rem;
+  line-height: 1.55;
+  margin-top: 4px;
+  opacity: .88;
+  overflow-wrap: anywhere;
+}
+.study-scope { margin-top: 16px; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+.abyss-hero-date-inline {
+  display: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.abyss-hero-date-inline.open {
+  display: flex;
+}
+.abyss-hero-date-inline input {
+  min-height: 32px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.10);
+  color: #FFFFFF;
+  color-scheme: dark;
+  font-family: inherit;
+  font-size: 0.78rem;
+}
+.abyss-hero-date-inline button {
+  min-height: 32px;
+  padding: 4px 12px;
+  white-space: nowrap;
+  border-radius: 8px;
+  border: 0;
+  background: linear-gradient(135deg, var(--abyss-gold-2) 0%, var(--abyss-gold) 100%);
+  color: var(--abyss-navy-0);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.abyss-hero-stats {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(4, 10, 22, 0.28);
+  border-radius: 0 0 var(--abyss-r-xl) var(--abyss-r-xl);
+}
+.abyss-hero-stat {
+  border: 0;
+  background: transparent;
+  padding: 12px 6px 13px;
+  text-align: center;
+  font-family: inherit;
+  cursor: pointer;
+  min-width: 0;
+  transition: background 140ms ease;
+}
+.abyss-hero-stat + .abyss-hero-stat {
+  border-left: 1px solid rgba(255, 255, 255, 0.07);
+}
+.abyss-hero-stat:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.abyss-hero-stat b {
+  display: block;
+  font-family: var(--font-num, sans-serif);
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(0.96rem, 3.8vw, 1.18rem);
+  font-weight: 650;
+  color: #FFFFFF;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.abyss-hero-stat b small {
+  font-size: 0.68rem;
+  color: #93A3BF;
+  font-weight: 500;
+  margin-left: 2px;
+}
+.abyss-hero-stat.is-gold b {
+  color: var(--abyss-gold-2);
+}
+.abyss-hero-stat span {
+  display: block;
+  font-size: 0.68rem;
+  color: #8496B4;
+  margin-top: 2px;
+}
+.abyss-hero-task-info {
+  margin-top: 10px;
+}
+.abyss-hero-task-info progress { display: block; margin-block: 10px; width: 100%; height: 6px; appearance: none; border: 0; background: var(--line); border-radius: 6px; overflow: hidden; accent-color: var(--abyss-brand); }
+.abyss-hero-task-info progress::-webkit-progress-bar { background: var(--line); }
+.abyss-hero-task-info progress::-webkit-progress-value { background: var(--abyss-brand); }
+body[data-theme="dark"] #abyss-home-view :is(.abyss-mission-cta,.abyss-text-link) { color: #a9caff; }
+#abyss-home-view .abyss-hero-stat span { color: #bdcbe1; }
+.abyss-mission-legend span:not(.is-empty)::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+
+/* 两个动作的视觉权重分离 */
+.abyss-mission-cta, .abyss-resume-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 14px;
+  width: 100%;
+  padding: 0 16px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--study-radius);
+  font: inherit;
+  font-size: .94rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.abyss-resume-card { background: #f1d39a; color: #132644; }
+.abyss-mission-cta:hover, .abyss-resume-card:hover { filter: brightness(.94); }
+.abyss-mission-cta .ic, .abyss-resume-card .ic { width: 18px; height: 18px; }
+.abyss-task-settings {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-soft);
+  color: var(--ink);
+}
+.abyss-task-settings[hidden] {
+  display: none;
+}
+.abyss-task-settings small {
+  display: block;
+  margin-top: 9px;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  line-height: 1.55;
+}
+
+.abyss-resume-card:focus-visible,
+.abyss-task-targets button:focus-visible,
+.abyss-text-link:focus-visible,
+.abyss-quick-btn:focus-visible {
+  outline: 2px solid var(--abyss-brand);
+  outline-offset: 2px;
+}
+#abyss-home-view {
+  --study-gap: 12px;
+  --study-radius: 12px;
+  --study-meta: .82rem;
+}
+#abyss-home-view :is(button, summary):focus-visible { outline: 2px solid var(--abyss-brand); outline-offset: 2px; }
+#abyss-home-view .abyss-hero button:focus-visible { outline-color: currentColor; }
+.abyss-home-inner { gap: var(--study-gap); }
+.study-details, .study-exam { font-size: var(--study-meta); color: var(--ink-2); line-height: 1.6; }
+.study-details summary { cursor: pointer; }
+.study-details p { margin: 6px 0; }
+.abyss-hero-task-info .study-details { margin-top: 7px; }
+.study-exam { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; padding-inline: 4px; }
+.abyss-mastery-list:not(.expanded) .abyss-m-row:nth-child(n+6), #abyss-home-all-ch[hidden] { display: none; }
+.abyss-mastery-list .coverage { font-size: .76rem; color: var(--ink-2); flex: none; }
+.abyss-mastery-list .abyss-m-title { font-size: .9rem; color: var(--ink); }
+@media (min-width: 720px) { #abyss-home-view .abyss-shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#abyss-home-view .abyss-shelf-card { height: 100%; color: var(--ink); overflow-wrap: anywhere; }
+#abyss-home-view .abyss-shelf-name { white-space: normal; }
+.abyss-shelf-card .shelf-detail { font-size: .87rem; color: var(--ink-2); }
+.abyss-shelf-card .shelf-position { font-size: .8rem; color: var(--ink-2); }
+.abyss-shelf-card .abyss-shelf-bar { margin-top: auto; }
+.abyss-shelf-grid + .abyss-bank-import-row { background: none; box-shadow: none; border: 0; padding: 6px 0; }
+.abyss-shelf-grid + .abyss-bank-import-row .abyss-import-pill { background: var(--surface); color: var(--ink-2); box-shadow: none; }
+#abyss-home-view [aria-busy="true"]::after { content: "正在加载…"; }
+/* 固定题库入口 */
+.abyss-shelf-entry { min-width: 0; }
+.bank-tab-open { padding: 0; border: 0; background: transparent; text-align: left; font: inherit; cursor: pointer; }
+.bank-tab-open .bank-tab-short-pill { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 快捷入口 4 宫格 */
+.abyss-quick-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+@media (max-width: 340px) {
+  .abyss-quick-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+.abyss-quick-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 7px;
+  padding: 14px 6px 12px;
+  border: var(--abyss-card-border);
+  border-radius: var(--abyss-r-md);
+  background: var(--abyss-card);
+  box-shadow: var(--abyss-card-shadow);
+  color: var(--ink);
+  font-family: inherit;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 140ms var(--ease-out), border-color 140ms ease;
+}
+.abyss-quick-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--abyss-gold-dim);
+}
+.abyss-quick-btn:active {
+  transform: scale(0.97);
+}
+.abyss-quick-ic {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.abyss-quick-ic .ic {
+  width: 18px;
+  height: 18px;
+}
+.abyss-quick-btn.is-gold .abyss-quick-ic  { background: rgba(212, 175, 106, 0.15); color: var(--abyss-gold-deep); }
+.abyss-quick-btn.is-brand .abyss-quick-ic { background: rgba(var(--abyss-brand-rgb), 0.11); color: var(--abyss-brand); }
+.abyss-quick-btn.is-coral .abyss-quick-ic { background: rgba(224, 96, 63, 0.11);  color: var(--abyss-warn); }
+.abyss-quick-btn.is-jade .abyss-quick-ic  { background: rgba(30, 158, 106, 0.11); color: var(--abyss-ok); }
+body[data-theme="dark"] .abyss-quick-btn.is-gold .abyss-quick-ic { color: var(--abyss-gold-2); }
+
+.abyss-quick-txt {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+}
+.abyss-quick-txt b {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--ink);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.abyss-quick-txt small {
+  font-size: 0.68rem;
+  color: var(--ink-3);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 底部双栏 Bento 卡片 */
+.abyss-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+@media (min-width: 860px) {
+  .abyss-bento-grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+    gap: 14px;
+    align-items: stretch;
+  }
+}
+
+.abyss-mastery-list {
+  margin-top: 4px;
+}
+.abyss-m-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: transparent;
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+.abyss-m-row:hover {
+  opacity: 0.84;
+}
+.abyss-m-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 2px;
+}
+.abyss-m-info {
+  flex: 1;
+  min-width: 0;
+}
+.abyss-m-info strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.abyss-m-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.abyss-weak-tag {
+  font-style: normal;
+  font-size: 0.64rem;
+  font-weight: 650;
+  color: var(--abyss-warn);
+  background: rgba(224, 96, 63, 0.12);
+  padding: 1px 6px;
+  border-radius: 5px;
+  flex: none;
+}
+.abyss-m-info span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+/* 学习足迹热力图（同品牌蓝色系 + 圆角格） */
+.abyss-heat-card {
+  padding-top: 14px;
+}
+.abyss-heat-grid {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 4px;
+}
+.abyss-heat-cell {
+  aspect-ratio: 1;
+  min-width: 0;
+  min-height: 0;
+  border: 0;
+  padding: 0;
+  border-radius: 4px;
+  background: var(--surface-3);
+  cursor: pointer;
+  transition: transform 110ms ease, opacity 110ms ease;
+}
+body[data-theme="dark"] .abyss-heat-cell {
+  background: rgba(255, 255, 255, 0.06);
+}
+.abyss-heat-cell:hover {
+  transform: scale(1.1);
+}
+.abyss-heat-cell.l1 { background: rgba(var(--abyss-brand-rgb), 0.22); }
+.abyss-heat-cell.l2 { background: rgba(var(--abyss-brand-rgb), 0.46); }
+.abyss-heat-cell.l3 { background: rgba(var(--abyss-brand-rgb), 0.74); }
+.abyss-heat-cell.l4 { background: var(--abyss-brand); }
+body[data-theme="dark"] .abyss-heat-cell.l1 { background: rgba(76, 118, 255, 0.24); }
+body[data-theme="dark"] .abyss-heat-cell.l2 { background: rgba(76, 118, 255, 0.48); }
+body[data-theme="dark"] .abyss-heat-cell.l3 { background: rgba(76, 118, 255, 0.74); }
+body[data-theme="dark"] .abyss-heat-cell.l4 { background: #7D9EFF; }
+.abyss-heat-cell.is-selected {
+  outline: 1.5px solid var(--abyss-gold);
+  outline-offset: 1px;
+}
+.abyss-heat-detail {
+  margin-top: 12px;
+  color: var(--ink-2);
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.abyss-heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 0.7rem;
+  color: var(--ink-3);
+}
+.abyss-heat-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.abyss-heat-scale i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}

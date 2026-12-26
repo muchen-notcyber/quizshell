@@ -1,0 +1,339 @@
+/* [分片→ui_refine.css] 液态玻璃明暗材质与色板令牌、焦点与导航除噪、同步中心｜只改分片；改完 npm run build:parts */
+/* ==========================================================================
+   §20 同步中心三卡片、顶栏「视图」菜单、统一状态条槽位与图标对齐
+   ========================================================================== */
+.sync-center-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.sync-center-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms ease, background 150ms ease, transform 120ms ease;
+}
+.sync-center-card:hover {
+  border-color: var(--primary);
+}
+.sync-center-card.is-active {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface));
+}
+.sync-card-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  color: var(--primary);
+}
+.sync-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.sync-card-main strong {
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+.sync-card-main small {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  line-height: 1.35;
+}
+.sync-card-scope {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  align-self: flex-start;
+}
+@media (max-width: 640px) {
+  .sync-center-cards {
+    grid-template-columns: 1fr;
+  }
+  .sync-center-card {
+    flex-direction: row;
+    align-items: center;
+  }
+}
+
+/* 顶栏「视图」下拉菜单（收敛主题 / 全屏沉浸 / 快捷键） */
+.header-view-menu {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.header-view-trigger {
+  list-style: none;
+  cursor: pointer;
+}
+.header-view-trigger::-webkit-details-marker {
+  display: none;
+}
+.header-view-menu[open] > .header-view-trigger {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 10%, var(--surface));
+}
+.header-view-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 158px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 1200;
+}
+.header-view-dropdown .header-view-item,
+.header-view-dropdown .header-view-item.theme-toggle-btn {
+  width: 100%;
+  height: auto;
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.header-view-dropdown .header-view-item:hover {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+.header-view-dropdown .header-view-item .ic {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+@media (min-width: 1120px) {
+  /* 桌面端已有 Ctrl+K 搜索条，隐藏重复的顶栏搜索图标按钮 */
+  .header-controls > #global-search-btn {
+    display: none;
+  }
+}
+
+/* 统一顶部状态条槽位（高优先级连刷显示时隐藏低优先级备份横幅） */
+.practice-status-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+
+/* SVG 图标与标题/按钮统一基线对齐 */
+.modal-title-with-ic,
+.ios-guard-title-row,
+.pinned-image-badge,
+.lan-advanced-details > summary,
+#cloud-sync-two-way-btn,
+#webdav-sync-now-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.lan-advanced-details > summary {
+  display: flex;
+}
+
+#practice-stealth-tag .ic,
+.pinned-image-badge .ic,
+.ios-guard-title-row .ic {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   Design V3 · 液态玻璃高定视觉系统（首页 + 刷题主屏）
+   --------------------------------------------------------------------------
+   ========================================================================== */
+
+/* ---------- §V3.1 液态玻璃明暗核心材质与色板令牌 ---------- */
+
+/* 液态玻璃基础圆角与动效变量（晴空冰蓝柔和胶囊阶梯） */
+html[data-style="apple"],
+body[data-style="apple"] {
+  --v3-radius-card: 20px;
+  --v3-radius-opt: 16px;
+  --v3-radius-btn: 999px;
+  --v3-radius-dock: 24px;
+  --lg-mx: 50%;
+  --lg-my: 0%;
+  --lg-spring-travel: cubic-bezier(0.32, 1.24, 0.42, 1);
+  --lg-spring-press: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+html[data-style="apple"][data-theme="light"],
+body[data-style="apple"][data-theme="light"],
+html[data-style="apple"]:not([data-theme]),
+body[data-style="apple"]:not([data-theme]) {
+  --glass-bg: rgba(255, 255, 255, 0.80);
+  --glass-border: rgba(196, 214, 238, 0.65);
+  --lg-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 249, 255, 0.86) 100%);
+  --lg-dock-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(241, 247, 255, 0.82) 100%);
+  --lg-pill-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(214, 233, 255, 0.78) 100%);
+  --lg-panel-surface: linear-gradient(180deg, rgba(255, 255, 255, 0.95) 0%, rgba(246, 250, 255, 0.90) 100%);
+  --lg-border: rgba(196, 214, 238, 0.65);
+  --lg-border-outer: rgba(205, 222, 244, 0.55);
+  --lg-rim-top: rgba(255, 255, 255, 0.98);
+  --lg-rim-bottom: rgba(32, 78, 152, 0.06);
+  --lg-pill-glint-opacity: 0.62;
+  --lg-specular-spot: rgba(255, 255, 255, 0.72);
+  --lg-shadow-float:
+    0 10px 28px -10px rgba(32, 78, 152, 0.16),
+    0 2px 6px -2px rgba(32, 78, 152, 0.06),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(32, 78, 152, 0.04);
+  --lg-shadow-pill:
+    0 5px 16px -6px rgba(32, 78, 152, 0.15),
+    0 1px 2px rgba(32, 78, 152, 0.05),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    inset 0 -1px 0 rgba(32, 78, 152, 0.04);
+  --lg-shadow-primary:
+    0 8px 20px -8px rgba(37, 99, 199, 0.44),
+    0 2px 6px -2px rgba(37, 99, 199, 0.22),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 1px rgba(18, 48, 108, 0.18);
+  --shadow-1: 0 2px 6px -2px rgba(26, 62, 118, 0.05), 0 8px 24px -10px rgba(26, 62, 118, 0.09);
+  --shadow-2: 0 10px 30px -10px rgba(26, 62, 118, 0.14), 0 2px 6px rgba(26, 62, 118, 0.05);
+  --shadow-dock: var(--lg-shadow-float);
+}
+html[data-style="apple"][data-theme="dark"],
+body[data-style="apple"][data-theme="dark"] {
+  --glass-bg: rgba(14, 24, 42, 0.86);
+  --glass-border: rgba(154, 196, 255, 0.16);
+  --lg-surface: linear-gradient(180deg, rgba(24, 38, 66, 0.90) 0%, rgba(15, 26, 46, 0.90) 100%);
+  --lg-dock-surface: linear-gradient(180deg, rgba(22, 36, 62, 0.92) 0%, rgba(13, 22, 40, 0.92) 100%);
+  --lg-pill-surface: linear-gradient(180deg, rgba(96, 158, 255, 0.28) 0%, rgba(56, 118, 224, 0.18) 100%);
+  --lg-panel-surface: linear-gradient(180deg, rgba(20, 32, 56, 0.95) 0%, rgba(13, 22, 40, 0.95) 100%);
+  --lg-border: rgba(154, 196, 255, 0.18);
+  --lg-border-outer: rgba(140, 184, 255, 0.12);
+  --lg-rim-top: rgba(214, 232, 255, 0.28);
+  --lg-rim-bottom: rgba(0, 0, 0, 0.22);
+  --lg-pill-glint-opacity: 0.28;
+  --lg-specular-spot: rgba(186, 214, 255, 0.22);
+  --lg-shadow-float:
+    0 14px 36px -10px rgba(2, 6, 16, 0.72),
+    0 0 0 0.5px rgba(154, 196, 255, 0.12),
+    inset 0 1px 0 rgba(214, 232, 255, 0.24),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --lg-shadow-pill:
+    0 6px 18px -6px rgba(2, 6, 16, 0.52),
+    inset 0 1px 0 rgba(214, 232, 255, 0.22),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+  --lg-shadow-primary:
+    0 10px 24px -8px rgba(43, 111, 232, 0.54),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
+    inset 0 -1px 1px rgba(12, 34, 84, 0.32);
+  --shadow-1: 0 2px 10px -2px rgba(3, 8, 20, 0.42);
+  --shadow-2: 0 10px 28px -8px rgba(3, 8, 20, 0.62);
+  --shadow-dock: var(--lg-shadow-float);
+}
+
+/* 同步大厅 #abyss-home-view 变量到当前风格与主题，彻底消灭冷暖打架 */
+#abyss-home-view {
+  --abyss-paper: var(--bg);
+  --abyss-card: var(--surface);
+  --abyss-card-border: 1px solid var(--line);
+  --abyss-card-shadow: var(--shadow-1);
+  --abyss-brand: var(--primary);
+  --abyss-brand-2: var(--primary-strong);
+  --abyss-brand-rgb: 45, 41, 36;
+  --abyss-gold: var(--gold);
+  --abyss-gold-dim: var(--gold-soft, rgba(201, 152, 63, 0.25));
+  --abyss-header-bg: var(--glass-bg);
+  --abyss-dock-bg: var(--glass-bg);
+  --abyss-dock-border: var(--glass-border, var(--line));
+  --abyss-dock-shadow: var(--shadow-dock);
+  background: var(--bg-grad, var(--bg));
+  color: var(--ink);
+}
+body[data-style="apple"] #abyss-home-view {
+  --abyss-brand-rgb: var(--primary-rgb);
+  --abyss-card-border: 1px solid rgba(210, 224, 242, 0.58);
+  --abyss-card-shadow: var(--shadow-1);
+}
+body[data-style="apple"][data-theme="dark"] #abyss-home-view {
+  --abyss-brand-rgb: 79, 148, 249;
+  --abyss-card-border: 1px solid rgba(154, 196, 255, 0.12);
+}
+
+/* 学习足迹热力图：清澈冰蓝阶梯 */
+#abyss-home-view .abyss-heat-cell.l1,
+#abyss-home-view .abyss-heat-legend .l1 { background: #bfd9fc; }
+#abyss-home-view .abyss-heat-cell.l2,
+#abyss-home-view .abyss-heat-legend .l2 { background: #85b8fa; }
+#abyss-home-view .abyss-heat-cell.l3,
+#abyss-home-view .abyss-heat-legend .l3 { background: #478ef2; }
+#abyss-home-view .abyss-heat-cell.l4,
+#abyss-home-view .abyss-heat-legend .l4 { background: #2563c7; }
+body[data-theme="dark"] #abyss-home-view .abyss-heat-cell.l1,
+body[data-theme="dark"] #abyss-home-view .abyss-heat-legend .l1 { background: #1e3a66; }
+body[data-theme="dark"] #abyss-home-view .abyss-heat-cell.l2,
+body[data-theme="dark"] #abyss-home-view .abyss-heat-legend .l2 { background: #275496; }
+body[data-theme="dark"] #abyss-home-view .abyss-heat-cell.l3,
+body[data-theme="dark"] #abyss-home-view .abyss-heat-legend .l3 { background: #3674cf; }
+body[data-theme="dark"] #abyss-home-view .abyss-heat-cell.l4,
+body[data-theme="dark"] #abyss-home-view .abyss-heat-legend .l4 { background: #5b9dff; }
+
+/* ---------- §V3.2 焦点与导航彻底除噪（消除粗蓝框） ---------- */
+
+#abyss-home-content:focus {
+  outline: none;
+}
+#abyss-home-view .abyss-tab:focus {
+  outline: none;
+}
+#abyss-home-view .abyss-tab:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+
+/* 交互光学令牌收敛为晴空冰蓝液态玻璃。 */
+body[data-style="apple"] {
+  --optic-accent: #2563c7;
+  --optic-chroma: #63a4ff;
+  --optic-rim: rgba(255, 255, 255, .96);
+  --optic-tint: rgba(37, 99, 199, .10);
+  --optic-glow: rgba(37, 99, 199, .22);
+  --optic-pane: rgba(255, 255, 255, .86);
+}
+body[data-style="apple"][data-theme="dark"] {
+  --optic-accent: #4f94f9;
+  --optic-chroma: #82bcff;
+  --optic-rim: rgba(214, 232, 255, .24);
+  --optic-tint: rgba(79, 148, 249, .18);
+  --optic-glow: rgba(79, 148, 249, .28);
+  --optic-pane: rgba(18, 29, 51, .86);
+}

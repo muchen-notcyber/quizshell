@@ -1,0 +1,579 @@
+/* [分片→ui_refine.css] 苹果液态玻璃光学系统（透镜滑块/玻璃岛/镜面高光）与共享滑动指示块｜只改分片；改完 npm run build:parts */
+
+
+/* 隐藏式离屏 SVG 光学滤镜容器（禁用 display:none 以防 Chromium 跳过滤镜解析） */
+.lg-svg-defs {
+  position: fixed;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+}
+
+/* Travel 流体透镜滑块 */
+.lg-travel-pill {
+  display: none;
+}
+
+body[data-style="apple"] .lg-travel-pill {
+  display: block;
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--lg-pill-surface, rgba(255, 255, 255, 0.85));
+  border: 1px solid var(--lg-border, rgba(255, 255, 255, 0.72));
+  box-shadow: var(--lg-shadow-pill, var(--shadow-1));
+  will-change: transform;
+  transform-origin: center center;
+  transition: transform 340ms var(--lg-spring-travel, cubic-bezier(0.32, 1.24, 0.42, 1)),
+              opacity 160ms var(--ease-out);
+}
+body[data-style="apple"] .lg-travel-pill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, var(--lg-rim-top, rgba(255, 255, 255, 0.9)) 0%, transparent 48%);
+  opacity: var(--lg-pill-glint-opacity, 0.5);
+  pointer-events: none;
+  transition: transform 240ms var(--lg-spring-press, cubic-bezier(0.34, 1.56, 0.64, 1)),
+              opacity 180ms var(--ease-out);
+}
+body[data-style="apple"] .lg-travel-pill.is-ready {
+  opacity: 1;
+}
+body[data-style="apple"] .lg-travel-pill.is-instant {
+  transition: none;
+}
+body[data-style="apple"] .lg-travel-pill.is-traveling::after {
+  transform: scaleX(1.09) scaleY(0.90);
+  opacity: 0.78;
+}
+
+/* 1. 大厅顶栏（桌面端）与顶栏操作胶囊：玻璃折射 + 指针追踪镜面高光 + 弹簧按压 */
+@media (min-width: 768px) {
+  body[data-style="apple"] #abyss-home-view .abyss-shell-header {
+    background: var(--lg-surface, var(--glass-bg));
+    /* 顶栏后面是固定底色，复用半透明表面，省去一次背景采样。 */
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-bottom: 1px solid var(--lg-border-outer, var(--line-soft));
+    box-shadow: inset 0 -1px 0 var(--lg-rim-bottom, rgba(0, 0, 0, 0.05));
+  }
+  body[data-style="apple"] #abyss-home-view .abyss-tabbar {
+    position: relative;
+    overflow: hidden;
+    border-radius: 999px;
+    padding: 4px;
+    height: 42px;
+    background: var(--lg-dock-surface, var(--glass-bg));
+    border: 1px solid var(--lg-border, var(--glass-border));
+    box-shadow: var(--lg-shadow-float, var(--shadow-dock));
+  }
+  body[data-style="apple"] #abyss-home-view .abyss-tab {
+    position: relative;
+    z-index: 1;
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 999px;
+    transition: color 160ms var(--ease-out), transform 140ms var(--lg-spring-press, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+  body[data-style="apple"] #abyss-home-view .abyss-tab:active {
+    transform: scale(0.95);
+  }
+  body[data-style="apple"] #abyss-home-view .abyss-tabbar:has(> .lg-travel-pill.is-ready) .abyss-tab.is-active {
+    background: transparent;
+    box-shadow: none;
+  }
+}
+
+/* 移动端大厅底栏：iOS 26 悬浮液态玻璃岛（保持 position: fixed 绝不改为 relative） */
+@media (max-width: 767px) {
+  body[data-style="apple"] #abyss-home-view .abyss-tabbar {
+    overflow: hidden;
+    border-radius: 999px;
+    height: 64px;
+    padding: 0 6px;
+    background: var(--lg-dock-surface, var(--glass-bg));
+    border: 1px solid var(--lg-border, var(--glass-border));
+    backdrop-filter: blur(24px) saturate(1.95);
+    -webkit-backdrop-filter: blur(24px) saturate(1.95);
+    box-shadow: var(--lg-shadow-float, var(--shadow-dock));
+  }
+  body[data-style="apple"] #abyss-home-view .abyss-tab {
+    position: relative;
+    z-index: 1;
+    height: 64px;
+    border-radius: 999px;
+    transition: color 160ms var(--ease-out), transform 140ms var(--lg-spring-press, cubic-bezier(0.34, 1.56, 0.64, 1));
+  }
+  body[data-style="apple"] #abyss-home-view .abyss-tab:active {
+    transform: scale(0.94);
+  }
+  body[data-style="apple"] #abyss-home-view .abyss-tabbar:has(> .lg-travel-pill.is-ready) .abyss-tab.is-active::after {
+    opacity: 0;
+  }
+}
+
+/* 顶栏右侧液态玻璃胶囊按钮（风格 / 主题 / 返回刷题 / 设置） */
+body[data-style="apple"] #abyss-home-view .abyss-home-icon-btn,
+body[data-style="apple"] #abyss-home-view .abyss-back-practice-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lg-surface, var(--glass-bg));
+  border: 1px solid var(--lg-border, var(--glass-border));
+  backdrop-filter: blur(18px) saturate(1.8);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  box-shadow: var(--lg-shadow-pill, var(--shadow-1));
+  transition: color 140ms var(--ease-out),
+              border-color 140ms var(--ease-out),
+              box-shadow 180ms var(--ease-out),
+              transform 180ms var(--lg-spring-press, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+body[data-style="apple"] #abyss-home-view .abyss-home-icon-btn:hover,
+body[data-style="apple"] #abyss-home-view .abyss-back-practice-btn:hover {
+  transform: translateY(-0.5px);
+}
+body[data-style="apple"] #abyss-home-view .abyss-home-icon-btn:active,
+body[data-style="apple"] #abyss-home-view .abyss-back-practice-btn:active {
+  transform: scale(0.94);
+}
+
+/* 2. 主操作液态着色玻璃胶囊按钮（继续练习 / 下一题 / AI 主按钮 / 保存笔记） */
+body[data-style="apple"] #abyss-home-view .abyss-resume-card,
+body[data-style="apple"] .bottom-dock-inner .dock-nav-btn.next-btn,
+body[data-style="apple"] #ai-screen .ai-btn-primary,
+body[data-style="apple"] #note-modal #note-save-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--primary-grad, var(--primary));
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  box-shadow: var(--lg-shadow-primary, var(--shadow-2));
+  transition: transform 200ms var(--lg-spring-press, cubic-bezier(0.34, 1.56, 0.64, 1)),
+              box-shadow 180ms var(--ease-out),
+              opacity 140ms var(--ease-out);
+}
+body[data-style="apple"] #abyss-home-view .abyss-resume-card:active,
+body[data-style="apple"] .bottom-dock-inner .dock-nav-btn.next-btn:active {
+  transform: scale(0.955);
+}
+
+/* 3. 刷题主屏顶栏 + 下拉菜单 + Ctrl+K 搜索触发胶囊 */
+body[data-style="apple"] .app-header {
+  background: var(--lg-surface, var(--glass-bg));
+  backdrop-filter: blur(24px) saturate(1.85);
+  -webkit-backdrop-filter: blur(24px) saturate(1.85);
+  border-bottom: 1px solid var(--lg-border-outer, var(--line-soft));
+  box-shadow: inset 0 -1px 0 var(--lg-rim-bottom, rgba(0, 0, 0, 0.05));
+}
+body[data-style="apple"] #abyss-cmdk-trigger.abyss-cmdk-trigger {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lg-surface, var(--glass-bg));
+  border: 1px solid var(--lg-border, var(--glass-border));
+  backdrop-filter: blur(18px) saturate(1.8);
+  -webkit-backdrop-filter: blur(18px) saturate(1.8);
+  box-shadow: var(--lg-shadow-pill, var(--shadow-1));
+}
+body[data-style="apple"] .header-view-dropdown {
+  border-radius: 18px;
+  background: var(--lg-panel-surface, var(--glass-bg));
+  border: 1px solid var(--lg-border, var(--glass-border));
+  backdrop-filter: blur(26px) saturate(1.9);
+  -webkit-backdrop-filter: blur(26px) saturate(1.9);
+  box-shadow: var(--lg-shadow-float, var(--shadow-2));
+}
+
+/* 4. 刷题底部控制台 Dock（手机端液态玻璃岛 + 桌面端通透玻璃栏） */
+body[data-style="apple"] .bottom-dock-inner {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--lg-dock-surface, var(--glass-bg));
+  border: 1px solid var(--lg-border, var(--glass-border));
+  backdrop-filter: blur(24px) saturate(1.95);
+  -webkit-backdrop-filter: blur(24px) saturate(1.95);
+  box-shadow: var(--lg-shadow-float, var(--shadow-dock));
+}
+body[data-style="apple"] .bottom-dock-inner .dock-nav-btn,
+body[data-style="apple"] .bottom-dock-inner .dock-action-btn,
+body[data-style="apple"] .bottom-dock-inner .dock-sheet-btn {
+  position: relative;
+  z-index: 1;
+  border-radius: 999px;
+  transition: background-color 140ms var(--ease-out),
+              color 140ms var(--ease-out),
+              transform 180ms var(--lg-spring-press, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+body[data-style="apple"] .bottom-dock-inner .dock-nav-btn:not(.next-btn):active,
+body[data-style="apple"] .bottom-dock-inner .dock-action-btn:active,
+body[data-style="apple"] .bottom-dock-inner .dock-sheet-btn:active {
+  transform: scale(0.93);
+}
+@media (min-width: 900px) {
+  body[data-style="apple"] .bottom-dock-wrap {
+    background: var(--lg-surface, var(--glass-bg));
+    border-top: 1px solid var(--lg-border, var(--glass-border));
+    backdrop-filter: blur(24px) saturate(1.85);
+    -webkit-backdrop-filter: blur(24px) saturate(1.85);
+    box-shadow: inset 0 1px 0 var(--lg-rim-top, rgba(255, 255, 255, 0.85));
+  }
+  body[data-style="apple"] .bottom-dock-inner {
+    overflow: visible;
+    border-radius: 0;
+    border: none;
+    background: transparent;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+  body[data-style="apple"] .bottom-dock-inner .dock-nav-btn:not(.next-btn),
+  body[data-style="apple"] .bottom-dock-inner .dock-sheet-btn {
+    background: var(--lg-pill-surface, var(--surface));
+    border: 1px solid var(--lg-border, var(--line));
+    box-shadow: var(--lg-shadow-pill, var(--shadow-1));
+  }
+}
+
+/* 5. 浮层对话框、命令面板、答题卡头部、抽屉头部、AI 顶底栏与 Sonner 轻提示 */
+body[data-style="apple"] .abyss-cmdk-box {
+  border-radius: 22px;
+  background: var(--lg-panel-surface, var(--surface));
+  border: 1px solid var(--lg-border, var(--glass-border));
+  backdrop-filter: blur(28px) saturate(1.9);
+  -webkit-backdrop-filter: blur(28px) saturate(1.9);
+  box-shadow: var(--lg-shadow-float, var(--shadow-3));
+}
+body[data-style="apple"] .app-toast-item {
+  border-radius: 999px;
+  background: var(--lg-panel-surface, var(--glass-bg));
+  border: 1px solid var(--lg-border, var(--glass-border));
+  color: var(--ink);
+  backdrop-filter: blur(24px) saturate(1.9);
+  -webkit-backdrop-filter: blur(24px) saturate(1.9);
+  box-shadow: var(--lg-shadow-float, var(--shadow-2));
+}
+body[data-style="apple"] #sheet-fullscreen-overlay .sheet-fullscreen-header,
+body[data-style="apple"] #exam-sheet-overlay .sheet-fullscreen-header,
+body[data-style="apple"] #bank-drawer-overlay .drawer-header,
+body[data-style="apple"] #ai-screen .ai-header,
+body[data-style="apple"] #ai-screen .ai-footer {
+  background: var(--lg-surface, var(--glass-bg));
+  backdrop-filter: blur(22px) saturate(1.85);
+  -webkit-backdrop-filter: blur(22px) saturate(1.85);
+}
+
+/* 设置抽屉内主题分段切换同样接入液态玻璃 Travel 滑块 */
+body[data-style="apple"] #settings-drawer-overlay .settings-theme-seg {
+  position: relative;
+  overflow: hidden;
+  border-radius: 11px;
+  padding: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+body[data-style="apple"] #settings-drawer-overlay .settings-theme-opt {
+  position: relative;
+  z-index: 1;
+  border-radius: 8px;
+  transition: color 150ms var(--ease-out), transform 140ms var(--lg-spring-press, cubic-bezier(0.34, 1.56, 0.64, 1));
+}
+body[data-style="apple"] #settings-drawer-overlay .settings-theme-seg > .lg-travel-pill {
+  border-radius: 8px;
+  background: var(--surface);
+  border: none;
+  box-shadow: var(--shadow-1);
+}
+body[data-style="apple"] #settings-drawer-overlay .settings-theme-seg:has(> .lg-travel-pill.is-ready) .settings-theme-opt[aria-pressed="true"],
+body[data-style="apple"] #settings-drawer-overlay .settings-theme-seg:has(> .lg-travel-pill.is-ready) .settings-theme-opt.active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* 6. 指针追踪动态镜面高光（仅鼠标/触控笔悬停时按 rAF 更新，零常驻重绘） */
+@media (hover: hover) and (pointer: fine) {
+  body[data-style="apple"] #abyss-home-view .abyss-tabbar::before,
+  body[data-style="apple"] #abyss-home-view .abyss-home-icon-btn::before,
+  body[data-style="apple"] #abyss-home-view .abyss-back-practice-btn::before,
+  body[data-style="apple"] #abyss-home-view .abyss-resume-card::before,
+  body[data-style="apple"] .bottom-dock-inner .dock-nav-btn.next-btn::before,
+  body[data-style="apple"] #abyss-cmdk-trigger.abyss-cmdk-trigger::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    background: radial-gradient(
+      130px circle at var(--lg-mx, 50%) var(--lg-my, 0%),
+      var(--lg-specular-spot, rgba(255, 255, 255, 0.55)),
+      transparent 72%
+    );
+    transition: opacity 200ms var(--ease-out);
+  }
+  body[data-style="apple"] .lg-sheen-active::before {
+    opacity: 1;
+  }
+  body[data-style="apple"] #abyss-home-view .abyss-home-icon-btn > *,
+  body[data-style="apple"] #abyss-home-view .abyss-back-practice-btn > *,
+  body[data-style="apple"] #abyss-home-view .abyss-resume-card > *,
+  body[data-style="apple"] .bottom-dock-inner .dock-nav-btn.next-btn > *,
+  body[data-style="apple"] #abyss-cmdk-trigger.abyss-cmdk-trigger > * {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* 7. Chromium / WebView2 / Android WebView 实时光学折射增强层（iOS/Safari 自动走上方纯 CSS 降级） */
+html[data-lg-refract="svg"] body[data-style="apple"] #abyss-home-view .abyss-tabbar {
+  backdrop-filter: url(#lg-refract-dock) blur(14px) saturate(1.95);
+  -webkit-backdrop-filter: url(#lg-refract-dock) blur(14px) saturate(1.95);
+}
+html[data-lg-refract="svg"] body[data-style="apple"] #abyss-home-view .abyss-home-icon-btn,
+html[data-lg-refract="svg"] body[data-style="apple"] #abyss-home-view .abyss-back-practice-btn,
+html[data-lg-refract="svg"] body[data-style="apple"] #abyss-cmdk-trigger.abyss-cmdk-trigger,
+html[data-lg-refract="svg"] body[data-style="apple"] .app-toast-item {
+  backdrop-filter: url(#lg-refract-pill) blur(12px) saturate(1.9);
+  -webkit-backdrop-filter: url(#lg-refract-pill) blur(12px) saturate(1.9);
+}
+@media (max-width: 899px) {
+  html[data-lg-refract="svg"] body[data-style="apple"] .bottom-dock-inner {
+    backdrop-filter: url(#lg-refract-dock) blur(14px) saturate(1.95);
+    -webkit-backdrop-filter: url(#lg-refract-dock) blur(14px) saturate(1.95);
+  }
+}
+html[data-lg-refract="svg"] body[data-style="apple"] .header-view-dropdown,
+html[data-lg-refract="svg"] body[data-style="apple"] .abyss-cmdk-box {
+  backdrop-filter: url(#lg-refract-panel) blur(18px) saturate(1.9);
+  -webkit-backdrop-filter: url(#lg-refract-panel) blur(18px) saturate(1.9);
+}
+
+/* 8. 减弱动态效果与低功耗无障碍完整降级 */
+@media (prefers-reduced-motion: reduce) {
+  body[data-style="apple"] .lg-travel-pill,
+  body[data-style="apple"] .lg-travel-pill::after,
+  body[data-style="apple"] #abyss-home-view .abyss-tab,
+  body[data-style="apple"] #abyss-home-view .abyss-home-icon-btn,
+  body[data-style="apple"] #abyss-home-view .abyss-back-practice-btn,
+  body[data-style="apple"] #abyss-home-view .abyss-resume-card,
+  body[data-style="apple"] .bottom-dock-inner .dock-nav-btn,
+  body[data-style="apple"] .bottom-dock-inner .dock-action-btn,
+  body[data-style="apple"] .bottom-dock-inner .dock-sheet-btn {
+    transition: none;
+  }
+  body[data-style="apple"] .lg-travel-pill.is-traveling::after {
+    transform: none;
+  }
+}
+
+/* ==========================================================================
+   微交互质感升级（通用共享滑动指示块 / 里程碑微脉冲 / 门面静谧深海氛围）
+   --------------------------------------------------------------------------
+   - 严格遵守 DESIGN.md：仅动 transform 与 opacity、零 !important、零持续 GPU 渲染
+   - 兼容 液态玻璃明暗模式
+   ========================================================================== */
+
+/* 1. 共享滑动指示块（Sliding Pill） */
+.abyss-seg-slider {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 8px;
+  background: var(--abyss-card, var(--surface));
+  border: 1px solid var(--line-soft);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+  will-change: transform;
+  transform-origin: center center;
+  transition: transform 220ms var(--ease-out), opacity 140ms var(--ease-out);
+}
+[data-theme="dark"] .abyss-seg-slider {
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.abyss-seg-slider.is-ready {
+  opacity: 1;
+}
+.abyss-seg-slider.is-instant {
+  transition: none;
+}
+
+/* 苹果液态玻璃风格下，大厅主导航与设置分段器由 .lg-travel-pill 独占 */
+body[data-style="apple"] #abyss-home-view .abyss-tabbar > .abyss-seg-slider,
+body[data-style="apple"] #settings-drawer-overlay .settings-theme-seg > .abyss-seg-slider {
+  display: none;
+}
+
+
+
+
+
+/* 「我的」主题/字号分段器、设置抽屉分段器、模考成绩单筛选标签接入共享滑块 */
+#abyss-home-view .abyss-theme-cards,
+#abyss-home-view .abyss-font-seg,
+#settings-drawer-overlay .settings-theme-seg,
+#exam-result-list-tabs {
+  position: relative;
+  overflow: hidden;
+}
+#abyss-home-view .abyss-theme-card,
+#abyss-home-view .abyss-font-seg button,
+#settings-drawer-overlay .settings-theme-opt,
+#exam-result-list-tabs .exam-result-list-tab {
+  position: relative;
+  z-index: 1;
+  transition: color 150ms var(--ease-out), transform 120ms var(--ease-out);
+}
+#abyss-home-view .abyss-theme-card:active,
+#abyss-home-view .abyss-font-seg button:active,
+#exam-result-list-tabs .exam-result-list-tab:active {
+  transform: scale(0.97);
+}
+#exam-result-list-tabs > .abyss-seg-slider {
+  border-radius: 999px;
+}
+#settings-drawer-overlay .settings-theme-seg > .abyss-seg-slider {
+  border-radius: 9px;
+}
+
+#abyss-home-view .abyss-theme-cards.has-seg-slider .abyss-theme-card.is-active,
+#abyss-home-view .abyss-font-seg.has-seg-slider button.is-active,
+#settings-drawer-overlay .settings-theme-seg.has-seg-slider .settings-theme-opt[aria-pressed="true"],
+#settings-drawer-overlay .settings-theme-seg.has-seg-slider .settings-theme-opt.active,
+#exam-result-list-tabs.has-seg-slider .exam-result-list-tab.active {
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 2. 极克制「目标达成」一次性微反馈（Canvas + 单次极细脉冲光环） */
+.abyss-milestone-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.abyss-milestone-pulse {
+  position: relative;
+}
+.abyss-milestone-pulse::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  border: 1.5px solid var(--success);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: abyss-milestone-ring 560ms var(--ease-out) 1 both;
+}
+@keyframes abyss-milestone-ring {
+  0% {
+    opacity: 0.72;
+    transform: scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+
+/* 3. 门面低频页「静谧深海氛围」（纯静态 CSS，零 WebGL / 零常驻重绘） */
+.shell-empty-state {
+  overflow: hidden;
+  isolation: isolate;
+}
+.shell-empty-state::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: none;
+}
+[data-theme="dark"] .shell-empty-state::before {
+  background-image: none;
+}
+.shell-empty-state > .shell-empty-inner {
+  position: relative;
+  z-index: 1;
+}
+
+/* 激活门禁页叠加静谧深海点阵与极光柔晕（不改动 activation.js 核心代码） */
+.act-overlay {
+  overflow: hidden;
+  isolation: isolate;
+}
+.act-overlay::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: none;
+}
+.act-overlay > .act-card {
+  position: relative;
+  z-index: 1;
+}
+
+/* 大厅无题库导入空态卡片的静谧深海点阵氛围 */
+#abyss-home-content.is-abyss-empty-surface {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 6px;
+}
+#abyss-home-content.is-abyss-empty-surface::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background-image: none;
+}
+[data-theme="dark"] #abyss-home-content.is-abyss-empty-surface::before {
+  background-image: none;
+}
+#abyss-home-content.is-abyss-empty-surface > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* 4. 减弱动态效果完整降级 */
+@media (prefers-reduced-motion: reduce) {
+  .abyss-seg-slider,
+  #abyss-home-view .abyss-theme-card,
+  #abyss-home-view .abyss-font-seg button,
+  #settings-drawer-overlay .settings-theme-opt,
+  #exam-result-list-tabs .exam-result-list-tab {
+    transition: none;
+  }
+  .abyss-milestone-pulse::after {
+    animation: none;
+    display: none;
+  }
+}
+
+
+.abyss-empty-wave-host { isolation: isolate; overflow: hidden; }
+#abyss-home-content.abyss-empty-wave-host { position: relative; min-height: 65vh; }
+.abyss-empty-wave-cv { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: -1; }
+
+#abyss-home-content.abyss-empty-wave-host > .abyss-empty-wave-cv { position: absolute; z-index: 0; }

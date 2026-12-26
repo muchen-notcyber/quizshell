@@ -1,0 +1,165 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {withBrowserAudit}=require('./browser_audit_session');
+const {practiceBank}=require('./fixtures/practice');
+const out=path.resolve(__dirname,'../build_temp/practice-reading-desk');
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+withBrowserAudit(out,async({cdp,evaluate,baseUrl,pageErrors})=>{
+  const bank=practiceBank('desk',10,'basic');
+  bank.questions[0].question='离心泵启动前需要灌泵排气，主要是为了防止出现哪一种情况？';
+  bank.questions[0].options=['气缚','气蚀','水锤','过载'].map((text,i)=>({key:'ABCD'[i],text}));
+  bank.questions[3].options=bank.questions[0].options.map(item=>({...item}));
+  bank.questions[3].question='离心泵运行时吸入口压力过低，主要容易引起哪一种情况？';
+  bank.questions[3].answer='B';
+  bank.questions[3].analysis='吸入口压力过低时，应注意区分气蚀与启动前未排气造成的气缚。本题为验收用合成样本。';
+  bank.questions[0].twin_id='q3';
+  bank.questions[0].analysis='<p>先排除泵内空气，才能形成稳定吸入条件。</p><p>结合题干的启动条件区分选项。'+('这是一段用于验证解析折叠与独立滚动的合成说明。'.repeat(45))+'</p>';
+  await cdp('Page.navigate',{url:baseUrl+'/index.html'});
+  for(let i=0;i<80&&!await evaluate('Boolean(window.app&&window.AbyssUI)');i++)await delay(100);
+  await delay(1000);
+  await evaluate(`(() => {
+    ['app-splash','app-notice-screen','onboarding-overlay'].forEach(id=>{const e=document.getElementById(id);if(e){e.classList.remove('open','show','notice-visible');e.style.display='none';}});
+    app.banks=[${JSON.stringify(bank)}];app.currentBankId='desk';app.currentChapterId='all';app.currentSectionId=null;app.filterMode='all';app.currentIndex=0;
+    app.loadBankData('desk');app.applyScopeAndRender(false,{freshScope:true});app.autoNextCorrect=false;app.setUiEdition('classic');app.optionShuffle=false;
+    app.practiceAnalysisMode='always';AbyssUI.closeHome();app.setPracticeToolbarPinned(false);
+    window.__sheens=0;document.addEventListener('animationstart',e=>{if(e.animationName==='mm-correct-sheen'&&e.target.closest('#options-list'))__sheens++;});
+  })()`);
+  const run=fn=>evaluate('('+fn+')()');
+  const shot=async name=>{const {data}=await cdp('Page.captureScreenshot',{format:'png'});fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(data,'base64'));};
+  const measure=()=>{
+    const box=s=>{const e=document.querySelector(s),r=e.getBoundingClientRect(),cs=getComputedStyle(e);return {x:r.x,y:r.y,w:r.width,h:r.height,display:cs.display,background:cs.backgroundColor,animation:cs.animationName,columns:cs.gridTemplateColumns,opacity:cs.opacity};};
+    return {width:innerWidth,main:box('#practice-main'),workspace:box('#practice-main .dl-workspace'),title:box('#question-title'),options:box('#options-list'),side:box('#practice-main .dl-pane-analysis'),panel:box('#analysis-panel'),key:box('#options-list .option-key'),scroll:document.querySelector('#practice-main').scrollTop,overflow:document.documentElement.scrollWidth-innerWidth};
+  };
+  const records=[];
+  for(const width of process.argv.includes('--flows-only')?[]:[390,959,960,1440])for(const theme of ['light','dark'])for(const sidebar of width===1440?[false,true]:[false]) {
+    const name=width+'-'+theme+(sidebar?'-sidebar':'');
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:900,deviceScaleFactor:1,mobile:width===390});
+    await evaluate(`(()=>{document.body.dataset.desktopLayout='full';document.body.classList.toggle('abyss-sidebar-expanded',${sidebar});app.setTheme('${theme}');AbyssUI.closeHome();app.userAnswersMap.desk={};app.currentIndex=0;app.renderCurrentQuestion();app.resetCardScroll();[...(app._toastStack||[])].forEach(t=>t.remove(true));})()`);
+    await delay(250);
+    const before=await run(measure);
+    assert(before.overflow<=1,JSON.stringify(before));
+    assert.equal(Math.round(before.key.w),34);
+    if(width>=960){assert(Math.abs(before.title.w-before.workspace.w)<1,JSON.stringify(before));assert.equal(before.side.display,'none');}
+    else assert.equal(before.workspace.display,'contents');
+    await shot(name+'-before');
+    const sheenBefore=await evaluate('__sheens');
+    await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:200});
+    await evaluate("app.handleOptionClick('A');true");await delay(100);
+    const entering=await run(measure);
+    if(width>=960)assert.equal(entering.side.animation,'none');
+    await delay(500);
+    const after=await run(measure);
+    assert(after.overflow<=1,JSON.stringify(after));
+    if(width>=960){assert(Math.abs(after.side.x-after.title.x)<1,JSON.stringify(after));assert(after.side.y>=after.options.y+after.options.h-1,JSON.stringify(after));assert(Math.abs(after.side.w-after.title.w)<1,JSON.stringify(after));}
+    else assert(after.side.y>=after.options.y+after.options.h-1,JSON.stringify(after));
+    const option=await evaluate(`(()=>{const a=document.querySelector('#options-list .correct'),b=document.querySelector('#options-list .option-item:last-child');const probe=document.createElement('span');probe.style.background='var(--answer-bg)';document.body.append(probe);const result={background:getComputedStyle(a).backgroundColor,expected:getComputedStyle(probe).backgroundColor,dim:getComputedStyle(b).opacity,sheen:__sheens};probe.remove();return result;})()`);
+    assert.equal(option.background,option.expected);
+    assert.equal(Number(option.dim),0.42);
+    assert.equal(option.sheen,sheenBefore+1,'每次答对仅播放一次 480ms 光波');
+    await shot(name+'-after');
+    const dimRect=await evaluate("(()=>{const r=document.querySelector('#options-list .option-item:last-child').getBoundingClientRect();return {x:r.x+20,y:r.y+20}})()");
+    await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',...dimRect});await delay(260);
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('#options-list .option-item:last-child')).opacity"),'1');
+    await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:2,y:200});
+    const stable=await evaluate('__sheens');await evaluate('app.renderCurrentQuestion();true');await delay(550);
+    assert.equal(await evaluate('__sheens'),stable,'回看已答题不能重播答对光波');
+    await evaluate("document.querySelector('#practice-reading-favorite').click();true");
+    await delay(35);
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('#practice-reading-favorite .ic')).animationName"),'starPop');
+    assert.equal(await evaluate("document.querySelector('#practice-reading-favorite').getAttribute('aria-pressed')"),'true');
+    await evaluate('app.toggleCurrentFavorite();true');
+    assert.equal(await evaluate("document.querySelector('#practice-reading-favorite').getAttribute('aria-pressed')"),'false');
+    await evaluate("document.querySelector('#practice-reading-note').click();true");
+    assert(await evaluate("app.dom.noteModal.classList.contains('open')"));
+    await evaluate('app.closeNoteModal();true');
+    assert.equal(await evaluate("document.querySelector('#practice-pitfall').hidden"),false);
+    await evaluate("document.querySelector('#practice-pitfall-toggle').click();true");
+    assert(await evaluate("document.querySelector('#result-twin-wrap').textContent.length>20 && document.querySelector('#practice-pitfall-toggle').getAttribute('aria-expanded')==='true'"));
+    await evaluate("document.querySelector('#practice-pitfall-toggle').click();true");
+    await evaluate("document.querySelector('#practice-reading-actions .ai-entry-btn').click();true");
+    assert(await evaluate("document.querySelector('#ai-settings-screen').classList.contains('open')"),'未配置 AI 时沿用原设置入口');
+    await evaluate("document.querySelector('#ai-settings-close-btn').click();true");
+    const collapseTop=await evaluate("document.querySelector('#practice-main').scrollTop");
+    await evaluate("document.querySelector('#analysis-collapse-toggle').click();true");await delay(310);
+    assert.equal(await evaluate("Math.round(document.querySelector('#practice-analysis-reveal').getBoundingClientRect().height)"),0);
+    assert(await evaluate("document.querySelector('#practice-analysis-reveal').inert"));
+    await evaluate("document.querySelector('#analysis-collapse-toggle').click();true");await delay(310);
+    assert(await evaluate("document.querySelector('#practice-analysis-reveal').getBoundingClientRect().height>0"));
+    assert.equal(await evaluate("document.querySelector('#practice-main').scrollTop"),collapseTop);
+    records.push({name,before,after,option});
+  }
+  const scrollChecks=[];
+  for(const width of [390,1440])for(const type of ['single','multiple']) {
+    await cdp('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===390});
+    await evaluate(`(()=>{
+      document.body.dataset.desktopLayout='full';document.body.classList.remove('abyss-sidebar-expanded');
+      app.hideRecordsMode=false;app.isReciteMode=false;app.filterMode='all';app.currentIndex=${type==='single'?0:1};
+      const q=app.getCurrentQuestion();q.question='用于核对长题阅读位置、汉译与图片加载。'.repeat(90);
+      app.userAnswersMap.desk={};app.renderCurrentQuestion();document.querySelector('#practice-main').scrollTop=180;
+    })()`);
+    const before=await run(measure);assert(before.scroll>=180);
+    if(type==='multiple') {
+      assert(await evaluate("document.querySelector('#multi-submit-btn').disabled"));
+      await evaluate("app.handleOptionClick('A');true");
+      assert(await evaluate("!document.querySelector('#multi-submit-btn').disabled && document.querySelector('#multi-submit-btn').classList.contains('is-ready')"));
+      await evaluate("app.handleOptionClick('C');app.submitMultipleChoice();true");
+    } else {
+      await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'b',code:'KeyB',windowsVirtualKeyCode:66});
+      await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'b',code:'KeyB',windowsVirtualKeyCode:66});
+    }
+    await delay(650);const after=await run(measure);
+    assert.equal(after.scroll,before.scroll,width+'/'+type+' 长题在真实滚动后作答保持位置');
+    assert(await evaluate("app.dom.analysisPanel.classList.contains('show')"));
+    if(type==='single') assert(await evaluate("!!document.querySelector('#options-list .wrong.user-selected')"));
+    else assert(await evaluate("document.querySelectorAll('#options-list .correct').length===2"));
+    await shot(width+'-'+type+'-long-answered');
+    await evaluate('app.redoCurrentQuestion();true');await delay(100);
+    assert(!await evaluate("app.dom.analysisPanel.classList.contains('show')"),'重做收起伴读，避免答案泄漏');
+    await evaluate('app.toggleReciteMode(true);true');await delay(100);
+    assert(await evaluate("app.dom.analysisPanel.classList.contains('show')"),'背题沿用原解析');
+    await evaluate('app.toggleReciteMode(false);true');
+    scrollChecks.push({width,type,before:before.scroll,after:after.scroll});
+  }
+  await cdp('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
+  await evaluate("app.currentIndex=0;app.userAnswersMap.desk={};app.renderCurrentQuestion();app.handleOptionClick('A');true");await delay(150);
+  await evaluate("app.toggleHideRecords();true");await delay(100);
+  assert(!await evaluate("app.dom.analysisPanel.classList.contains('show')"),'隐藏记录不显示答案栏');
+  await evaluate('app.toggleHideRecords();true');await delay(100);
+  assert(await evaluate("app.dom.analysisPanel.classList.contains('show')"));
+  for(const layout of ['split-analysis','split-options']) {
+    await evaluate(`app.setDesktopLayout('${layout}',false);app.syncDesktopSplitWidth(40);true`);
+    const state=await run(measure);assert.equal(state.workspace.columns.split(' ').length,2);assert(state.overflow<=1,JSON.stringify(state));
+    await evaluate("document.querySelector('#practice-main .dl-splitter').focus();true");
+    await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+    await cdp('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});
+    assert.equal(await evaluate("document.querySelector('#practice-main .dl-splitter').getAttribute('aria-valuenow')"),'42');
+    await evaluate("document.activeElement.blur();app.resetCardScroll();true");
+    const grab=await evaluate(`(()=>{const h=document.querySelector('#practice-main .dl-splitter'),r=h.getBoundingClientRect(),w=h.parentElement.getBoundingClientRect();const x=r.left+4,y=Math.max(120,r.top+25);return {x,y,width:r.width,hit:document.elementFromPoint(x,y)===h,dest:w.left+w.width*.5};})()`);
+    assert.equal(grab.width,48);assert(grab.hit,'旧 10px 范围之外也能抓住分界线');
+    await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:grab.x,y:grab.y});
+    await cdp('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,x:grab.x,y:grab.y});
+    await delay(50);
+    await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,x:grab.dest,y:grab.y});
+    await delay(50);
+    await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',buttons:0,clickCount:1,x:grab.dest,y:grab.y});
+    assert.equal(await evaluate("document.querySelector('#practice-main .dl-splitter').getAttribute('aria-valuenow')"),'50');
+    await delay(1150);
+    assert.equal(await evaluate("getComputedStyle(document.querySelector('#practice-main .dl-splitter'),'::after').opacity"),'0','停止拖动后分界线自动淡出');
+    assert.equal(await evaluate("safeStorage.get('quiz_desktop_width_'+app.desktopLayout)"),'50');
+    await shot(layout+'-manual');
+  }
+  await evaluate("app.setDesktopLayout('full',false);document.body.classList.add('is-immersive-mode');app.resetCardScroll();true");
+  assert(Math.abs((await run(measure)).title.w-(await run(measure)).workspace.w)<1);
+  await evaluate("document.body.classList.remove('is-immersive-mode');AbyssUI.setMotionLevel('reduced');app.redoCurrentQuestion();app.handleOptionClick('A');true");await delay(200);
+  assert.equal((await run(measure)).side.animation,'none');
+  await evaluate("AbyssUI.setMotionLevel('full');true");
+  await cdp('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
+  await evaluate('app.redoCurrentQuestion();app.handleOptionClick(\'A\');true');await delay(200);
+  assert.equal((await run(measure)).side.animation,'none');
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('#practice-analysis-reveal')).transitionDuration"),'0s');
+  assert.deepEqual(pageErrors,[]);
+  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({records,scrollChecks,pageErrors},null,2));
+  console.log('Reading desk: '+records.length+' layouts, 4 scrolled answers, notes/favorites/twins/AI settings, manual splits and reduced motion passed.');
+}).catch(error=>{console.error(error);process.exitCode=1;});

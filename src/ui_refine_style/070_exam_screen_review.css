@@ -1,0 +1,490 @@
+/* [分片→ui_refine.css] 模考记录标签页、模考主视口与回顾视图｜只改分片；改完 npm run build:parts */
+/* ---------- 2. 模考记录标签页内容样式 ---------- */
+.abyss-exam-history-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.abyss-exam-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+.abyss-exam-kpi {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 11px 12px;
+  box-shadow: var(--shadow-1);
+}
+.abyss-exam-kpi span {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.abyss-exam-kpi strong {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-num, sans-serif);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.3rem;
+  font-weight: 750;
+  color: var(--ink);
+  line-height: 1.1;
+}
+.abyss-exam-kpi strong small {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-3);
+  margin-left: 3px;
+}
+.abyss-exam-kpi.is-warn strong {
+  color: var(--error);
+}
+
+.abyss-exam-all-wrong-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 15px;
+  border: 1px solid var(--error-line);
+  background: var(--error-tint);
+  color: var(--ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 140ms var(--ease-io), box-shadow 140ms var(--ease-io);
+}
+.abyss-exam-all-wrong-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-2);
+}
+.abyss-exam-all-wrong-ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--error);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.abyss-exam-all-wrong-ic .ic {
+  width: 18px;
+  height: 18px;
+}
+.abyss-exam-all-wrong-txt {
+  flex: 1;
+  min-width: 0;
+}
+.abyss-exam-all-wrong-txt strong {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 750;
+  color: var(--error);
+}
+.abyss-exam-all-wrong-txt small {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--ink-2);
+  margin-top: 2px;
+}
+.abyss-exam-all-wrong-go {
+  font-size: 0.8rem;
+  font-weight: 750;
+  color: var(--error);
+  flex: none;
+}
+
+.abyss-exam-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.abyss-exam-filter-chip {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-3);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 140ms var(--ease-io), border-color 140ms var(--ease-io), color 140ms var(--ease-io);
+}
+.abyss-exam-filter-chip.active {
+  background: var(--primary-tint);
+  border-color: var(--primary-tint-2);
+  color: var(--primary);
+}
+
+.abyss-exam-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.abyss-exam-rec-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 13px 14px;
+  box-shadow: var(--shadow-1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 140ms var(--ease-io), box-shadow 140ms var(--ease-io);
+}
+.abyss-exam-rec-card:hover {
+  box-shadow: var(--shadow-2);
+}
+.abyss-exam-rec-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.abyss-exam-score-badge {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  font-family: var(--font-num, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+.abyss-exam-score-badge b {
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.abyss-exam-score-badge span {
+  font-size: 0.64rem;
+  font-weight: 700;
+  margin-top: 2px;
+}
+.abyss-exam-score-badge.is-pass {
+  background: var(--success-tint);
+  color: var(--success);
+  border: 1px solid var(--success-line);
+}
+.abyss-exam-score-badge.is-fail {
+  background: var(--error-tint);
+  color: var(--error);
+  border: 1px solid var(--error-line);
+}
+
+.abyss-exam-rec-info {
+  flex: 1;
+  min-width: 0;
+}
+.abyss-exam-rec-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.abyss-exam-seq {
+  font-family: var(--font-num, sans-serif);
+  font-size: 0.68rem;
+  font-weight: 750;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  color: var(--gold-strong);
+  flex: none;
+}
+.abyss-exam-rec-title strong {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.abyss-exam-rec-meta {
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  margin-top: 3px;
+}
+.abyss-exam-rec-stats {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  font-family: var(--font-num, sans-serif);
+}
+.abyss-exam-rec-stats b { color: var(--ink-2); }
+.abyss-exam-rec-stats .ok b { color: var(--success); }
+.abyss-exam-rec-stats .bad b { color: var(--error); }
+
+.abyss-exam-rec-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line-soft);
+}
+.abyss-exam-rec-btn {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 140ms var(--ease-io), border-color 140ms var(--ease-io);
+}
+.abyss-exam-rec-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+  border-color: var(--line-strong);
+}
+.abyss-exam-rec-btn.is-wrong {
+  background: var(--error-tint);
+  border-color: var(--error-line);
+  color: var(--error);
+  font-weight: 700;
+}
+.abyss-exam-rec-btn.is-wrong:disabled {
+  background: var(--success-tint);
+  border-color: var(--success-line);
+  color: var(--success);
+  opacity: 0.9;
+  cursor: default;
+}
+.abyss-exam-rec-legacy {
+  font-size: 0.74rem;
+  color: var(--ink-3);
+  margin-right: auto;
+}
+.abyss-exam-rec-del {
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-3);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.abyss-exam-rec-del:hover {
+  background: var(--error-tint);
+  color: var(--error);
+}
+.abyss-exam-rec-del .ic {
+  width: 15px;
+  height: 15px;
+}
+
+.abyss-exam-empty {
+  padding: 30px 18px;
+  text-align: center;
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+}
+.abyss-exam-empty-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--primary-tint);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  margin: 0 auto 10px;
+}
+.abyss-exam-empty-ic .ic { width: 22px; height: 22px; }
+.abyss-exam-empty strong {
+  display: block;
+  font-size: 0.94rem;
+  color: var(--ink);
+  margin-bottom: 5px;
+}
+.abyss-exam-empty p {
+  font-size: 0.78rem;
+  color: var(--ink-3);
+  line-height: 1.55;
+  margin: 0 auto 14px;
+  max-width: 320px;
+}
+.abyss-exam-empty-btn {
+  height: 36px;
+  padding: 0 18px;
+  border-radius: 10px;
+  border: none;
+  background: var(--primary-grad);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---------- 3. 模考主视口与回顾视图 (#exam-screen) ---------- */
+#exam-screen {
+  background: var(--bg);
+}
+#exam-screen .exam-header {
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(1.35);
+  -webkit-backdrop-filter: blur(20px) saturate(1.35);
+  border-bottom: 1px solid var(--line);
+  box-shadow: none;
+}
+#exam-screen .exam-mode-pill {
+  background: linear-gradient(135deg, var(--brand-800, #132a5e), var(--primary));
+  color: #ffffff;
+}
+#exam-screen .exam-timer {
+  font-family: var(--font-num, sans-serif);
+  font-variant-numeric: tabular-nums;
+}
+#exam-screen .exam-progress-track {
+  height: 3px;
+  background: var(--surface-3);
+}
+#exam-screen .exam-progress-fill {
+  background: linear-gradient(90deg, var(--gold, #c9983f), var(--gold-strong, #a87a26));
+}
+#exam-screen .exam-header-sub {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.abyss-exam-review-switch {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.abyss-exam-rev-btn {
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 650;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.abyss-exam-rev-btn.active {
+  background: var(--surface);
+  color: var(--primary);
+  box-shadow: var(--shadow-1);
+}
+
+#exam-screen .exam-card {
+  max-width: 720px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  padding: 20px 22px;
+}
+@media (max-width: 600px) {
+  #exam-screen .exam-card {
+    padding: 16px 14px;
+  }
+}
+@media (min-width: 900px) and (orientation: landscape), (min-width: 1024px) {
+  body[data-desktop-layout] #exam-screen .exam-card {
+    box-sizing: border-box;
+    min-height: calc(100dvh - 190px);
+    max-width: none;
+    padding: 26px 34px 28px;
+    gap: 18px;
+    overflow: visible;
+  }
+  body[data-desktop-layout] #exam-screen .exam-card::before {
+    display: none;
+  }
+}
+#exam-multi-submit-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.exam-answer-compare {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 10px 0 12px;
+}
+.exam-answer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+.exam-answer-pill strong {
+  font-family: var(--font-num, sans-serif);
+  font-weight: 800;
+}
+.exam-answer-pill.is-correct {
+  background: var(--success-tint);
+  border-color: var(--success-line);
+  color: var(--success);
+}
+.exam-answer-pill.is-user.is-ok {
+  background: var(--success-tint);
+  border-color: var(--success-line);
+  color: var(--success);
+}
+.exam-answer-pill.is-user.is-bad {
+  background: var(--error-tint);
+  border-color: var(--error-line);
+  color: var(--error);
+}
+.exam-answer-pill.is-user.is-blank {
+  background: var(--gold-soft);
+  border-color: var(--star-line);
+  color: var(--gold-strong);
+}
+
+#exam-screen .exam-dock-inner {
+  max-width: 720px;
+  border-radius: 20px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(1.45);
+  -webkit-backdrop-filter: blur(24px) saturate(1.45);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-dock);
+}
+#exam-screen .exam-submit-btn {
+  background: var(--primary-grad);
+  color: #ffffff;
+}
+#exam-screen .exam-submit-btn.review-mode {
+  background: var(--surface-2);
+  color: var(--ink);
+  border-left: 1px solid var(--line);
+}
+

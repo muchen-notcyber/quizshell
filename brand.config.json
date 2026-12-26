@@ -1,0 +1,19 @@
+{
+  "appName": "QuizShell 刷题壳",
+  "appFullTitle": "QuizShell · 通用离线刷题引擎",
+  "tabletAppName": "QuizShell 平板版",
+  "desktopTitle": "QuizShell · 桌面版",
+  "versionName": "1.2.1",
+  "packageName": "com.example.quizshell",
+  "tabletPackageName": "com.example.quizshell.tablet",
+  "tenantId": "",
+  "legacyShuiyiPurge": false,
+  "backupFilePrefix": "QuizShell-学习记录",
+  "cloudManifestUrl": "",
+  "updateManifestUrl": "",
+  "aiRolePrompt": "专业考试辅导与刷题助教",
+  "theme": {
+    "primary": "",
+    "accent": ""
+  }
+}

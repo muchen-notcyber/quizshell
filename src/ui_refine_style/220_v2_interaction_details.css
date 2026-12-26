@@ -1,0 +1,162 @@
+/* [分片→ui_refine.css] V2 刷题反馈、长按交卷、顶部 Toast 与共用控件交互｜只改分片；改完 npm run build:parts */
+/* B4：只改变反馈，不移动题面或选项的点击区域。 */
+@keyframes starPop {
+  0%, 100% { transform: scale(1) rotate(0); }
+  45% { transform: scale(1.38) rotate(-12deg); }
+}
+.v2-star-pop .ic { animation: starPop 340ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+#question-fav-btn.is-fav .ic,
+.bottom-dock-wrap button:has(use[href="#i-star-fill"]) .ic { color: var(--gold); }
+body #card-container #options-list.ur-answered .option-item.locked:not(.correct):not(.wrong):not(.user-selected):not(.missed) { opacity: 0.44; animation: none; transition: opacity 220ms ease; }
+body #card-container #options-list.ur-answered .option-item.locked:not(.correct):not(.wrong):not(.user-selected):not(.missed):is(:hover,:focus-within) { opacity: 1; }
+#multi-submit-btn { transition: opacity 180ms ease, transform 180ms cubic-bezier(0.16,1,0.3,1); }
+#multi-submit-btn:disabled { opacity: 0.45; transform: none; }
+#multi-submit-btn.is-ready { opacity: 1; transform: translateY(-1px); background: var(--primary-grad, linear-gradient(135deg,var(--primary),var(--primary-hover,var(--primary)))); }
+.analysis-collapse-grid { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 280ms cubic-bezier(0.16,1,0.3,1), opacity 220ms ease; }
+.analysis-collapse-inner { min-height: 0; overflow: hidden; }
+details[data-expanded="true"] > .analysis-collapse-grid { grid-template-rows: 1fr; opacity: 1; }
+
+/* B5：松手即撤销蓄力；交卷仍进入既有确认流程。 */
+#exam-submit-btn { position: relative; overflow: hidden; touch-action: none; user-select: none; }
+#exam-submit-btn .hold-fill { position: absolute; inset: 0; pointer-events: none; background: rgba(255,255,255,0.28); transform-origin: left center; transform: scaleX(0); transition: transform 180ms ease-out; }
+#exam-submit-btn.is-holding .hold-fill { transform: scaleX(1); transition: transform 800ms linear; }
+
+/* B7：顶部安全区居中，所有条目有独立的计时与操作按钮。 */
+#app-toast, #app-toast.show {
+  top: calc(var(--safe-top, 0px) + 12px);
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(390px, calc(100vw - 24px));
+  max-width: min(390px, calc(100vw - 24px));
+  display: block;
+  text-align: left;
+  transition: opacity 180ms ease;
+}
+#app-toast .app-toast-item {
+  position: absolute; inset: 0 0 auto; width: 100%; max-width: 100%; box-sizing: border-box;
+  min-height: 48px; padding: 12px 14px; border-radius: 16px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--ink); border: 1px solid var(--line);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-3); overflow: hidden; pointer-events: none;
+  transform-origin: top center;
+  transform: translateY(var(--toast-y,0px)) scale(var(--toast-scale,1));
+  opacity: var(--toast-opacity,1); z-index: var(--toast-z,3);
+  transition: transform 280ms cubic-bezier(0.16,1,0.3,1), opacity 220ms ease;
+  animation: none;
+}
+#app-toast .app-toast-item[data-stack="0"], #app-toast.is-expanded .app-toast-item { pointer-events: auto; }
+#app-toast .app-toast-item[data-stack="1"] > *, #app-toast .app-toast-item[data-stack="2"] > * { opacity: 0; }
+#app-toast.is-expanded .app-toast-item > * { opacity: 1; }
+#app-toast .app-toast-msg { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#app-toast .app-toast-action-btn { flex: none; min-height: 30px; }
+#app-toast .toast-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 2.5px; background: linear-gradient(90deg,var(--primary),var(--success)); transform-origin: left center; pointer-events: none; }
+#app-toast .app-toast-item.is-leaving { opacity: 0; transform: translateY(-14px) scale(0.96); pointer-events: none; }
+@supports not (background: color-mix(in srgb, white, transparent)) { #app-toast .app-toast-item { background: var(--surface); } }
+
+/* B8：知识点阵只显示已有的对、错、未答分布。 */
+.knowledge-matrix { display: flex; flex-wrap: wrap; gap: 4px; max-width: 100%; margin-top: 8px; }
+.knowledge-dot-group { display: contents; }
+.knowledge-dot { display: block; width: 14px; height: 14px; border-radius: 3px; flex: 0 0 14px; background: var(--line); }
+.knowledge-dot.is-correct { background: var(--primary); }
+.knowledge-dot.is-wrong { background: var(--error); }
+.knowledge-counts { display: block; margin-top: 7px; color: var(--ink-2); font-size: 0.75rem; line-height: 1.5; }
+.knowledge-chapter { padding: 12px 0; border-bottom: 1px solid var(--line-soft); }
+.knowledge-chapter:last-child { border-bottom: 0; }
+.ai-diag-heat-meta .knowledge-matrix { max-width: 356px; }
+
+/* 保留原有 checkbox / role=switch 的语义和事件，仅添加材质与按压形变。 */
+#settings-drawer-overlay .toggle-switch { width: 52px; height: 30px; min-width: 52px; padding: 3px; box-sizing: border-box; }
+#settings-drawer-overlay .toggle-switch-knob { width: 24px; height: 24px; top: 3px; left: 3px; transition: transform 280ms cubic-bezier(0.34,1.56,0.64,1); }
+#settings-drawer-overlay .toggle-switch.active .toggle-switch-knob { transform: translateX(22px); }
+#settings-drawer-overlay .toggle-switch:active .toggle-switch-knob { width: 30px; }
+#settings-drawer-overlay .toggle-switch.active:active .toggle-switch-knob { transform: translateX(16px); }
+#settings-drawer-overlay input[type="checkbox"] { --switch-width: 52px; }
+:is(#settings-auto-next,#practice-header-autohide,#practice-dock-custom,#setting-stealth-exam-toggle,#webdav-autosync-toggle) {
+  appearance: none; -webkit-appearance: none; position: relative; display: inline-block; vertical-align: middle;
+  flex: 0 0 52px; width: 52px; height: 30px; min-width: 52px; margin: 0 8px 0 0; padding: 0;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--surface-3); cursor: pointer;
+}
+:is(#settings-auto-next,#practice-header-autohide,#practice-dock-custom,#setting-stealth-exam-toggle,#webdav-autosync-toggle)::before {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 999px;
+  background: var(--surface); box-shadow: 0 2px 8px rgba(0,0,0,.22); transition: transform 280ms cubic-bezier(.34,1.56,.64,1);
+}
+:is(#settings-auto-next,#practice-header-autohide,#practice-dock-custom,#setting-stealth-exam-toggle,#webdav-autosync-toggle):checked { background: var(--primary); border-color: var(--primary); }
+:is(#settings-auto-next,#practice-header-autohide,#practice-dock-custom,#setting-stealth-exam-toggle,#webdav-autosync-toggle):checked::before { transform: translateX(22px); }
+:is(#settings-auto-next,#practice-header-autohide,#practice-dock-custom,#setting-stealth-exam-toggle,#webdav-autosync-toggle):active::before { width: 30px; }
+:is(#settings-auto-next,#practice-header-autohide,#practice-dock-custom,#setting-stealth-exam-toggle,#webdav-autosync-toggle):checked:active::before { transform: translateX(16px); }
+:is(#settings-auto-next,#practice-header-autohide,#practice-dock-custom,#setting-stealth-exam-toggle,#webdav-autosync-toggle):focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.font-rheostat-track { position: relative; width: 100%; }
+.font-rheostat-bubble { position: absolute; top: -24px; transform: translateX(-50%) translateY(4px); opacity: 0; padding: 2px 8px; border-radius: 999px; color: var(--on-primary); background: var(--primary); font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; pointer-events: none; transition: opacity 120ms ease, transform 180ms cubic-bezier(0.34,1.56,0.64,1); }
+.font-rheostat-track:has(input:is(:active,:focus-visible)) .font-rheostat-bubble { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.bank-import-dropzone { position: fixed; inset: 0; z-index: var(--z-toast,4000); display: grid; place-items: center; padding: 24px; pointer-events: none; opacity: 0; visibility: hidden; background: var(--overlay-bg,rgba(10,20,40,0.3)); }
+.bank-import-dropzone.is-hot { opacity: 1; visibility: visible; }
+.bank-drop-panel { position: relative; display: grid; gap: 14px; align-content: center; text-align: center; width: min(600px,calc(100vw - 48px)); min-height: 220px; border-radius: 24px; background: var(--surface); color: var(--ink); transform: scale(1); transition: transform 220ms cubic-bezier(0.34,1.56,0.64,1); box-shadow: var(--shadow-3); }
+.bank-import-dropzone.is-hot .bank-drop-panel { transform: scale(1.02); }
+.bank-drop-panel strong { font-size: 1.15rem; }
+.bank-drop-panel span { color: var(--ink-2); font-size: .85rem; }
+.dropzone-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dropzone-svg rect { stroke: var(--primary); stroke-width: 2px; stroke-dasharray: 8 6; }
+@keyframes importDashMove { to { stroke-dashoffset: -28; } }
+.bank-import-dropzone.is-hot .dropzone-svg rect { animation: importDashMove 650ms linear infinite; }
+
+.sheet-status-bar { display: flex; height: 8px; overflow: hidden; width: 100%; background: var(--line); border-radius: 999px; margin: 10px 0 0; flex: 0 0 8px; }
+.sheet-status-segment { height: 100%; min-width: 0; }
+.sheet-status-segment.is-correct { background: var(--primary); }
+.sheet-status-segment.is-wrong { background: var(--error); }
+.sheet-status-segment.is-favorite { background: var(--gold); }
+.sheet-status-segment.is-unanswered { background: var(--line); }
+#sheet-fullscreen-overlay .sheet-tile-preview-popover.is-hover-preview { position: fixed; right: auto; bottom: auto; width: min(330px,calc(100vw - 24px)); max-height: min(220px,70vh); overflow: auto; margin: 0; z-index: 8; }
+.is-hover-preview .tile-preview-jump-btn { display: none; }
+
+@keyframes v2ListIn { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+[data-home-tab="lobby"] .abyss-shelf-card,
+#bank-drawer-overlay.open .tree-chapter-card { animation: v2ListIn 340ms cubic-bezier(.16,1,.3,1) both; animation-delay: var(--v2-stagger,0ms); }
+[data-home-tab="lobby"] .abyss-shelf-card.v2-no-stagger, #bank-drawer-overlay.open .tree-chapter-card.v2-no-stagger { animation: none; }
+
+#practice-keys kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; min-height: 32px; padding: 0 9px; border-radius: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 3px 0 var(--line),0 6px 12px -6px rgba(0,0,0,.22); transition: transform 90ms ease; }
+#practice-keys kbd.is-down { transform: translateY(2.5px); background: var(--primary); color: var(--on-primary); box-shadow: 0 .5px 0 var(--line); }
+
+.sheet-search-result mark, .abyss-cmdk-item mark, .sheet-search-highlight { color: #8a5300; background: var(--star-tint, #fff0c2); font-weight: 700; border-radius: 4px; padding: 0 3px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+body[data-theme="dark"] .sheet-search-result mark, body[data-theme="dark"] .abyss-cmdk-item mark, body[data-theme="dark"] .sheet-search-highlight { background: rgba(245, 184, 65, 0.28); color: #ffd97d; }
+@keyframes searchEmptyFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.sheet-search-empty .ic, .abyss-cmdk-empty .ic { animation: searchEmptyFloat 2800ms ease-in-out infinite; }
+
+.drawer-body[data-scroll-fade="both"] { mask-image: linear-gradient(to bottom,transparent 0%,#000 6%,#000 88%,transparent 100%); -webkit-mask-image: linear-gradient(to bottom,transparent 0%,#000 6%,#000 88%,transparent 100%); }
+.drawer-body[data-scroll-fade="end"] { mask-image: linear-gradient(to bottom,#000 0%,#000 88%,transparent 100%); -webkit-mask-image: linear-gradient(to bottom,#000 0%,#000 88%,transparent 100%); }
+.drawer-body[data-scroll-fade="start"] { mask-image: linear-gradient(to bottom,transparent 0%,#000 6%,#000 100%); -webkit-mask-image: linear-gradient(to bottom,transparent 0%,#000 6%,#000 100%); }
+
+.text-select-trans-card { backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); background: color-mix(in srgb,var(--surface) 90%,transparent); }
+@keyframes v2DictIn { from { opacity: 0; scale: .95; translate: 0 -6px; } to { opacity: 1; scale: 1; translate: 0 0; } }
+.text-select-trans-card { animation: v2DictIn 220ms cubic-bezier(.34,1.56,.64,1); }
+.trans-vocab-btn.is-collected { background: var(--success-tint); border-color: var(--success-line); color: var(--success); }
+
+@media (min-width: 1100px) {
+  body:is([data-desktop-layout="split-analysis"],[data-desktop-layout="split-options"]) .dl-splitter { width: 48px; left: calc(-.5 * var(--dl-column-gap,28px)); margin: 0; transform: translateX(-50%); }
+  .dl-splitter::after { width: 2px; height: 36px; top: 50%; bottom: auto; transform: translate(-50%,-50%); background: var(--line); border-radius: 999px; }
+  .dl-splitter:is(:focus-visible,.is-visible)::after { width: 3px; height: 70%; background: var(--primary); opacity: 1; }
+}
+
+[data-sync-state] { position: relative; padding-inline-start: 18px; }
+[data-sync-state]::before { content: ""; position: absolute; left: 3px; top: .6em; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+[data-sync-state="busy"]::before, [data-sync-state="busy"]::after { background: var(--primary); }
+[data-sync-state="success"]::before { background: var(--success); }
+[data-sync-state="error"]::before { background: var(--error); }
+[data-sync-state="busy"]::after { content: ""; position: absolute; left: 3px; top: .6em; width: 8px; height: 8px; border-radius: 50%; animation: v2SyncPulse 1300ms ease-out infinite; }
+@keyframes v2SyncPulse { from { transform: scale(1); opacity: .7; } to { transform: scale(2.4); opacity: 0; } }
+
+/* 原生 View Transition 只作用于日夜切换，支持关闭动效和旧内核直接切换。 */
+html.v2-theme-transition::view-transition-old(root), html.v2-theme-transition::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.v2-theme-transition::view-transition-new(root) { z-index: 1; }
+
+html:not([data-motion="full"]) :is(.v2-star-pop .ic,[data-home-tab="lobby"] .abyss-shelf-card,#bank-drawer-overlay.open .tree-chapter-card,.sheet-search-empty .ic,.abyss-cmdk-empty .ic,.dropzone-svg rect,.text-select-trans-card) { animation: none; }
+html:not([data-motion="full"]) [data-sync-state]::after { animation: none; }
+html:not([data-motion="full"]) :is(#settings-auto-next,#practice-header-autohide,#practice-dock-custom,#setting-stealth-exam-toggle,#webdav-autosync-toggle)::before { transition: none; }
+html:not([data-motion="full"]) :is(.analysis-collapse-grid,#multi-submit-btn,.app-toast-item,.font-rheostat-bubble,.hold-fill,.toggle-switch-knob,.bank-drop-panel) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .v2-star-pop .ic,[data-home-tab="lobby"] .abyss-shelf-card,#bank-drawer-overlay.open .tree-chapter-card,.sheet-search-empty .ic,.abyss-cmdk-empty .ic,.dropzone-svg rect,[data-sync-state]::after,.text-select-trans-card { animation: none; }
+  .analysis-collapse-grid,#multi-submit-btn,#app-toast .app-toast-item,.font-rheostat-bubble,.hold-fill,.bank-drop-panel,.toggle-switch-knob { transition: none; }
+  :is(#settings-auto-next,#practice-header-autohide,#practice-dock-custom,#setting-stealth-exam-toggle,#webdav-autosync-toggle)::before { transition: none; }
+}

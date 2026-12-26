@@ -1,0 +1,46 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { withBrowserAudit } = require('./browser_audit_session');
+const { practiceBank } = require('./fixtures/practice');
+const out = path.resolve(__dirname, '../build_temp/v3-cloud-progress');
+const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+withBrowserAudit(out, async ({ cdp, evaluate, baseUrl, pageErrors }) => {
+  const bank = { ...practiceBank('v3-cloud-fixture', 12, 'plain'), name: 'V3 在线导入合成样本' };
+  bank.questions.forEach(q => { q.analysis = '本地合成题库，用于验证下载、流光进度和真实导入。'.repeat(1000); });
+  fs.writeFileSync(path.join(out, 'fixture.json'), JSON.stringify(bank));
+  fs.writeFileSync(path.join(out, 'manifest.json'), JSON.stringify({ banks: [{ name: bank.name, file: 'fixture.json', count: 12 }, { name: '不存在的验收文件', file: 'missing.json' }] }));
+  await cdp('Page.navigate', { url: baseUrl + '/index.html' });
+  for (let i = 0; i < 100 && !await evaluate('Boolean(window.app && window.AbyssUI && window.BankCloud)'); i++) await delay(100);
+  await delay(700);
+  await evaluate(`(() => {
+    ['app-splash','app-notice-screen','onboarding-screen'].forEach(id=>{const e=document.getElementById(id);if(e){e.style.display='none';e.classList.remove('open','notice-visible','onboarding-visible');}});
+    AbyssUI.closeHome();AbyssUI.setMotionLevel('full');
+    BankCloud.setUrl('${baseUrl}/build_temp/v3-cloud-progress/manifest.json');BankCloud.open();
+  })()`);
+  for (let i = 0; i < 100 && !await evaluate('document.querySelectorAll(".bc-item").length === 2'); i++) await delay(50);
+  assert.equal(await evaluate('document.querySelectorAll(".bc-item").length'), 2);
+  await evaluate(`(() => {
+    window.__cloudStates=[];
+    new MutationObserver(records=>records.forEach(record=>{if(record.attributeName==='data-download-state'){const item=record.target;__cloudStates.push({state:item.dataset.downloadState,animation:getComputedStyle(item.querySelector('.bc-progress-bar')).animationName,button:item.querySelector('.bc-item-btn').textContent});}})).observe(document.querySelector('#bc-list'),{subtree:true,attributes:true,attributeFilter:['data-download-state']});
+    document.querySelector('.bc-item-btn').click();
+  })()`);
+  for (let i = 0; i < 200 && !await evaluate('__cloudStates.some(s=>s.state==="installed")'); i++) await delay(50);
+  const states = await evaluate('__cloudStates');
+  assert(states.some(s => s.state === 'downloading' && s.animation === 'v3-download-flow'), JSON.stringify(states));
+  assert(states.some(s => s.state === 'importing'), JSON.stringify(states));
+  assert(states.some(s => s.state === 'installed' && s.button === '导入完成 ✓'), JSON.stringify(states));
+  assert(await evaluate('app.banks.some(b=>b.name==="V3 在线导入合成样本" && b.questions.length===12)'), '真实导入保留全部 12 题');
+  const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(path.join(out, 'import-complete.png'), Buffer.from(data, 'base64'));
+  await evaluate('BankCloud.open();true');
+  for (let i = 0; i < 100 && !await evaluate('document.querySelectorAll(".bc-item-btn").length === 2'); i++) await delay(50);
+  await evaluate('document.querySelectorAll(".bc-item-btn")[1].click();true');
+  for (let i = 0; i < 100 && !await evaluate('document.querySelectorAll(".bc-item")[1].dataset.downloadState==="failed"'); i++) await delay(50);
+  assert.equal(await evaluate('document.querySelectorAll(".bc-item-btn")[1].textContent'), '重试');
+  assert.equal(await evaluate('document.querySelectorAll(".bc-item-btn")[1].disabled'), false);
+  assert.deepEqual(pageErrors, []);
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ states, imported: 12, failedRetry: true, pageErrors }, null, 2));
+  process.stdout.write(JSON.stringify({ states, imported: 12, failedRetry: true, pageErrors }) + '\n');
+}).catch(error => { console.error(error); process.exitCode = 1; });

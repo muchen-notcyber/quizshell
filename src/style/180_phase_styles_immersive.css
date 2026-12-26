@@ -1,0 +1,781 @@
+/* [分片→style.css] 底栏动态按钮、双列选项、极速连刷浮层、答题卡热力图、判分动效、全屏沉浸模式｜只改分片；改完 npm run build:parts */
+/* ================= 阶段二 (P1) 核心功能样式系统 ================= */
+
+/* 1. 底部 Dock 场景化动态按钮 */
+.dock-action-btn {
+  flex: 0 1 auto;
+  min-width: 44px;
+  min-height: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 9px;
+  background: transparent;
+  border: none;
+  color: var(--ink-2);
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 600;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.dock-action-btn:hover {
+  background: var(--surface-3);
+  color: var(--primary);
+}
+.dock-action-btn:active {
+  transform: scale(0.95);
+}
+.dock-action-btn.is-favorite-active {
+  color: var(--star-line, #f59e0b);
+}
+.dock-action-btn.is-recite-active {
+  color: var(--primary);
+}
+
+/* 窄屏手机适配 (<=420px)：隐藏文本，只保留精致图标，确保五段式完全不拥挤 */
+@media (max-width: 420px) {
+  .bottom-dock-inner {
+    max-width: 100%;
+    margin: 0 8px;
+  }
+  .dock-action-btn .dock-label,
+  .dock-nav-btn.prev-btn .dock-label {
+    display: none !important;
+  }
+  .dock-action-btn {
+    min-width: 38px;
+    padding: 0 5px;
+  }
+  .dock-nav-btn.prev-btn {
+    flex: 0 0 40px;
+    justify-content: center;
+    padding: 0;
+  }
+  .dock-nav-btn.next-btn {
+    padding: 0 10px;
+    margin: 4px;
+  }
+  .dock-sheet-btn {
+    padding: 0 8px;
+  }
+}
+
+/* 2. 智能双列网格 (仅移动端中屏及竖屏平板启用；电脑端与平板横屏保持纵向单列统一排版) */
+@media (max-width: 899px), (max-width: 1023px) and (orientation: portrait) {
+  .options-list.short-options-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px 12px;
+  }
+  .options-list.short-options-grid .option-item {
+    margin-bottom: 0;
+    min-height: 48px;
+    padding: 10px 14px;
+    box-sizing: border-box;
+  }
+}
+
+/* 手机端特别约束：当屏幕 <= 420px 且非纯判断题时，单列阅读更佳 */
+@media (max-width: 420px) {
+  .options-list.short-options-grid:not(.is-judge-options) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+
+
+
+
+
+
+
+
+/* 4. 答题卡视图切换胶囊与热力图 */
+.sheet-fullscreen-view-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.sheet-view-pill {
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.sheet-view-pill.active {
+  background: var(--primary);
+  color: var(--on-primary, #fff);
+  border-color: var(--primary);
+}
+
+/* 答题卡热力图视图瓦片着色 */
+.sheet-tile-grid.is-heatmap-view .sheet-tile.heat-mastered {
+  background: var(--success-tint, rgba(16, 185, 129, 0.15));
+  color: var(--success, #10b981);
+  border-color: var(--success-line, rgba(16, 185, 129, 0.35));
+  font-weight: 700;
+}
+.sheet-tile-grid.is-heatmap-view .sheet-tile.heat-fuzzy {
+  background: var(--star-tint, rgba(245, 158, 11, 0.15));
+  color: var(--star, #d97706);
+  border-color: var(--star-line, rgba(245, 158, 11, 0.35));
+  font-weight: 700;
+}
+.sheet-tile-grid.is-heatmap-view .sheet-tile.heat-unfamiliar {
+  background: var(--error-tint, rgba(239, 68, 68, 0.15));
+  color: var(--error, #ef4444);
+  border-color: var(--error-line, rgba(239, 68, 68, 0.35));
+  font-weight: 700;
+}
+.sheet-tile-grid.is-heatmap-view .sheet-tile.heat-unanswered {
+  background: var(--surface-2);
+  color: var(--ink-3);
+  border-color: var(--line);
+}
+
+/* 答题卡瓦片浮层轻量预览卡片 */
+.sheet-tile-preview-popover {
+  position: sticky;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg, 16px);
+  padding: 14px 16px;
+  margin-top: 12px;
+  box-shadow: var(--shadow-2, 0 8px 24px rgba(0, 0, 0, 0.25));
+  animation: panelFadeUp var(--dur-fast) var(--ease-out);
+  z-index: 10;
+}
+.tile-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.tile-preview-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-tint);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+.tile-preview-close {
+  background: transparent;
+  border: none;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 4px;
+}
+.tile-preview-title {
+  font-size: 0.92rem;
+  line-height: 1.6;
+  color: var(--ink);
+  margin-bottom: 10px;
+  max-height: 3.2em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.tile-preview-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.tile-preview-answer {
+  font-size: 0.86rem;
+  color: var(--ink-2);
+}
+.tile-preview-answer strong {
+  color: var(--success);
+  font-weight: 700;
+}
+.tile-preview-jump-btn {
+  padding: 6px 16px;
+  font-size: 0.82rem;
+  border-radius: 999px;
+}
+
+/* ================= 阶段三 (P2) 视觉动效与深层体验升级 ================= */
+
+/* 1. 答题判分动效：GPU 合成层轻弹提示，避免 background-position / box-shadow 逐帧重绘 */
+@keyframes pulseCorrectTap {
+  0%   { transform: scale(1); }
+  45%  { transform: scale(1.012); }
+  100% { transform: scale(1); }
+}
+
+.option-item.correct.sweep {
+  background: var(--lit-grad);
+}
+
+.option-item.correct-pulse {
+  animation: pulseCorrectTap 0.36s var(--ease-out) forwards;
+}
+
+/* 2. 题干填空高亮胶囊 (自动识别下划线与括号) */
+.cloze-blank {
+  display: inline-block;
+  min-width: 3.5em;
+  padding: 0 4px;
+  margin: 0 3px;
+  border-bottom: 2px dashed var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+  user-select: none;
+  background: var(--primary-tint, rgba(16, 90, 110, 0.08));
+  border-radius: 4px 4px 0 0;
+  vertical-align: baseline;
+}
+
+/* 3. 电脑端与平板端横屏双栏：左栏拉伸铺满卡片高度，右栏自身吸顶跟随（不破坏左栏拉伸） */
+@media (min-width: 900px) and (orientation: landscape), (min-width: 1024px) {
+  .question-card {
+    align-items: stretch;
+  }
+  .card-side-col {
+    align-self: flex-start;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 76px;
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+  }
+}
+
+/* 4. 旧 WebView 的切题过渡 */
+.question-card:is(.slide-left, .slide-right) {
+  --card-slide-travel: 24px;
+  animation: practiceSlideIn 190ms var(--ease-out) both;
+}
+.question-card.slide-right { --card-slide-direction: -1; }
+.question-card.slide-left { --card-slide-direction: 1; }
+.question-card.slide-from-swipe { --card-slide-travel: 36px; }
+
+@keyframes practiceSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(calc(var(--card-slide-direction, 1) * var(--card-slide-travel, 24px)), 0, 0);
+  }
+  72% {
+    opacity: 1;
+    transform: translate3d(calc(var(--card-slide-direction, 1) * -3px), 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* ==========================================================================
+   🌌 刷题壳 · 身临其境全屏沉浸模式 (is-immersive-mode)
+   ========================================================================== */
+body.is-immersive-mode {
+  overflow-x: clip;
+}
+
+/* 顶栏收起：平时完全不遮挡，鼠标触及顶端时以悬浮胶囊岛轻柔现身 */
+body.is-immersive-mode .app-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--z-header-immersive, 120) !important;
+  transform: translateY(-100%);
+  opacity: 0;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+  background: var(--surface) !important;
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.16);
+  padding: 8px 24px;
+}
+
+
+body.is-immersive-mode .app-header:has(:focus-visible),
+body.is-immersive-mode.mouse-near-top .app-header {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+body.is-immersive-mode .card-main-col {
+  flex: none !important;
+  width: 100% !important;
+  max-width: none;
+  height: auto;
+}
+
+body.is-immersive-mode .card-side-col {
+  display: none !important;
+}
+
+/* 身临其境按钮高亮状态 */
+.toggle-immersive-btn.active,
+#toggle-immersive-btn.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  box-shadow: 0 2px 8px var(--glow-primary);
+}
+
+/* ==========================================================================
+   补全动效、窄屏/分屏恢复与角落控制台互斥规则（置尾不破坏既有契约规则）
+   ========================================================================== */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+
+/* 非平板且非横屏触屏设备上隐藏 corner-dock-ctrl，避免与底部主控制台 bottom-dock-wrap 重叠 */
+@media (hover: hover) and (pointer: fine), (max-width: 799px), (orientation: portrait) {
+  body:not(.is-tablet-edition) .corner-dock-ctrl {
+    display: none !important;
+  }
+}
+
+/* 统一布局启用时隐藏角落小浮条，与电脑端一致使用底部控制台 */
+body[data-desktop-layout] .corner-dock-ctrl {
+  display: none;
+}
+
+/* 窄屏与分屏（<= 768px）下恢复平板分屏底部栏 */
+@media (max-width: 768px) {
+  body.is-tablet-edition:not([data-desktop-layout]) .bottom-dock-wrap {
+    display: flex;
+  }
+}
+
+/* ==========================================================================
+   Step 6：全屏沉浸、大视口弹窗规范 (.fullpage-modal)、笔记就地编辑与一键同步
+   ========================================================================== */
+
+/* 1. 全应用大视口全屏弹窗统一规范（100vw × 100dvh，刘海避让 + 软键盘上抬防遮挡） */
+.modal-overlay.fullpage-modal {
+  padding: 0;
+  align-items: stretch;
+  justify-content: stretch;
+  background: var(--bg);
+}
+
+.modal-overlay.fullpage-modal > .modal-dialog {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  box-shadow: none;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+  padding-bottom: var(--keyboard-inset-bottom, 0px);
+  box-sizing: border-box;
+}
+
+.modal-overlay.fullpage-modal > .modal-dialog > .modal-header {
+  flex: none;
+  padding: 12px 16px;
+  padding-top: max(12px, var(--safe-top, env(safe-area-inset-top, 0px)));
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+
+.modal-overlay.fullpage-modal .fullpage-scroll-body,
+.modal-overlay.fullpage-modal .exam-setup-body,
+.modal-overlay.fullpage-modal .wrong-card-preview-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 16px;
+}
+
+.modal-overlay.fullpage-modal > .modal-dialog > .modal-actions {
+  flex: none;
+  margin: 0;
+  padding: 12px 16px;
+  padding-bottom: max(12px, var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+/* 题目笔记 / AI 自选笔记 / 备份导入导出：全屏文本域铺满垂直空间 */
+#note-modal.fullpage-modal .note-dialog,
+#ai-note-picker-modal.fullpage-modal .ai-note-picker-dialog,
+#backup-export-modal.fullpage-modal .backup-dialog,
+#backup-import-modal.fullpage-modal .backup-dialog {
+  gap: 0;
+}
+
+#note-modal.fullpage-modal .note-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+#note-modal.fullpage-modal .note-modal-title-group {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+
+#note-modal.fullpage-modal .note-modal-title-group h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+#note-modal.fullpage-modal .note-modal-title-group p {
+  font-size: 0.75rem;
+  margin: 2px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#note-modal.fullpage-modal .note-textarea,
+#ai-note-picker-modal.fullpage-modal .note-textarea,
+#backup-export-modal.fullpage-modal textarea,
+#backup-import-modal.fullpage-modal textarea {
+  flex: 1 1 auto;
+  min-height: 220px;
+  max-height: none;
+  height: auto !important;
+  width: 100%;
+  border-radius: 0;
+  border: none;
+  background: var(--surface) !important;
+  padding: 16px;
+  font-size: calc(1rem * var(--analysis-font-scale, 1));
+  line-height: 1.7;
+  resize: none;
+  box-sizing: border-box;
+}
+
+#ai-note-picker-modal.fullpage-modal .ai-note-picker-chips {
+  flex: none;
+  padding: 12px 16px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--line);
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+#note-modal.fullpage-modal .note-modal-meta,
+#ai-note-picker-modal.fullpage-modal .note-modal-meta {
+  flex: none;
+  padding: 8px 16px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+
+/* 模考设置 / 错题卡片 / 备份导出导入：内部滚动区填满 */
+#exam-setup-modal.fullpage-modal > .modal-dialog > *:not(.modal-header):not(.modal-actions),
+#wrong-card-modal.fullpage-modal > .modal-dialog > *:not(.modal-header):not(.modal-actions) {
+  padding-left: 16px;
+  padding-right: 16px;
+}
+
+#exam-setup-modal.fullpage-modal .exam-chapter-list {
+  max-height: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+/* 2. 生词本全端 100vw × 100dvh 全屏大程序与宽屏双栏适配 */
+.vocab-modal-overlay {
+  padding: 0;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+.vocab-modal-window {
+  width: 100vw;
+  max-width: 100vw;
+  height: 100dvh;
+  max-height: 100dvh;
+  border-radius: 0;
+}
+
+.vocab-modal-header {
+  padding-top: max(12px, var(--safe-top, env(safe-area-inset-top, 0px)));
+}
+
+.vocab-view-panel {
+  padding-bottom: calc(var(--sp-6) + var(--safe-bottom, env(safe-area-inset-bottom, 0px)) + var(--keyboard-inset-bottom, 0px));
+}
+
+/* 3. 题目解析区「我的笔记」就地编辑 (In-place Edit) */
+.analysis-note-body.is-editable {
+  cursor: text;
+  border-radius: var(--r-sm);
+  padding: 6px 8px;
+  margin: 0 -8px;
+  transition: background-color var(--dur-fast) var(--ease-io);
+}
+.analysis-note-body.is-editable:hover {
+  background: var(--surface-2);
+}
+
+.analysis-note-empty-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  border: 1.5px dashed var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--ink-3);
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-io), color var(--dur-fast) var(--ease-io), background-color var(--dur-fast) var(--ease-io);
+}
+.analysis-note-empty-card:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.analysis-note-inline-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.analysis-note-inline-edit {
+  width: 100%;
+  min-height: 35vh;
+  padding: 12px;
+  border: 1.5px solid var(--primary);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: calc(0.96rem * var(--analysis-font-scale, 1));
+  line-height: 1.68;
+  resize: vertical;
+  box-sizing: border-box;
+  outline: none;
+  box-shadow: 0 0 0 3px var(--primary-tint);
+}
+
+.analysis-note-inline-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.analysis-note-inline-meta {
+  font-size: 0.76rem;
+  color: var(--ink-3);
+}
+
+.analysis-note-inline-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.analysis-note-inline-btn {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.analysis-note-inline-btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.ai-followup-save-btn {
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  border: 1px solid var(--primary-tint-2);
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ai-followup-save-btn:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* 5. 局域网一键同步动态雷达大按钮与双向设备确认卡片 */
+.lan-sync-full-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding: 20px 16px max(28px, var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 680px;
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+
+.lan-quick-hero {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px 16px;
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+.lan-radar-btn {
+  position: relative;
+  width: 152px;
+  height: 152px;
+  border-radius: 50%;
+  border: none;
+  background: var(--primary-grad);
+  color: var(--on-primary);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  box-shadow: 0 10px 28px rgba(22, 119, 255, 0.28);
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+}
+.lan-radar-btn:active {
+  transform: scale(0.96);
+}
+.lan-radar-btn .lan-radar-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+.lan-radar-btn.is-scanning::before,
+.lan-radar-btn.is-scanning::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid var(--primary);
+  opacity: 0;
+  pointer-events: none;
+  animation: lanRadarPulse 2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+.lan-radar-btn.is-scanning::after {
+  animation-delay: 1s;
+}
+@keyframes lanRadarPulse {
+  0% { transform: scale(1); opacity: 0.65; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.lan-quick-device-pill {
+  font-size: 0.8rem;
+  color: var(--ink-3);
+  background: var(--surface-2);
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.lan-quick-log {
+  width: 100%;
+  font-size: 0.88rem;
+  color: var(--ink-2);
+  min-height: 24px;
+  line-height: 1.5;
+}
+.lan-quick-log.ok { color: #16a34a; font-weight: 600; }
+.lan-quick-log.err { color: #dc2626; font-weight: 600; }
+
+.lan-confirm-card {
+  width: 100%;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--primary-tint);
+  border: 1.5px solid var(--primary);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+.lan-confirm-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+.lan-confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.lan-advanced-details {
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  overflow: hidden;
+}
+.lan-advanced-details[open] {
+  overflow: visible;
+}
+.lan-advanced-details > summary {
+  padding: 12px 14px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+.lan-advanced-inner {
+  padding: 0 14px 14px;
+  border-top: 1px solid var(--line);
+}
+

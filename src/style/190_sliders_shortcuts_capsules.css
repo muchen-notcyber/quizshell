@@ -1,0 +1,717 @@
+/* [分片→style.css] 三段字号滑动变阻器、自定义快捷键弹窗、全端胶囊防溢出、平板与窄屏修正｜只改分片；改完 npm run build:parts */
+/* ==========================================================================
+   Step 7：三段独立滑动变阻器字号调节 & 电脑端专属自定义快捷键样式
+   ========================================================================== */
+
+/* 仅电脑端展示的分组与入口（手机/平板/触控端严格隐藏）；宽屏布局入口对电脑+平板开放 */
+body:not([data-desktop-shortcuts="true"]) .desktop-only-group,
+body:not([data-desktop-shortcuts="true"]) #keyboard-help-btn,
+body:not([data-wide-layout="true"]):not([data-desktop-shortcuts="true"]) #desktop-layout-btn,
+body:not([data-wide-layout="true"]):not([data-desktop-shortcuts="true"]) #desktop-layout-menu-wrap,
+body:not([data-wide-layout="true"]):not([data-desktop-shortcuts="true"]) .wide-layout-group {
+  display: none !important;
+}
+
+/* 1. 三路滑动变阻器（题目 / 选项 / 解析） */
+.font-rheostat-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.font-rheostat-reset-btn {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease;
+}
+
+.font-rheostat-reset-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.font-rheostat-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.font-rheostat-item {
+  padding: 10px 12px 11px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  transition: border-color 0.16s ease;
+}
+
+.font-rheostat-item:hover,
+.font-rheostat-item:focus-within {
+  border-color: var(--primary);
+}
+
+.font-rheostat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.font-rheostat-label {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.font-rheostat-sub {
+  font-size: 0.74rem;
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+.font-rheostat-val {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--primary-tint);
+  padding: 2px 8px;
+  border-radius: 999px;
+  min-width: 44px;
+  text-align: center;
+}
+
+.font-rheostat-track-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rheostat-end-mark {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-3);
+  user-select: none;
+  flex-shrink: 0;
+  width: 20px;
+  text-align: center;
+}
+
+.rheostat-end-mark.rheostat-end-lg {
+  font-size: 0.86rem;
+  color: var(--ink-2);
+}
+
+.font-rheostat-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1 1 auto;
+  height: 7px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    var(--primary) 0%,
+    var(--primary) var(--slider-pct, 27.5%),
+    var(--line) var(--slider-pct, 27.5%),
+    var(--line) 100%
+  );
+  outline: none;
+  cursor: pointer;
+  margin: 0;
+}
+
+.font-rheostat-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2.5px solid var(--primary);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  cursor: grab;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.font-rheostat-slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 4px var(--primary-tint), 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+
+.font-rheostat-slider::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.16);
+  background: var(--primary);
+}
+
+.font-rheostat-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 2.5px solid var(--primary);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+  cursor: grab;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+/* 2. 电脑端专属自定义键盘快捷键弹窗与录制键帽 */
+.keyboard-dialog {
+  max-width: 560px;
+  width: 92%;
+}
+
+.keyboard-modal-header {
+  text-align: left;
+}
+
+.keyboard-modal-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.keyboard-modal-title-row h3 {
+  margin: 0;
+}
+
+.keyboard-reset-btn {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.16s ease, opacity 0.16s ease, box-shadow 0.16s ease;
+  white-space: nowrap;
+}
+
+.keyboard-reset-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.keyboard-shortcuts-grid {
+  max-height: 60vh;
+  padding: 10px 18px 14px;
+  gap: 6px;
+}
+
+.shortcut-group-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ink-3);
+  letter-spacing: 0.04em;
+  padding: 8px 0 4px;
+  margin-top: 4px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.shortcut-group-title:first-child {
+  margin-top: 0;
+  padding-top: 2px;
+}
+
+.shortcut-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 6px;
+  border-radius: var(--r-sm);
+  border-bottom: 1px dashed var(--line-soft);
+  transition: background-color 0.14s ease;
+}
+
+.shortcut-item:hover {
+  background: var(--surface-2);
+}
+
+.shortcut-item-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.shortcut-item-name {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.shortcut-item-hint {
+  font-size: 0.73rem;
+  color: var(--ink-3);
+}
+
+.shortcut-kbd-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  color: var(--primary);
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--line);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+  flex-shrink: 0;
+}
+
+.shortcut-kbd-btn:hover {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+  transform: translateY(-1px);
+}
+
+.shortcut-kbd-btn:active {
+  transform: translateY(1px);
+  box-shadow: none;
+}
+
+.shortcut-kbd-btn.is-custom {
+  border-color: var(--primary);
+  background: var(--primary-tint);
+}
+
+.shortcut-kbd-btn.is-custom::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--primary);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.shortcut-kbd-btn.is-recording {
+  border-color: var(--star);
+  background: var(--star-tint);
+  color: var(--star);
+  box-shadow: 0 0 0 3px var(--star-tint);
+  animation: shortcutRecordPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes shortcutRecordPulse {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25); }
+  50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.45); }
+}
+
+.keyboard-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.keyboard-fixed-tip {
+  font-size: 0.76rem;
+  color: var(--ink-3);
+}
+
+.keyboard-fixed-tip kbd {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.keyboard-modal-footer .primary-btn {
+  width: auto !important;
+  min-width: 96px;
+  padding: 8px 22px;
+}
+
+/* ==========================================================================
+   平板版与全端胶囊防字体溢出 / 截断 / 竖排折行 & 竖屏宽幅修复
+   --------------------------------------------------------------------------
+   解决真机平板（含华为 HarmonyOS Sans / Android Noto Sans CJK 较高行盒、
+   系统大字体、高 DPI 窄横屏、沉浸模式、竖屏与分屏）下的胶囊文字溢出问题：
+   1. 废弃胶囊/徽标的固定死高度 (height: 14~34px + line-height: Npx)，统一改用
+      inline-flex 居中 + height: auto + min-height + line-height: 1.25；
+   2. 修复平板竖屏/分屏下 body.is-tablet-edition .card-main-col 被压成 72%
+      宽度的布局泄漏，避免横向挤压胶囊；
+   3. 修复右侧触控便捷控制台 .companion-quick-nav 在沉浸模式/窄横屏下 2 列
+      挤爆按钮边框导致“上一题/下一题/答题卡”字体穿出胶囊的问题；
+   4. 修复题头工具胶囊组在窄横屏冲出左栏右边界的问题；
+   5. 修复平板竖屏/分屏底部悬浮胶囊控制台“上一题”折成两行撑歪胶囊的问题；
+   6. 修复顶部筛选胶囊下划线 bottom:-6px 溢出胶囊外及嵌套徽标上下顶破胶囊；
+   7. 修复抽屉盲区徽标、背诵按钮、手写工具条与右下角胶囊的折行/溢出问题。
+   ========================================================================== */
+
+/* 1. 平板版严格隐藏电脑端专属快捷键入口与设置分组（防外接指针/异步注入漏显） */
+body.is-tablet-edition .desktop-only-group,
+body[data-platform="tablet"] .desktop-only-group,
+body.is-tablet-edition #keyboard-help-btn,
+body[data-platform="tablet"] #keyboard-help-btn {
+  display: none !important;
+}
+/* 2. 全站所有胶囊 / 徽标 / 标签按钮统一弹性防溢出基座（杜绝固定 px 高度顶破胶囊） */
+.pill-btn,
+.vocab-tab-pill,
+.scope-type-pill,
+.question-type-tag,
+.question-wrong-count-tag,
+.question-cause-tag,
+.zen-tool-btn,
+.redo-single-btn,
+.clear-wrong-btn,
+.wrong-count-pill,
+.cause-pill-btn,
+.cause-filter-item,
+.drawer-quick-chip,
+.tree-chapter-blindspot-badge,
+.drawer-vocab-badge,
+.sheet-filter-pill,
+.sheet-view-pill,
+.sheet-scope-pill,
+.sheet-trigger-badge,
+.tile-preview-tag,
+.analysis-collapse-toggle-btn,
+.twin-header-badge,
+.twin-pill-tag,
+.twin-mini-toggle-btn,
+.exam-mode-pill,
+.exam-timer,
+.exam-header-quit,
+.exam-answered-tag,
+.exam-chip,
+.vocab-total-pill,
+.vocab-action-pill,
+.vocab-filter-btn,
+.vocab-master-pill,
+.vocab-item-freq-pill,
+.vocab-dict-badge,
+.vocab-due-badge,
+.vocab-weak-badge,
+.vocab-item-tag,
+.list-tag-chip,
+.flashcard-progress-pill,
+.flashcard-state-pill,
+.flashcard-due-pill,
+.flashcard-star-btn,
+.flashcard-tag-chip,
+.vp-chip,
+.vp-due-chip,
+.vp-weak-chip,
+.vp-due-pill,
+.vp-order-btn,
+.vp-model-chip,
+.vp-field-btn,
+.ai-mode-tab,
+.ai-chip,
+.ai-opt-verdict,
+.ai-opt-mine-tag,
+.ai-switch-state,
+.ai-followup-save-btn,
+.backup-stat-pill,
+.backup-tool-btn,
+.font-rheostat-val,
+.font-rheostat-reset-btn,
+.keyboard-reset-btn,
+.lan-quick-device-pill,
+.bc-server-btn,
+.bc-item-btn,
+.rp-btn,
+.corner-dock-btn,
+.badge-tag,
+.au-ver-pill,
+.au-plat-pill,
+.au-new-badge,
+.au-check-btn,
+.au-pick-btn,
+.bc-lan-hall-btn,
+.fsrs-btn-sm,
+.sheet-search-bank-badge,
+.lan-sync-tab,
+.backup-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  line-height: 1.25;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+/* 嵌套在胶囊内部的小数字徽标：严禁固定 14~16px 死高，改由内容自适应撑开 */
+.vocab-pill-badge,
+.zen-vocab-badge,
+.wrong-count-badge,
+.stats-trend-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 18px;
+  line-height: 1.3;
+  padding: 3px 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+
+/* 答题卡右上角做错次数微标：放宽固定行高，防止多位数或大字号上下截断 */
+.sheet-tile.has-wrong-count::after {
+  height: auto;
+  min-height: 15px;
+  line-height: 1.25;
+  padding: 1px 4px;
+  box-sizing: border-box;
+}
+
+/* 顶部筛选胶囊：全端统一内嵌下划线与弹性居中，彻底消除 bottom:-6px 溢出胶囊外 */
+.pill-group .pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 28px;
+  line-height: 1.25;
+  padding: 4px 12px;
+  white-space: nowrap;
+  box-sizing: border-box;
+}
+.pill-group .pill-btn.active::after {
+  bottom: 2px;
+  height: 2px;
+  left: 26%;
+  right: 26%;
+  opacity: 0.85;
+}
+.pill-group .vocab-tab-pill {
+  height: auto;
+  min-height: 28px;
+  line-height: 1.25;
+  padding: 4px 10px;
+  gap: 5px;
+}
+
+
+
+.corner-dock-btn {
+  height: auto !important;
+  min-height: 34px;
+  padding: 5px 11px !important;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.zen-dropdown-item {
+  height: auto;
+  min-height: 36px;
+  padding: 7px 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.ai-ask-send-btn {
+  height: auto;
+  min-height: 42px;
+  padding: 8px 18px;
+  line-height: 1.25;
+}
+.rp-btn {
+  line-height: 1.3;
+  padding: 8px 16px;
+}
+.rp-blank.revealed .rp-blank-a {
+  white-space: normal;
+}
+
+/* 3. 题头工具胶囊组允许优雅换行，杜绝窄横屏下“生词本”冲出左栏边界 */
+.question-header-zen .question-meta-right {
+  flex: 0 1 auto !important;
+  flex-wrap: wrap !important;
+  min-width: 0;
+  max-width: 100%;
+  gap: 6px;
+}
+.question-header-zen .zen-tool-btn {
+  height: auto !important;
+  min-height: 32px;
+  padding: 4px 11px;
+  line-height: 1.25;
+}
+
+/* 4. 右侧「触控便捷控制台」自适应网格：空间够宽时 2×2 四宫格，窄栏/沉浸/大字自动单列防溢出 */
+.companion-quick-nav {
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) !important;
+}
+.companion-nav-btn {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 38px;
+  padding: 7px 8px;
+  gap: 4px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* 平板横屏（含沉浸模式）为右栏保底最小宽度，避免 20% 窄侧栏挤压控制台按钮 */
+@media (min-width: 800px) and (orientation: landscape), (min-width: 1024px) {
+  body.is-tablet-edition .card-side-col,
+  body[data-platform="tablet"] .card-side-col {
+    min-width: 220px;
+  }
+  body.is-tablet-edition.is-immersive-mode .card-side-col,
+  body[data-platform="tablet"].is-immersive-mode .card-side-col {
+    min-width: 216px;
+  }
+  /* 平板版选项字母圆标随选项字号平滑联动，保持比例协调不显局促 */
+  body.is-tablet-edition .option-item .option-badge,
+  body.is-tablet-edition .option-item .option-key,
+  body[data-platform="tablet"] .option-item .option-badge,
+  body[data-platform="tablet"] .option-item .option-key {
+    width: clamp(32px, calc(34px * var(--option-font-scale, 1.15)), 54px);
+    height: clamp(32px, calc(34px * var(--option-font-scale, 1.15)), 54px);
+    min-width: clamp(32px, calc(34px * var(--option-font-scale, 1.15)), 54px);
+    font-size: clamp(0.95rem, calc(1rem * var(--option-font-scale, 1.15)), 1.55rem);
+    line-height: 1;
+  }
+}
+
+/* 5. 平板竖屏与分屏（<= 799px 或 <= 1023px 竖屏）：恢复主栏/侧栏 100% 全宽，消除 28% 右侧留白与胶囊挤压 */
+@media (max-width: 799px), (max-width: 1023px) and (orientation: portrait) {
+  body.is-tablet-edition .card-main-col,
+  body[data-platform="tablet"] .card-main-col,
+  body.is-tablet-edition .card-side-col,
+  body[data-platform="tablet"] .card-side-col,
+  body.is-tablet-edition .question-card:has(.analysis-panel.show) .card-main-col,
+  body[data-platform="tablet"] .question-card:has(.analysis-panel.show) .card-main-col,
+  body.is-tablet-edition .question-card:has(.analysis-panel.show) .card-side-col,
+  body[data-platform="tablet"] .question-card:has(.analysis-panel.show) .card-side-col {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+  body.is-tablet-edition .question-card,
+  body[data-platform="tablet"] .question-card {
+    flex-direction: column;
+  }
+}
+
+/* 6. 平板竖屏/分屏（421px ~ 799px）底部悬浮胶囊控制台防文字折行 */
+@media (min-width: 421px) and (max-width: 799px) {
+  .bottom-dock-inner {
+    width: max-content;
+    max-width: min(640px, calc(100vw - 20px));
+    padding: 4px 8px;
+    align-items: center;
+  }
+  .dock-nav-btn,
+  .dock-action-btn,
+  .dock-sheet-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    height: auto !important;
+    min-height: 44px;
+    padding: 6px 11px;
+    line-height: 1.25;
+  }
+  .dock-nav-btn.next-btn {
+    flex: 0 0 auto;
+    padding: 7px 16px;
+    margin: 4px 2px 4px 6px;
+    border-radius: 999px;
+  }
+  .dock-nav-btn .dock-label,
+  .dock-action-btn .dock-label,
+  .dock-sheet-btn .dock-sheet-text {
+    white-space: nowrap;
+  }
+}
+
+/* 7. 中窄屏（<= 768px，含 768×1024 平板竖屏）：覆盖所有旧版死高胶囊为弹性自适应 */
+@media (max-width: 768px) {
+  .pill-group {
+    overflow-y: visible;
+    padding: 3px 2px;
+  }
+  .pill-group .pill-btn {
+    height: auto !important;
+    min-height: 28px;
+    line-height: 1.25;
+    padding: 4px 9px;
+  }
+  .vocab-tab-pill {
+    height: auto !important;
+    min-height: 28px;
+    line-height: 1.25;
+    padding: 4px 9px;
+  }
+  .zen-tool-btn {
+    height: auto !important;
+    min-height: 30px;
+    line-height: 1.25;
+    padding: 4px 10px;
+  }
+  .redo-single-btn,
+  .clear-wrong-btn {
+    height: auto !important;
+    min-height: 30px;
+    line-height: 1.25;
+    padding: 4px 10px;
+  }
+  .submit-btn-wrap .primary-btn {
+    height: auto !important;
+    min-height: 44px;
+    line-height: 1.3;
+    padding: 9px 18px;
+  }
+  .question-header-row.question-header-zen .question-meta-right {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .pill-group .pill-btn,
+  .vocab-tab-pill {
+    height: auto !important;
+    min-height: 26px;
+    line-height: 1.25;
+    padding: 3px 7px;
+  }
+
+}
+
+/* 8. 章节列表盲区徽标防换行、解析操作区小屏防挤压 */
+.tree-chapter-blindspot-badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.25;
+  padding: 2px 6px;
+}
+
+
+
+
+

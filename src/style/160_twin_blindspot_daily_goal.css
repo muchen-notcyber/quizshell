@@ -1,0 +1,142 @@
+/* [分片→style.css] 孪生对比卡片、章节盲区徽标与生词徽标｜只改分片；改完 npm run build:parts */
+/* --------------------------------------------------------------------------
+   1. 易混淆题孪生对比卡片
+   -------------------------------------------------------------------------- */
+.twin-compare-box {
+  margin: 12px 0 16px 0;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(var(--primary-rgb), 0.22);
+  background: var(--surface);
+  box-shadow: 0 4px 16px rgba(var(--primary-rgb), 0.06);
+  overflow: hidden;
+  transition: max-height var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+}
+body[data-theme="dark"] .twin-compare-box {
+  border-color: rgba(62, 168, 255, 0.25);
+  background: rgba(18, 30, 48, 0.85);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+}
+.twin-toggle-collapse-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: var(--r-xs);
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast), transform var(--dur-fast), opacity var(--dur-fast), box-shadow var(--dur-fast);
+}
+.twin-toggle-collapse-btn:hover {
+  color: var(--primary);
+  background: var(--primary-tint);
+}
+.twin-toggle-collapse-btn .ic {
+  width: 14px;
+  height: 14px;
+}
+
+/* 差异关键词沿用主题语义令牌。 */
+.twin-diff { padding: 1px 6px; border-radius: 6px; font-weight: 600; }
+.twin-diff.red { background: var(--error-tint); color: var(--error); }
+.twin-diff.blue { background: var(--answer-bg, var(--primary-tint)); color: var(--primary); }
+
+/* 错题频次在题头下方展开，保持题干位置。 */
+.wrong-frequency-popup {
+  display: none;
+  position: absolute;
+  inset-inline: 0;
+  top: calc(100% + 5px);
+  z-index: var(--z-dropdown, 300);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+.wrong-frequency-popup.open { display: block; }
+
+.wrong-count-pills {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.wrong-count-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 1px 4px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 4px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 600;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color var(--dur-fast), border-color var(--dur-fast), color var(--dur-fast);
+}
+
+.wrong-count-pill > span { white-space: nowrap; }
+
+.wrong-count-pill:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.wrong-count-pill.active {
+  background: var(--primary-tint);
+  border-color: var(--line);
+  color: var(--primary-strong);
+}
+
+.wrong-count-pill .wrong-count-badge {
+  min-width: 15px;
+  min-height: 0 !important;
+  padding: 1px 4px !important;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+@media (max-width: 360px) {
+  .wrong-count-pill { column-gap: 3px; padding-inline: 1px; }
+}
+
+/* 章节卡片盲区徽标 */
+.tree-chapter-blindspot-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: var(--r-xs);
+  background: rgba(245, 158, 11, 0.12);
+  color: #d97706;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  margin-left: 4px;
+}
+.tree-chapter-blindspot-badge.done {
+  background: rgba(16, 185, 129, 0.12);
+  color: #059669;
+  border-color: rgba(16, 185, 129, 0.3);
+}
+
+.vocab-pill-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(99, 102, 241, 0.18);
+  color: #4338ca;
+}
+body[data-theme="dark"] .vocab-pill-badge {
+  color: #e0e7ff;
+  background: rgba(99, 102, 241, 0.35);
+}

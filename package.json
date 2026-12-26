@@ -1,0 +1,35 @@
+{
+  "name": "quizshell",
+  "version": "1.2.1",
+  "description": "开源、零后端、本地优先的通用离线刷题引擎（Web / PWA / Android / Windows）",
+  "scripts": {
+    "build:app": "node tools/bundle_app.js",
+    "check:app": "node tools/bundle_app.js --check",
+    "build:ui": "node tools/bundle_ui_refine.js",
+    "check:ui": "node tools/bundle_ui_refine.js --check",
+    "build:parts": "node tools/bundle_parts.js",
+    "check:parts": "node tools/bundle_parts.js --check",
+    "build:all": "node tools/bundle_all.js",
+    "check:all": "node tools/bundle_all.js --check",
+    "test": "node tools/run_all_tests.js",
+    "check:assets": "python tools/web_assets.py",
+    "test:practice": "python tests/practice_benchmark.py",
+    "test:node": "node --test tests/*.test.js",
+    "version:sync": "node tools/sync_version.js",
+    "check:version": "node tools/sync_version.js --check",
+    "test:browser": "node tests/abyss_browser_audit.js",
+    "test:visual": "node tests/visual_audit_matrix.js",
+    "audit:motion": "node tests/motion_trace_audit.js"
+  },
+  "keywords": [
+    "quizshell",
+    "quiz",
+    "offline-first",
+    "pwa",
+    "fsrs",
+    "exam-prep",
+    "open-source"
+  ],
+  "author": "",
+  "license": "MIT"
+}

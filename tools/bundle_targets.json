@@ -1,0 +1,22 @@
+[
+  {
+    "out": "shell_importer.js",
+    "src": "src/shell_importer"
+  },
+  {
+    "out": "style.css",
+    "src": "src/style"
+  },
+  {
+    "out": "ui_refine.css",
+    "src": "src/ui_refine_style"
+  },
+  {
+    "out": "vocab_plus.js",
+    "src": "src/vocab_plus"
+  },
+  {
+    "out": "ai/ai_ui.js",
+    "src": "src/ai_ui"
+  }
+]

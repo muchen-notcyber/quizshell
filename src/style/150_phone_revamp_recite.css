@@ -1,0 +1,516 @@
+/* [分片→style.css] 手机版专属排版：顶栏、题干、选项、汉译、解析与底栏｜只改分片；改完 npm run build:parts */
+/* 2. 手机端主体容器与卡片间距优化 */
+@media (max-width: 768px) {
+  /* 顶部二级仪表栏：胶囊与已答进度读数协同排版，保证各胶囊完整可见、绝不被遮挡 */
+  .header-sub-row {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 0 8px 6px;
+    overflow: hidden;
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  .pill-group {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 0;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .pill-group::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .pill-group .pill-btn {
+    padding: 0 6px;
+    height: 26px;
+    min-height: 26px;
+    line-height: 26px;
+    font-size: 0.72rem;
+    flex-shrink: 0;
+  }
+
+  .vocab-tab-pill {
+    padding: 0 6px;
+    height: 26px;
+    min-height: 26px;
+    line-height: 24px;
+    font-size: 0.72rem;
+    flex-shrink: 0;
+    gap: 3px;
+    box-sizing: border-box;
+  }
+
+  .vocab-tab-pill .ic {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+  }
+
+  .vocab-pill-badge {
+    font-size: 0.65rem;
+    padding: 0 4px;
+    line-height: 14px;
+    height: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .compact-progress-tag {
+    flex: 0 0 auto !important;
+    min-width: 0;
+    white-space: nowrap;
+    font-size: 0.68rem;
+    color: var(--ink-3);
+    text-align: right;
+    padding: 2px 6px;
+    background: var(--surface-2);
+    border-radius: 6px;
+    margin-left: auto;
+    box-sizing: border-box;
+  }
+
+  @media (max-width: 480px) {
+    .header-sub-row {
+      padding: 0 6px 6px;
+      gap: 3px;
+    }
+    .pill-group .pill-btn {
+      padding: 0 5px;
+      font-size: 0.70rem;
+      height: 25px;
+      line-height: 25px;
+    }
+    .vocab-tab-pill {
+      padding: 0 5px;
+      font-size: 0.70rem;
+      height: 25px;
+      line-height: 23px;
+      gap: 2px;
+    }
+    .vocab-tab-pill .ic {
+      width: 12px;
+      height: 12px;
+    }
+    .compact-progress-tag {
+      font-size: 0.65rem;
+      padding: 2px 4px;
+    }
+    .compact-acc-lbl {
+      display: none !important;
+    }
+  }
+
+  .container {
+    padding-left: 14px;
+    padding-right: 14px;
+    padding-top: 10px;
+    padding-bottom: calc(84px + var(--safe-bottom, env(safe-area-inset-bottom, 16px)));
+  }
+
+  .question-card {
+    padding: 6px 2px 14px;
+    gap: 12px;
+  }
+
+  /* 顶部题头排版：左侧信息保底宽度，杜绝垂直单字细柱畸变 */
+  .question-header-row.question-header-zen {
+    margin-bottom: 10px !important;
+    padding-bottom: 8px !important;
+    border-bottom: 1px solid var(--line-soft) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    box-sizing: border-box;
+  }
+
+  .question-meta-left {
+    display: flex !important;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+    min-width: 130px !important;
+    max-width: 100%;
+  }
+
+  .question-type-tag {
+    font-size: 0.72rem;
+    padding: 3px 9px;
+    font-weight: 700;
+    border-radius: 12px;
+    white-space: nowrap;
+  }
+
+  .question-idx-tag {
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  .question-meta-right {
+    display: flex !important;
+    align-items: center !important;
+    gap: 6px !important;
+    flex-wrap: nowrap !important;
+    flex-shrink: 0 !important;
+    margin-left: 0 !important;
+    justify-content: flex-start;
+  }
+
+
+  /* 手机端不需要身临其境与错题长图卡片导出 */
+  #toggle-immersive-btn,
+  #export-mistake-card-btn {
+    display: none !important;
+  }
+
+  .zen-tool-btn {
+    height: 30px;
+    padding: 0 9px;
+    font-size: 0.76rem;
+    border-radius: 15px;
+    gap: 4px;
+  }
+
+  .zen-tool-btn .ic-slot .ic {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* 题干排版：护眼字号，去掉左侧生硬竖线与框感，纯粹通透，让题目成为主角 */
+  .question-title {
+    font-size: calc(1.15rem * var(--question-font-scale, 1));
+    line-height: 1.68;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.01em;
+    padding: 2px 2px 6px;
+    word-break: break-word;
+    border-left: none;
+  }
+  .question-title::before {
+    display: none !important;
+  }
+
+  /* 选项列表：手机端黄金拇指触控体验，清晰拉开与卡片底色的层次 */
+  .options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .option-item {
+    min-height: 50px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.02);
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    cursor: pointer;
+    transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .option-item:active:not(.locked) {
+    transform: scale(0.985);
+    background: var(--surface-2);
+  }
+
+  .option-item .option-text {
+    flex: 1 1 auto;
+    font-size: calc(0.95rem * var(--option-font-scale, 1));
+    line-height: 1.58;
+    color: var(--ink);
+    word-break: break-word;
+  }
+
+  /* 选中、做对、做错状态在手机端的清晰质感（走设计系统令牌，解决浅底白字问题） */
+  .option-item.selected:not(.correct):not(.wrong) {
+    border-color: var(--primary);
+    background: var(--primary-tint);
+  }
+
+  .option-item.correct {
+    background: var(--lit-grad);
+    border-color: var(--lit-border);
+    box-shadow: var(--lit-shadow);
+  }
+  .option-item.correct .option-key {
+    background: var(--lit-key-bg);
+    color: var(--lit-key-ink);
+    box-shadow: var(--lit-key-shadow);
+  }
+  .option-item.correct .option-text {
+    color: var(--lit-text);
+  }
+  .option-item.correct .option-translation {
+    color: var(--lit-trans);
+    font-weight: 600;
+  }
+
+  .option-item.wrong {
+    border-color: var(--error-line);
+    background: var(--error-tint);
+  }
+  .option-item.wrong .option-text {
+    color: var(--error);
+  }
+  .option-item.wrong .option-translation {
+    color: var(--error);
+    font-weight: 500;
+  }
+
+  /* 多选确认提交按钮手机端胶囊 */
+  .submit-btn-wrap {
+    margin-top: 14px;
+  }
+
+  .submit-btn-wrap .primary-btn {
+    width: 100%;
+    height: 44px;
+    border-radius: 22px;
+    font-size: 0.94rem;
+    font-weight: 700;
+    box-shadow: 0 4px 16px rgba(var(--primary-rgb, 14, 165, 233), 0.35);
+  }
+
+  /* 3. 题目汉译卡片（英文题）手机端排版 */
+  .stem-translation-box {
+    margin-top: 12px;
+  }
+
+  .stem-trans-card {
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-soft);
+  }
+
+  /* 4. 判定横幅与解析面板（已移入主栏题目下方，保留清晰间距） */
+  .card-side-col {
+    width: 100%;
+    margin-top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .analysis-panel {
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 12px;
+    padding: 0;
+    background: transparent;
+    border: none;
+  }
+  .analysis-panel.show {
+    display: flex;
+  }
+
+  .result-banner-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 8px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-soft);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    transition: background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
+  }
+
+  .result-banner-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .result-banner {
+    font-size: 0.95rem;
+    font-weight: 700;
+  }
+
+  .result-actions-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .redo-single-btn, .clear-wrong-btn {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 0.76rem;
+    border-radius: 15px;
+    align-items: center;
+    gap: 4px;
+  }
+
+  /* 正确答案突出卡片（随主题色调自适应） */
+  .correct-answer-display {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--success-tint);
+    border: 1px solid var(--success-line);
+    color: var(--success);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* 详细解析正文卡片 */
+  .analysis-content {
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--surface-2);
+    border: 1px solid var(--line-soft);
+    line-height: 1.78;
+  }
+
+  /* 6. 手机端控制台：隐藏 corner-dock-ctrl，彻底解决与主底部悬浮条 bottom-dock-wrap 功能与空间重叠问题（Corner Dock 仅留给平板右手手持） */
+  body:not(.is-tablet-edition) .corner-dock-ctrl {
+    display: none !important;
+  }
+
+  .corner-dock-btn {
+    height: 34px;
+    min-width: 36px;
+    padding: 0 11px;
+    font-size: 0.84rem;
+    border-radius: 17px;
+  }
+
+  .corner-dock-btn.sheet-btn {
+    padding: 0 12px;
+  }
+
+  .corner-dock-btn.next-btn {
+    padding: 0 16px;
+    box-shadow: 0 2px 8px rgba(var(--primary-rgb, 14, 165, 233), 0.35);
+  }
+
+
+
+
+
+
+
+  /* 8. 顶栏瘦身：小屏手机隐藏键盘快捷键按钮 */
+  #keyboard-help-btn {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   第一阶段：背题加速体系专属样式（首字渐进提示 + 呼吸动画）
+   ========================================================================== */
+
+/* 背题横幅 */
+.result-banner.is-recite {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.recite-banner-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+/* 3. 答案首字/首词渐进提示 (Cloze Hint) 遮罩 */
+.rp-cloze-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rp-cloze-prefix {
+  font-weight: 700;
+  color: var(--ink-1);
+  letter-spacing: 0.02em;
+}
+.rp-cloze-mask {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--primary-tint);
+  border: 1px dashed var(--primary);
+  color: var(--primary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: transform 0.15s ease, background 0.15s ease, color 0.15s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+.rp-cloze-mask:hover {
+  background: var(--primary);
+  color: #fff;
+  border-style: solid;
+  transform: translateY(-1px);
+}
+.rp-cloze-mask .ic {
+  width: 12px;
+  height: 12px;
+}
+.option-item.rp-cloze-item {
+  cursor: pointer;
+}
+.option-item.rp-cloze-item:active {
+  transform: scale(0.995);
+}
+.rp-cloze-revealed .rp-cloze-hidden {
+  display: inline;
+  animation: rpClozeFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+@keyframes rpClozeFadeIn {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 手机端专属紧凑适配 (max-width: 480px) */
+@media (max-width: 480px) {
+  .result-banner.is-recite {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .rp-cloze-mask {
+    padding: 2px 7px;
+    font-size: 0.7rem;
+  }
+}
+
+/* ==========================================================================
+   阶段二：错题深度诊疗与轮机针对性攻关样式系统
+   1. 👯 易混淆题孪生对比卡片 (.twin-compare-box)
+   ========================================================================== */
+

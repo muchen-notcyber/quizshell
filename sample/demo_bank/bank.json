@@ -1,0 +1,132 @@
+{
+  "name": "刷题壳演示题库",
+  "description": "演示各题型、图片、英语朗读与汉译的示例题库，可直接导入体验",
+  "shortName": "演示题库",
+  "chapters": [
+    {
+      "id": "ch1",
+      "title": "第一章 基础知识",
+      "sections": [
+        { "id": "s1", "title": "第一节 概念题" },
+        { "id": "s2", "title": "第二节 图片题" }
+      ]
+    },
+    {
+      "id": "ch2",
+      "title": "第二章 英语专项",
+      "sections": [
+        { "id": "s3", "title": "第一节 阅读与词汇" }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "id": "d0001",
+      "type": "single",
+      "chapterTitle": "第一章 基础知识",
+      "sectionTitle": "第一节 概念题",
+      "question": "<p>下列关于「刷题壳」的说法，不正确的是_________。</p>",
+      "options": [
+        { "key": "A", "text": "<p>它是一个通用刷题容器，本身不内置题目</p>" },
+        { "key": "B", "text": "<p>题库以题库包形式导入后离线使用</p>" },
+        { "key": "C", "text": "<p>导入题库包必须保持联网上传到云端</p>" },
+        { "key": "D", "text": "<p>支持单选、多选、判断三种题型</p>" }
+      ],
+      "answer": "C",
+      "analysis": "<p>刷题壳是 100% 单机离线架构，导入题库包不需要任何网络上传行为，故 C 说法不正确。</p>"
+    },
+    {
+      "id": "d0002",
+      "type": "single",
+      "chapterTitle": "第一章 基础知识",
+      "sectionTitle": "第二节 图片题",
+      "question": "<p>题库包中题目图片的引用方式，下图所示的引用路径是以_________开头的相对路径。</p><img src=\"images/ea43a20240422163041626.png\"/>",
+      "options": [
+        { "key": "A", "text": "<p>images/</p>" },
+        { "key": "B", "text": "<p>http://</p>" },
+        { "key": "C", "text": "<p>file:///</p>" },
+        { "key": "D", "text": "<p>data:</p>" }
+      ],
+      "answer": "A",
+      "analysis": "<p>bank.json 的 HTML 字段中用 <img src=\"images/xxx.png\"/> 相对路径引用压缩包内图片，导入时自动内联。</p>"
+    },
+    {
+      "id": "d0003",
+      "type": "multiple",
+      "chapterTitle": "第一章 基础知识",
+      "sectionTitle": "第一节 概念题",
+      "question": "<p>刷题壳支持下列哪些题型？</p>",
+      "options": [
+        { "key": "A", "text": "<p>单选题</p>" },
+        { "key": "B", "text": "<p>填空题</p>" },
+        { "key": "C", "text": "<p>多选题</p>" },
+        { "key": "D", "text": "<p>判断题</p>" }
+      ],
+      "answer": ["A", "C", "D"],
+      "analysis": "<p>当前版本支持单选、多选、判断三种题型，填空题暂不支持。</p>"
+    },
+    {
+      "id": "d0004",
+      "type": "judge",
+      "chapterTitle": "第一章 基础知识",
+      "sectionTitle": "第一节 概念题",
+      "question": "<p>重新导入同名题库包时，学习进度会保留。</p>",
+      "options": [],
+      "answer": "对",
+      "analysis": "<p>题库 id 由名称与题目数生成，同名同量的包重新导入视为更新，答题记录、错题本与收藏均保留。</p>"
+    },
+    {
+      "id": "d0005",
+      "type": "single",
+      "chapterTitle": "第二章 英语专项",
+      "sectionTitle": "第一节 阅读与词汇",
+      "question": "<p>Medium speed engines are used widely as _________ engines in most merchant cargo ships.</p>",
+      "translation": "中速机广泛应用于商船的发电机（原题库样题）",
+      "optionTranslations": {
+        "A": "主要的",
+        "B": "电力产生（发电）",
+        "C": "推进",
+        "D": "蒸汽"
+      },
+      "vocabList": [
+        { "word": "medium speed", "meaning": "中速" },
+        { "word": "merchant", "meaning": "商业的；商船的" },
+        { "word": "cargo ship", "meaning": "货船" }
+      ],
+      "options": [
+        { "key": "A", "text": "<p>main</p>" },
+        { "key": "B", "text": "<p>electric power generation</p>" },
+        { "key": "C", "text": "<p>propulsion</p>" },
+        { "key": "D", "text": "<p>steam</p>" }
+      ],
+      "answer": "B",
+      "analysis": "<p>中速机在大多数商货船上广泛用作发电机原动机（electric power generation engines）。</p>"
+    },
+    {
+      "id": "d0006",
+      "type": "single",
+      "chapterTitle": "第二章 英语专项",
+      "sectionTitle": "第一节 阅读与词汇",
+      "question": "<p>The purpose of the _________ is to prevent the return of exhaust gas into the cylinder.</p><img src=\"images/723d5202404221631149632.png\"/>",
+      "translation": "_________的作用是防止废气返回气缸。",
+      "optionTranslations": {
+        "A": "扫气阀",
+        "B": "止回阀",
+        "C": "安全阀",
+        "D": "燃油阀"
+      },
+      "vocabList": [
+        { "word": "exhaust gas", "meaning": "废气" },
+        { "word": "cylinder", "meaning": "气缸" }
+      ],
+      "options": [
+        { "key": "A", "text": "<p>scavenging valve</p>" },
+        { "key": "B", "text": "<p>non-return valve</p>" },
+        { "key": "C", "text": "<p>relief valve</p>" },
+        { "key": "D", "text": "<p>fuel valve</p>" }
+      ],
+      "answer": "B",
+      "analysis": "<p>止回阀（non-return valve）用于防止废气倒流回气缸。</p>"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "QuizShell 演示题库分发清单",
+  "updatedAt": "2026-12-26",
+  "banks": [
+    {
+      "name": "刷题壳演示题库",
+      "file": "sample/%E5%88%B7%E9%A2%98%E5%A3%B3%E6%BC%94%E7%A4%BA%E9%A2%98%E5%BA%93.bank",
+      "size": 3112,
+      "count": 8,
+      "version": "1.0.0",
+      "description": "开源无版权示例题库，包含单选、多选、判断、图片题与英语词汇示例。",
+      "_isEnglish": true,
+      "format": "plain-bank"
+    }
+  ]
+}

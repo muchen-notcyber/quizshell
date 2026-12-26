@@ -1,0 +1,136 @@
+/* [分片→ui_refine.css] 满幅题面与可固定的顶部工具栏；展开占布局空间，不覆盖题目｜改完 npm run build:parts */
+
+body.practice-toolbar-ready.abyss-has-bank {
+  --practice-measure: 720px;
+  --practice-full-card-min-height: 0px;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--surface);
+}
+.practice-toolbar-shell {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: var(--z-header, 100);
+  background: var(--surface);
+  overflow-anchor: none;
+}
+.practice-toolbar-edge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--safe-top, 0px) + 14px);
+  min-height: 14px;
+  padding: var(--safe-top, 0px) 0 0;
+  background: var(--surface);
+  cursor: pointer;
+}
+.practice-toolbar-handle {
+  display: block;
+  width: 32px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--line-strong);
+  opacity: 0.35;
+  transition: opacity 140ms var(--ease-out), width 140ms var(--ease-out);
+}
+.practice-toolbar-edge:hover .practice-toolbar-handle,
+.practice-toolbar-edge:focus-visible .practice-toolbar-handle {
+  opacity: 0.75;
+  width: 44px;
+}
+.practice-toolbar-edge:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+body.practice-toolbar-expanded .practice-toolbar-edge {
+  display: none;
+}
+body.practice-toolbar-ready .practice-toolbar-shell .app-header {
+  position: static;
+  translate: none;
+  transform: none;
+  opacity: 1;
+  transition: none;
+  background: var(--surface);
+  border: none;
+  box-shadow: none;
+}
+@media (min-width: 768px) {
+  body.practice-toolbar-ready .practice-toolbar-shell .app-header {
+    border-bottom: 1px solid var(--line);
+  }
+}
+body.practice-toolbar-ready .app-header[hidden] { display: none; }
+body.practice-toolbar-ready .app-header .header-main-row { padding-top: 6px; }
+body.practice-toolbar-ready.abyss-has-bank #practice-main.container {
+  flex: 1 1 0;
+  width: 100%;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: 12px 24px 84px;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+  background: var(--surface);
+  border: none;
+}
+body.practice-toolbar-ready.abyss-has-bank #practice-main #card-container.question-card {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  max-width: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  background: var(--surface);
+}
+body.practice-toolbar-ready #card-container .question-header-zen { margin-block: 8px 12px; }
+body.practice-toolbar-ready:not([data-desktop-layout^="split-"]) #card-container .card-main-col .dl-workspace :is(
+  .question-header-zen, #question-title, .stem-translation-box, #options-list, .submit-btn-wrap,
+  #analysis-panel, #lesson-bar, #practice-scratch, #hide-records-banner
+) {
+  max-width: none;
+  width: 100%;
+  margin-inline: 0;
+}
+body.practice-toolbar-ready .app-header .global-progress-track { display: none; }
+body.practice-toolbar-ready .bottom-dock-wrap { border-top-color: transparent; box-shadow: none; }
+@media (min-width: 900px) {
+  body.practice-toolbar-ready {
+    --practice-question-size: calc(1.62rem * var(--question-font-scale, 1.15));
+    --practice-option-size: calc(1.12rem * var(--option-font-scale, 1.15));
+    --practice-option-height: calc(64px * var(--option-font-scale, 1.15));
+  }
+}
+@media (max-width: 767px) {
+  .practice-toolbar-edge {
+    height: calc(var(--safe-top, 0px) + 20px);
+    min-height: 20px;
+  }
+  body.practice-toolbar-ready.abyss-has-bank #practice-main.container {
+    padding: 8px 16px calc(84px + var(--safe-bottom, 0px));
+  }
+  body.practice-toolbar-ready #practice-main #card-container > .card-main-col { flex: 0 0 auto; }
+}
+
+
+/* 胶囊以 transform 展开，避免悬停时改变题目布局高度。 */
+@media (hover: hover) and (pointer: fine) {
+  .practice-toolbar-handle { position: relative; transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out); }
+  .practice-toolbar-handle::after {
+    content: "▾ 悬停展开顶部工具栏"; position: absolute; left: 50%; top: -4px;
+    display: flex; align-items: center; justify-content: center; white-space: nowrap;
+    height: 28px; padding: 0 14px; border-radius: 999px;
+    background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); font-size: 0.75rem;
+    transform: translate(-50%, 0) scaleY(0.107); transform-origin: top center; opacity: 0;
+    transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms var(--ease-out);
+  }
+  .practice-toolbar-edge:hover .practice-toolbar-handle::after,
+  .practice-toolbar-edge:focus-visible .practice-toolbar-handle::after { transform: translate(-50%, 0) scaleY(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .practice-toolbar-handle::after { transition: none; } }
+
+@media (hover: hover) and (pointer: fine) { .practice-toolbar-edge:hover .practice-toolbar-handle, .practice-toolbar-edge:focus-visible .practice-toolbar-handle { opacity: 1; } }

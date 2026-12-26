@@ -1,0 +1,534 @@
+/* [分片→style.css] 平板竖屏与宽屏响应式：双栏工作台、模考/统计/AI/在线题库/弹窗限宽｜只改分片；改完 npm run build:parts */
+/* ---------- 1. 平板竖屏优化（min-width: 768px） ---------- */
+@media (min-width: 768px) {
+  .container {
+    max-width: 860px;
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .question-title {
+    font-size: calc(1.18rem * var(--question-font-scale, 1.15));
+    line-height: 1.62;
+  }
+  .option-text {
+    font-size: calc(1.05rem * var(--option-font-scale, 1.15));
+  }
+  /* 弹窗居中大卡片风格 */
+  .sheet-fullscreen-overlay {
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(4, 16, 32, 0.78);
+  }
+  .sheet-fullscreen-window {
+    max-width: 840px;
+    height: 82vh;
+    max-height: 800px;
+    border-radius: var(--r-xl);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-3);
+    overflow: hidden;
+  }
+  .sheet-tile-grid,
+  .sheet-tile-chunk {
+    grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  }
+}
+
+/* ---------- 2. 平板横屏 & PC 电脑宽屏（核心双栏工作台模式） ---------- */
+@media (min-width: 900px) and (orientation: landscape), (min-width: 1024px) {
+  /* 顶部仪表台：高度紧缩，将垂直高度留给题目 */
+  .app-header {
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-bottom: none !important;
+    box-shadow: none !important;
+    padding-top: max(8px, var(--safe-top, env(safe-area-inset-top)));
+    padding-bottom: 4px;
+  }
+  .app-header::after {
+    display: none !important;
+  }
+  .header-main-row {
+    max-width: min(96vw, 1720px);
+    margin: 0 auto;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .header-sub-row {
+    max-width: min(96vw, 1720px);
+    margin: 4px auto 0;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+  .global-progress-track {
+    max-width: min(96vw, 1720px);
+    margin: 4px auto 0;
+    height: 2px;
+    background: transparent;
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+
+  /* 主体刷题容器宽屏扩展：更大舒展度，消除两端巨大空白，全面铺满 */
+  body:not(.is-immersive-mode) .container {
+    max-width: none !important;
+  }
+  .container {
+    width: 100%;
+    padding: 10px 22px calc(96px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+    box-sizing: border-box;
+  }
+
+  /* 核心双栏卡片布局：左侧主答题区黄金宽展，彻底铺满视口与纵向 */
+  .question-card {
+    display: flex;
+    flex-direction: row;
+    gap: 30px;
+    align-items: stretch;
+    min-height: var(--practice-full-card-min-height) !important;
+    background: var(--surface) !important;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 26px 32px 30px;
+    box-shadow: var(--shadow-2), inset 0 1px 0 var(--card-highlight);
+    box-sizing: border-box;
+    width: 100%;
+  }
+
+  /* 只有旧版伴侣栏布局需要保留 22% 的侧栏空间。 */
+  :where(body:not([data-desktop-layout]):not(.is-immersive-mode)) .card-main-col {
+    flex: 3.8 1 78% !important;
+    width: 78% !important;
+    min-width: 0;
+    gap: calc(20px * var(--question-font-scale, 1.15));
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    transition: flex 0.22s cubic-bezier(0.16, 1, 0.3, 1), width 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .question-title {
+    font-size: var(--practice-question-size) !important;
+    line-height: 1.8;
+    font-weight: 600;
+    letter-spacing: 0.012em;
+    color: var(--ink);
+    padding: 2px 0 8px;
+    margin-bottom: 8px;
+  }
+  .options-list {
+    display: flex;
+    flex-direction: column;
+    gap: calc(18px * var(--option-font-scale, 1.15));
+    flex: 0 0 auto;
+    justify-content: flex-start;
+    width: 100%;
+    margin-top: 6px;
+    margin-bottom: 12px;
+    box-sizing: border-box;
+  }
+  .option-item {
+    padding: calc(18px * var(--option-font-scale, 1.15)) calc(26px * var(--option-font-scale, 1.15));
+    min-height: calc(78px * var(--option-font-scale, 1.15)) !important;
+    border-radius: var(--r-xl);
+    gap: calc(20px * var(--option-font-scale, 1.15));
+    box-sizing: border-box;
+  }
+  .option-item .option-text {
+    font-size: var(--practice-option-size) !important;
+    line-height: 1.68;
+  }
+  #card-container #options-list .option-item {
+    min-height: var(--practice-option-height) !important;
+  }
+  .option-item .option-key,
+  .option-item .option-badge {
+    width: calc(44px * var(--option-font-scale, 1.15));
+    height: calc(44px * var(--option-font-scale, 1.15));
+    min-width: calc(44px * var(--option-font-scale, 1.15));
+    font-size: calc(1.24rem * var(--option-font-scale, 1.15));
+  }
+  .option-item .option-translation {
+    font-size: calc(1.08rem * var(--option-font-scale, 1.15));
+    line-height: 1.55;
+    margin-top: 6px;
+  }
+  .option-item:not(.locked):hover {
+    background: var(--surface-3);
+    border-color: var(--primary);
+  }
+
+  /* 右栏：辅助分析与伴侣区 (做题时收拢在右侧 22%，出解析平滑展开至 30%) */
+  .card-side-col {
+    flex: 1 1 22%;
+    width: 22%;
+    min-width: 0;
+    gap: 16px;
+    position: -webkit-sticky;
+    position: sticky;
+    top: 60px;
+    max-height: calc(100vh - 120px);
+    overflow-y: auto;
+    padding-right: 4px;
+    box-sizing: border-box;
+    transition: flex 0.22s cubic-bezier(0.16, 1, 0.3, 1), width 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    /* 细美化滚动条 */
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  /* 题目汉译与解析均已移至题目下方，主区保持宽敞比例 */
+  :where(body:not([data-desktop-layout]):not(.is-immersive-mode)) .question-card:has(.analysis-panel.show) .card-main-col {
+    flex: 3.8 1 78% !important;
+    width: 78% !important;
+  }
+  .question-card:has(.analysis-panel.show) .card-side-col {
+    flex: 1 1 22%;
+    width: 22%;
+  }
+  .card-side-col::-webkit-scrollbar {
+    width: 5px;
+  }
+  .card-side-col::-webkit-scrollbar-thumb {
+    background: var(--line);
+    border-radius: 4px;
+  }
+
+  /* 详细解析面板在题目下方高亮展示 */
+  .analysis-panel {
+    border-radius: var(--r-lg);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    padding: 18px 20px;
+    margin-top: 6px;
+    box-shadow: inset 0 1px 0 var(--card-highlight);
+  }
+  .analysis-panel.show {
+    animation: panelFadeDown var(--dur-slow) var(--ease-out);
+  }
+  @keyframes panelFadeDown {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* 汉译卡片在题目下方展示 */
+  .stem-translation-box {
+    margin-top: 6px;
+  }
+  .stem-trans-card {
+    border-radius: var(--r-md);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+  }
+
+  /* 大屏专属伴随面板：未出解析时展示快捷键和状态提示 */
+  .desktop-side-companion {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px 20px;
+    background: var(--surface-2);
+    border: 1px dashed var(--line);
+    border-radius: var(--r-lg);
+    animation: fadeIn var(--dur-base) ease;
+  }
+  /* 当解析展示后，伴随面板优雅收起 */
+  .card-side-col:has(.analysis-panel.show) .desktop-side-companion {
+    display: none;
+  }
+
+  .companion-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line-soft);
+  }
+  .companion-title {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .companion-title .ic {
+    color: var(--primary);
+  }
+  .companion-tips-body {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .companion-tip-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 0.84rem;
+  }
+  .companion-key-badge {
+    font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--primary);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 2px 7px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    white-space: nowrap;
+  }
+  .companion-tip-desc {
+    color: var(--ink-2);
+    font-size: 0.82rem;
+    text-align: right;
+  }
+
+  /* 底部悬浮控制台宽屏居中优化 */
+  .bottom-dock-wrap {
+    padding-left: 20px;
+    padding-right: 20px;
+    pointer-events: none;
+  }
+  .bottom-dock-inner {
+    max-width: 580px;
+    margin: 0 auto;
+    pointer-events: auto;
+    padding: 8px 16px;
+    border-radius: 30px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  }
+  .dock-nav-btn {
+    padding: 8px 18px;
+    font-size: 0.95rem;
+  }
+
+  /* 弹窗居中大卡片风格 */
+  .sheet-fullscreen-overlay {
+    align-items: center;
+    justify-content: center;
+    padding: 30px;
+    background: rgba(4, 16, 32, 0.82);
+  }
+  .sheet-fullscreen-window {
+    max-width: 980px;
+    height: 82vh;
+    max-height: 820px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+  }
+  .sheet-tile-grid,
+  .sheet-tile-chunk {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    gap: 9px;
+  }
+  .sheet-tile-grid.is-chunked {
+    gap: 9px;
+  }
+
+  /* 左侧抽屉在大屏下的宽度限制 */
+  .bank-drawer {
+    max-width: 440px;
+    border-right: 1px solid var(--line);
+    box-shadow: var(--shadow-3);
+  }
+}
+
+/* 键盘快捷键弹窗样式 */
+.keyboard-dialog {
+  max-width: 480px;
+  width: 90%;
+}
+.keyboard-shortcuts-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 18px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+.shortcut-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line-soft);
+}
+.shortcut-item:last-child {
+  border-bottom: none;
+}
+.shortcut-kbd {
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 8px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   壳专属 · 平板横屏适配二期（master-detail 常驻侧栏 + 全屏页面宽屏补齐）
+   --------------------------------------------------------------------------
+   承接上方「全端全形态自适应」架构块，断点保持一致：
+   @media (min-width:900px) and (orientation:landscape), (min-width:1024px)
+   本块为刷题壳专属追加（2026-11-03），不随 lianti 同步；
+   兼容约束：Chromium 83+，不用 :has() / inset 简写 / 逻辑属性。
+   ========================================================================== */
+@media (min-width: 900px) and (orientation: landscape), (min-width: 1024px) {
+
+  /* ---------- 3.2 模考页：信息限宽对齐 + 题卡放宽 + dock 胶囊化 ---------- */
+  .exam-header-row,
+  .exam-header-sub {
+    max-width: 1372px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .exam-body {
+    padding-left: 22px;
+    padding-right: 22px;
+    padding-top: 20px;
+  }
+  .exam-card {
+    max-width: 820px;
+    gap: 14px;
+    padding: 24px 28px 26px;
+    border-radius: 20px;
+  }
+  .exam-empty-tip {
+    max-width: 820px;
+  }
+  .exam-question-title {
+    font-size: 1.24rem;
+    line-height: 1.68;
+  }
+  .exam-dock-wrap {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+  .exam-dock-inner {
+    max-width: 680px;
+    border-radius: 30px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  }
+  .exam-dock-btn {
+    padding: 8px 18px;
+    font-size: 0.95rem;
+  }
+
+  /* ---------- 3.3 模考成绩单：放宽居中 ---------- */
+  .exam-result-window {
+    max-width: 640px;
+    padding: 30px 34px;
+  }
+  .exam-result-stats {
+    gap: 10px;
+  }
+
+  /* ---------- 3.4 统计页：阅读列 560 → 760 ---------- */
+  .stats-header {
+    padding-left: max(24px, calc((100% - 760px) / 2));
+    padding-right: max(24px, calc((100% - 760px) / 2));
+  }
+  .stats-body {
+    padding-left: max(24px, calc((100% - 760px) / 2));
+    padding-right: max(24px, calc((100% - 760px) / 2));
+  }
+
+  /* ---------- 3.5 AI 助教：聊天/表单列限宽居中，避免横屏一行拉太长 ---------- */
+  #ai-screen .ai-body > *,
+  #ai-settings-screen .ai-body > *,
+  .ai-ask-footer .ai-ask-row {
+    max-width: 860px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .ai-header {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  /* ---------- 3.6 在线题库：内容限宽 1000 + 列表双列网格 ---------- */
+  .bc-body {
+    padding-left: max(20px, calc((100% - 1000px) / 2));
+    padding-right: max(20px, calc((100% - 1000px) / 2));
+  }
+  .bc-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+
+  /* ---------- 3.7 通用弹窗：模考设置等放宽居中 ---------- */
+  .modal-dialog {
+    max-width: 560px;
+  }
+}
+
+/* ==========================================================================
+   壳专属 · AI 助教体验补丁（启用开关状态徽标 + 结果存入笔记）
+   ========================================================================== */
+.ai-field-switch .ai-switch-state {
+  margin-left: auto;
+  margin-right: 10px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+  flex: none;
+}
+.ai-field-switch .ai-switch-state.on {
+  background: var(--success-tint);
+  color: var(--success);
+}
+.ai-field-switch .ai-switch-state.off {
+  background: var(--surface-3);
+  color: var(--ink-3);
+}
+.ai-save-note-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 4px 0 12px;
+}
+.ai-save-note-btn {
+  border: 1px solid var(--primary);
+  background: var(--primary-tint);
+  color: var(--primary);
+  font-size: 0.85rem;
+  font-weight: 800;
+  padding: 9px 16px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.ai-save-note-btn:active {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+}
+
+@layer layout {
+/* ==========================================================================
+   移动端与触屏体验优化：顶栏减密
+   在触屏/手机窄屏（≤768px）下，隐藏键盘快捷键图标（避免用户对小闪电困惑）；
+   平板横屏及 PC 桌面端保持展示。
+   ========================================================================== */
+@media (max-width: 768px), (hover: none) and (pointer: coarse) {
+  #keyboard-help-btn {
+    display: none !important;
+  }
+}
+

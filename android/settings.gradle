@@ -1,0 +1,2 @@
+rootProject.name = "LiantiQuizApp"
+include ':app'

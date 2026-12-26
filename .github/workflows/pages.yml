@@ -1,0 +1,45 @@
+name: Deploy QuizShell Demo to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Stage static web assets
+        run: |
+          mkdir -p _site/ai _site/sample
+          cp index.html style.css ui_refine.css sw.js app.webmanifest manifest.json brand.config.json icon.png version.json .nojekyll _site/
+          cp activation.js app.js app_updater.js bank_cleaner.js bank_cloud.js dictionary.js fsrs_engine.js recite_plus.js security_crypto.js shell_bootstrap.js shell_importer.js ui_refine.js vocab_enrich.js vocab_plus.js _site/
+          cp -r ai/. _site/ai/
+          cp sample/刷题壳演示题库.bank _site/sample/
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

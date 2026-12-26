@@ -1,0 +1,671 @@
+/* [分片→ui_refine.css] 模考配置与全屏考场、成绩单、单词/背词界面、「我的」页面、AI 助教｜只改分片；改完 npm run build:parts */
+/* ---------- §V3.7 模拟考配置 + 全屏考场视口 + 成绩单（液态玻璃统一精修） ---------- */
+
+/* 1. 模考配置与历史记录弹窗 */
+#exam-setup-modal .exam-setup-dialog {
+  border-radius: var(--v3-radius-card, 18px);
+  border: var(--abyss-card-border, 1px solid var(--line));
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+}
+#exam-setup-modal .exam-setup-hero {
+  background: var(--surface);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: none;
+}
+#exam-setup-modal .exam-setup-close-btn {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  box-shadow: none;
+}
+#exam-setup-modal .exam-setup-close-btn:hover {
+  color: var(--ink);
+}
+#exam-setup-modal .abyss-exam-tabs {
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 4px;
+}
+#exam-setup-modal .abyss-exam-tab {
+  position: relative;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.84rem;
+  font-weight: 600;
+  box-shadow: none;
+  padding: 6px 14px;
+}
+#exam-setup-modal .abyss-exam-tab.active {
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: var(--shadow-1);
+}
+#exam-setup-modal .abyss-exam-tab.active::after {
+  display: none;
+}
+#exam-setup-modal .exam-setup-label {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+#exam-setup-modal .exam-chip {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  box-shadow: none;
+  transition: background-color var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
+}
+#exam-setup-modal .exam-chip:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+#exam-setup-modal .exam-chip.active {
+  background: var(--primary-tint);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+  box-shadow: none;
+}
+#exam-setup-modal .exam-draft-banner,
+#exam-setup-modal .exam-chapter-picker {
+  border-radius: var(--v3-radius-opt, 12px);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+#exam-setup-modal .abyss-exam-rec-card,
+#exam-setup-modal .abyss-exam-kpi {
+  border-radius: var(--v3-radius-opt, 14px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+#exam-setup-modal .abyss-exam-rec-card:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+}
+#exam-setup-modal .abyss-exam-score-badge,
+#exam-setup-modal .abyss-exam-rec-stats {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 2. 考场主视口与交卷复盘面板（与刷题主屏 V3 100% 对齐，电脑端全屏） */
+#exam-screen .exam-header {
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: none;
+}
+#exam-screen #exam-progress-text,
+#exam-screen .exam-answered-tag {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+#exam-screen #exam-options-list .option-item {
+  border-radius: var(--v3-radius-opt, 12px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+body[data-style="apple"] #exam-screen #exam-options-list .option-item {
+  border-color: transparent;
+}
+#exam-screen #exam-options-list .option-item.correct {
+  background: var(--success-tint);
+  border: 1.5px solid var(--success-line);
+  box-shadow: none;
+}
+#exam-screen #exam-options-list .option-item.wrong {
+  background: var(--error-tint);
+  border: 1.5px solid var(--error-line);
+  box-shadow: none;
+}
+#exam-screen #exam-review-panel.exam-review-panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--v3-radius-opt, 14px);
+  box-shadow: var(--shadow-1);
+  padding: 16px 18px 18px;
+}
+#exam-screen #exam-review-panel .result-banner {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+#exam-screen #exam-review-panel .exam-answer-compare {
+  background: var(--surface-2);
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
+  padding: 8px 12px;
+  gap: 10px;
+}
+#exam-screen #exam-review-panel .exam-answer-pill {
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  font-size: 0.84rem;
+  box-shadow: none;
+  padding: 0;
+}
+#exam-screen #exam-review-panel .exam-answer-pill strong {
+  font-family: var(--font-num);
+  font-weight: 800;
+}
+#exam-screen #exam-review-panel .analysis-content {
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 12px 0 0;
+}
+#exam-screen .exam-dock-inner {
+  border-radius: var(--v3-radius-dock, 20px);
+  border: 1px solid var(--glass-border, var(--line));
+  background: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  box-shadow: var(--shadow-dock);
+}
+#exam-screen .exam-dock-btn {
+  border-radius: 11px;
+  box-shadow: none;
+}
+#exam-screen .exam-submit-btn {
+  border-radius: var(--v3-radius-btn, 12px);
+  background: var(--primary-grad, var(--primary));
+  color: var(--on-primary, #ffffff);
+  box-shadow: none;
+  font-weight: 650;
+}
+
+/* 3. 模考成绩单 */
+#exam-result-screen .exam-result-window {
+  border-radius: var(--v3-radius-card, 18px);
+  border: var(--abyss-card-border, 1px solid var(--line));
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+}
+#exam-result-screen .exam-result-hero {
+  background: var(--surface);
+  color: var(--ink);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: none;
+}
+#exam-result-screen .exam-score-inner,
+#exam-result-screen .exam-stat-item {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+#exam-result-screen .exam-result-stats {
+  border-radius: var(--v3-radius-opt, 14px);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+#exam-result-screen .exam-result-list-tab {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+#exam-result-screen .exam-result-list-tab.active {
+  background: var(--primary-tint);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+}
+#exam-result-screen .exam-result-q-row {
+  border-radius: 10px;
+  border: none;
+  border-bottom: 1px solid var(--line-soft);
+  background: transparent;
+  box-shadow: none;
+}
+#exam-result-screen .exam-result-q-row:hover {
+  background: var(--surface-2);
+}
+#exam-result-screen .exam-result-q-no {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+#exam-sheet-overlay .exam-sheet-stat {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+}
+
+/* ---------- §V3.8 单词 / 背词界面（#vocab-modal-overlay）：清晰字卡 + 液态玻璃质感 ---------- */
+#vocab-modal-overlay .vocab-modal-window {
+  border-radius: var(--v3-radius-card, 18px);
+  border: var(--abyss-card-border, 1px solid var(--line));
+  background: var(--bg);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+}
+#vocab-modal-overlay .vocab-modal-header {
+  background: var(--glass-bg);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: none;
+}
+#vocab-modal-overlay .vocab-tabs-nav {
+  background: var(--surface);
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: 0;
+  padding: 0 16px;
+  gap: 8px;
+  box-shadow: none;
+}
+#vocab-modal-overlay .vocab-tab-item {
+  position: relative;
+  border-radius: 8px 8px 0 0;
+  border: none;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+#vocab-modal-overlay .vocab-tab-item:hover {
+  background: var(--line-soft);
+  color: var(--ink);
+}
+#vocab-modal-overlay .vocab-tab-item.active {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  box-shadow: none;
+}
+#vocab-modal-overlay .vocab-tab-item.active::after {
+  content: '';
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--primary);
+}
+#vocab-modal-overlay .vocab-search-input,
+#vocab-modal-overlay .vocab-sort-select {
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.82rem;
+  box-shadow: none;
+}
+#vocab-modal-overlay .vocab-search-input:focus,
+#vocab-modal-overlay .vocab-sort-select:focus {
+  border-color: var(--primary);
+}
+#vocab-modal-overlay .vocab-filter-btn,
+#vocab-modal-overlay .vocab-action-pill {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.78rem;
+  font-weight: 600;
+  box-shadow: none;
+}
+#vocab-modal-overlay .vocab-filter-btn:hover,
+#vocab-modal-overlay .vocab-action-pill:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+#vocab-modal-overlay .vocab-filter-btn.active {
+  background: var(--primary-tint);
+  border-color: var(--primary);
+  color: var(--primary);
+  font-weight: 700;
+}
+#vocab-modal-overlay .vocab-flashcard-box { border: 0; background: transparent; box-shadow: none; }
+#vocab-modal-overlay .vocab-roots-box,
+#vocab-modal-overlay .vocab-diagram-box,
+#vocab-modal-overlay .vocab-example-item {
+  border-radius: var(--v3-radius-opt, 12px);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+#vocab-modal-overlay .vocab-item-card,
+#vocab-modal-overlay .vocab-dict-hit-card {
+  border-radius: var(--v3-radius-opt, 12px);
+  border: var(--abyss-card-border, 1px solid var(--line));
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  transition: background-color var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out);
+}
+#vocab-modal-overlay .vocab-item-card:hover,
+#vocab-modal-overlay .vocab-dict-hit-card:hover {
+  border-color: var(--line-strong);
+}
+#vocab-modal-overlay .vocab-item-word {
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+#vocab-modal-overlay .vocab-item-freq-pill,
+#vocab-modal-overlay .vocab-master-pill,
+#vocab-modal-overlay .vocab-due-badge {
+  border-radius: 6px;
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  box-shadow: none;
+}
+#vocab-modal-overlay .vocab-select-bar {
+  border-radius: var(--v3-radius-opt, 14px);
+  border: 1px solid var(--line);
+  background: var(--glass-bg);
+  box-shadow: var(--shadow-2);
+}
+
+/* ---------- §V3.9 「我的」页面 + 统计 / 操作 / 笔记弹窗 + AI 助教（液态玻璃收官） ---------- */
+
+/* 1. 「我的」页面：偏好与服务卡片 */
+#abyss-home-view .abyss-pref-card,
+#abyss-home-view .abyss-service-list {
+  border-radius: var(--v3-radius-card, 16px);
+  border: var(--abyss-card-border);
+  background: var(--surface);
+  box-shadow: var(--abyss-card-shadow);
+}
+#abyss-home-view .abyss-theme-card {
+  border-radius: 11px;
+  border: 1.5px solid var(--line);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+#abyss-home-view .abyss-theme-card.is-active,
+#abyss-home-view .abyss-theme-card[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--primary-tint);
+}
+
+/* 2. 统计弹窗（#study-modal）与练习操作弹窗（#assist-modal） */
+#study-modal .modal-dialog,
+#assist-modal .modal-dialog {
+  border-radius: var(--v3-radius-card, 18px);
+  border: var(--abyss-card-border, 1px solid var(--line));
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+}
+#study-modal .modal-header,
+#assist-modal .modal-header {
+  background: var(--glass-bg);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: none;
+}
+#study-modal .study-row {
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: 0;
+  box-shadow: none;
+}
+#study-modal .study-row:last-child {
+  border-bottom: none;
+}
+#study-modal .study-row strong,
+#study-modal .study-row b {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+}
+#assist-modal .assist-content fieldset {
+  border-radius: var(--v3-radius-opt, 14px);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+}
+#assist-modal .assist-content legend {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ink-3);
+}
+#assist-modal .assist-content select {
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+
+/* 3. 题目笔记弹窗（#note-modal）：专注书页写作面板 */
+#note-modal .note-dialog {
+  border-radius: var(--v3-radius-card, 18px);
+  border: var(--abyss-card-border, 1px solid var(--line));
+  background: var(--surface);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+}
+#note-modal .note-modal-header {
+  background: var(--glass-bg);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: none;
+  gap: 8px;
+}
+#note-modal .note-modal-header .modal-cancel-btn,
+#note-modal #note-save-btn {
+  border-radius: var(--v3-radius-btn, 10px);
+  box-shadow: none;
+  padding: 6px 14px;
+  min-height: 34px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#note-modal #note-save-btn {
+  width: auto;
+  background: var(--primary-grad, var(--primary));
+  color: var(--on-primary, #ffffff);
+  border-color: transparent;
+}
+#note-modal .note-modal-header .modal-cancel-btn {
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+#note-modal .note-modal-header .modal-cancel-btn:hover {
+  background: var(--surface);
+  color: var(--ink);
+}
+#note-modal .note-modal-title-group {
+  min-width: 0;
+}
+#note-modal .note-modal-title-group h3 {
+  font-size: 0.94rem;
+  letter-spacing: -0.015em;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#note-modal .note-modal-title-group p {
+  font-size: 0.75rem;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+  #note-modal.fullpage-modal .note-dialog {
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+}
+#note-modal .note-versions {
+  border-radius: var(--v3-radius-opt, 12px);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+#note-modal #note-textarea.note-textarea {
+  border-radius: var(--v3-radius-opt, 12px);
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 0.94rem;
+  line-height: 1.75;
+  box-shadow: none;
+  transition: background-color var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out);
+}
+#note-modal #note-textarea.note-textarea:focus {
+  background: var(--surface);
+  border-color: var(--primary);
+}
+#note-modal .note-modal-meta {
+  font-family: var(--font-num);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+#note-modal .note-header-del-btn {
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: none;
+}
+#note-modal .note-header-del-btn:hover {
+  background: var(--error-tint);
+  border-color: var(--error-line);
+  color: var(--error);
+}
+
+/* 4. AI 助教浮层（#ai-screen）：液态玻璃高定精讲阅读面 */
+#ai-screen.ai-screen {
+  background: var(--bg-grad, var(--bg));
+}
+#ai-screen .ai-header {
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  border-bottom: 1px solid var(--line-soft);
+  box-shadow: none;
+}
+#ai-screen .ai-header-title {
+  letter-spacing: -0.015em;
+  font-weight: 700;
+  color: var(--ink);
+}
+#ai-screen .ai-footer {
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  border-top: 1px solid var(--line-soft);
+  box-shadow: none;
+}
+#ai-screen #ai-body {
+  border-radius: var(--v3-radius-card, 18px);
+  border: var(--abyss-card-border, 1px solid var(--line));
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+}
+#ai-screen .ai-card,
+#ai-screen .ai-deep-card,
+#ai-screen .ai-variant-card,
+#ai-screen .ai-followup-card,
+#ai-screen .ai-error-box {
+  border-radius: var(--v3-radius-opt, 14px);
+  border: 1px solid var(--line-soft);
+  background: var(--surface);
+  box-shadow: none;
+}
+#ai-screen .ai-card-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--ink-3);
+}
+#ai-screen .ai-section-body,
+#ai-screen .ai-detail-content,
+#ai-screen .ai-stream-content,
+#ai-screen .ai-followup-body {
+  font-size: calc(1.0625rem * var(--analysis-font-scale, 1.15));
+  line-height: 1.75;
+  color: var(--ink);
+}
+#ai-screen .ai-opt-row,
+#ai-screen .ai-variant-opt {
+  border-radius: var(--v3-radius-opt, 12px);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: none;
+}
+#ai-screen .ai-variant-opt:hover {
+  background: var(--surface-2);
+  border-color: var(--line-strong);
+}
+#ai-screen .ai-chip,
+#ai-screen .ai-chip-btn,
+#ai-screen .ai-btn,
+#ai-screen .ai-btn-ghost,
+#ai-screen .ai-icon-btn,
+#ai-screen .ai-save-note-btn {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  box-shadow: none;
+  transition: background-color var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
+}
+#ai-screen .ai-chip-btn:hover,
+#ai-screen .ai-btn-ghost:hover,
+#ai-screen .ai-icon-btn:hover,
+#ai-screen .ai-save-note-btn:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+#ai-screen .ai-btn-primary {
+  border-radius: var(--v3-radius-btn, 10px);
+  border: 1px solid transparent;
+  background: var(--primary-grad, var(--primary));
+  color: var(--on-primary, #ffffff);
+  box-shadow: none;
+  font-weight: 650;
+}
+#ai-screen .ai-btn-primary:hover {
+  opacity: 0.93;
+}
+#ai-screen .ai-stream-bar {
+  border-radius: var(--v3-radius-opt, 12px);
+  border: 1px solid var(--line-soft);
+  background: var(--surface-2);
+  box-shadow: none;
+}
+

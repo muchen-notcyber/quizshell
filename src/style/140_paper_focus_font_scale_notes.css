@@ -1,0 +1,312 @@
+/* [分片→style.css] 专注版角落触控台、三段字号缩放变量、笔记弹窗与笔记卡片｜只改分片；改完 npm run build:parts */
+/* 2. 右下角边界微型触控台（Corner Border Dock） */
+.corner-dock-ctrl {
+  position: fixed;
+  right: 20px;
+  bottom: max(16px, var(--safe-bottom, env(safe-area-inset-bottom, 16px)));
+  z-index: var(--z-corner-dock, 110);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  box-sizing: border-box;
+  max-width: calc(100vw - 24px);
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+.corner-dock-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  min-width: 32px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, transform 0.12s ease;
+  user-select: none;
+}
+.corner-dock-btn:hover {
+  background: var(--surface-3);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+.corner-dock-btn:active {
+  transform: scale(0.96);
+}
+.corner-dock-btn.sheet-btn {
+  font-size: 0.78rem;
+  color: var(--ink);
+  background: transparent;
+  border-color: transparent;
+}
+.corner-dock-btn.next-btn {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+.corner-dock-btn.next-btn:hover {
+  filter: brightness(1.1);
+}
+.corner-dock-btn .ic {
+  width: 14px;
+  height: 14px;
+}
+
+
+
+/* 3. 方案 B 下仅在未启用统一布局的旧版平板隐藏中间底栏（规则见 130_tablet_landscape_layout.css） */
+
+/* 4. 方案 B 呼吸式极致纯净顶栏 */
+body.is-tablet-edition .app-header {
+  background: transparent;
+  border-bottom: 1px solid transparent;
+  box-shadow: none;
+  padding-top: max(4px, var(--safe-top, env(safe-area-inset-top, 4px)));
+  padding-bottom: 0;
+}
+@media (min-width: 800px) and (orientation: landscape) {
+  .app-header {
+    background: transparent;
+    border-bottom: 1px solid transparent;
+    box-shadow: none;
+    padding-top: max(4px, var(--safe-top, env(safe-area-inset-top, 4px)));
+    padding-bottom: 0;
+  }
+  .app-header::after {
+    display: none !important;
+  }
+  .bank-selector-btn {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+  .bank-name-text {
+    font-size: 0.96rem;
+    color: var(--ink);
+  }
+  .container {
+    padding-top: 4px;
+  }
+}
+
+/* ==========================================================================
+   🅰 三段独立字体大小缩放系统 (--question / --option / --analysis-font-scale)
+   1. 题目：题干、模考题干、题干汉译
+   2. 选项：选项正文、圆标与间距、选项汉译
+   3. 解析：答案栏、详细解析、AI 助教各层解析卡片、个人笔记
+   ========================================================================== */
+:root {
+  --question-font-scale: 1.15;
+  --option-font-scale: 1.15;
+  --analysis-font-scale: 1.15;
+  --translation-font-scale: 1.15;
+  --content-font-scale: var(--question-font-scale, 1.15);
+  --slider-pct: 27.5%;
+}
+
+/* 1. 题目（题干） */
+.question-title {
+  font-size: calc(1.42rem * var(--question-font-scale, 1.15));
+}
+.exam-question-title {
+  font-size: calc(1.40rem * var(--question-font-scale, 1.15));
+}
+.stem-trans-text,
+#exam-stem-trans-text {
+  font-size: calc(1.02rem * var(--translation-font-scale, 1.15));
+  line-height: 1.75;
+}
+
+/* 2. 选项 */
+.option-text, .exam-option-text {
+  font-size: calc(1.10rem * var(--option-font-scale, 1.15));
+}
+.option-item {
+  font-size: calc(1.10rem * var(--option-font-scale, 1.15));
+}
+.options-list.is-judge-options .option-item .option-text {
+  font-size: calc(1.20rem * var(--option-font-scale, 1.15));
+}
+
+/* 3. 解析正文与答案 */
+.correct-answer-display {
+  font-size: calc(0.84rem * var(--analysis-font-scale, 1));
+}
+.correct-answer-display strong {
+  font-size: calc(1.22rem * var(--analysis-font-scale, 1));
+}
+.analysis-content {
+  font-size: calc(0.9rem * var(--analysis-font-scale, 1));
+  line-height: 1.8;
+}
+.analysis-content p, .analysis-content li, .analysis-content div {
+  font-size: inherit;
+}
+.analysis-collapse summary {
+  font-size: calc(0.78rem * var(--analysis-font-scale, 1));
+}
+.analysis-collapse-body {
+  font-size: calc(0.86rem * var(--analysis-font-scale, 1));
+}
+.analysis-vocab-chips, .analysis-translation-box {
+  font-size: calc(0.88rem * var(--analysis-font-scale, 1));
+}
+
+/* 4. AI 助教的解析 */
+.ai-body {
+  font-size: calc(0.9rem * var(--analysis-font-scale, 1));
+}
+.ai-card {
+  font-size: calc(0.88rem * var(--analysis-font-scale, 1));
+}
+.ai-card-label {
+  font-size: calc(0.82rem * var(--analysis-font-scale, 1));
+}
+.ai-summary {
+  font-size: calc(0.92rem * var(--analysis-font-scale, 1));
+  line-height: 1.7;
+}
+.ai-section-body {
+  font-size: calc(0.88rem * var(--analysis-font-scale, 1));
+  line-height: 1.75;
+}
+.ai-opt-row {
+  font-size: calc(0.86rem * var(--analysis-font-scale, 1));
+}
+.ai-opt-reason {
+  font-size: calc(0.84rem * var(--analysis-font-scale, 1));
+}
+.ai-li {
+  font-size: calc(0.85rem * var(--analysis-font-scale, 1));
+}
+.ai-mnemonic {
+  font-size: calc(0.95rem * var(--analysis-font-scale, 1));
+}
+.ai-followup-card, .ai-followup-body, .ai-deep-card {
+  font-size: calc(0.88rem * var(--analysis-font-scale, 1));
+}
+.ai-point-why, .ai-point-tag {
+  font-size: calc(0.84rem * var(--analysis-font-scale, 1));
+}
+
+/* 5. 笔记内容 (解析区我的笔记 + 笔记编辑弹窗) */
+.analysis-note-card {
+  font-size: calc(0.86rem * var(--analysis-font-scale, 1));
+}
+.analysis-note-body {
+  font-size: calc(0.88rem * var(--analysis-font-scale, 1));
+  line-height: 1.75;
+}
+.note-textarea {
+  font-size: calc(0.92rem * var(--analysis-font-scale, 1));
+  line-height: 1.75;
+}
+
+/* 5. 设置抽屉四列字号调节按钮 */
+.content-font-group,
+.analysis-font-group {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+/* ---------- 📝 笔记弹窗与删除按钮位置重构 ---------- */
+.note-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.note-modal-title-group {
+  flex: 1;
+  min-width: 0;
+}
+.note-header-del-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--error);
+  background: var(--error-tint);
+  border: 1px solid var(--error-line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-io), border-color var(--dur-fast) var(--ease-io), color var(--dur-fast) var(--ease-io), transform var(--dur-fast) var(--ease-io), opacity var(--dur-fast) var(--ease-io), box-shadow var(--dur-fast) var(--ease-io);
+}
+.note-header-del-btn .ic {
+  font-size: 14px;
+}
+.note-header-del-btn:active {
+  transform: scale(0.96);
+  background: var(--error);
+  color: #fff;
+}
+
+/* 底部操作栏：左侧危险删除链接，右侧固定主副按钮对（永不移位） */
+.note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: nowrap;
+  margin-top: 14px;
+}
+.note-del-link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 10px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--error);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r-md);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-io), border-color var(--dur-fast) var(--ease-io), color var(--dur-fast) var(--ease-io), transform var(--dur-fast) var(--ease-io), opacity var(--dur-fast) var(--ease-io), box-shadow var(--dur-fast) var(--ease-io);
+}
+.note-del-link-btn .ic {
+  font-size: 15px;
+}
+.note-del-link-btn:active {
+  background: var(--error-tint);
+  border-color: var(--error-line);
+}
+
+/* ---------- 📖 题目解析区：我的笔记卡片增强 ---------- */
+.analysis-note-card {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--primary-tint);
+  border: 1px solid var(--primary-tint-2);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.analysis-note-body {
+  font-size: calc(0.88rem * var(--analysis-font-scale, 1));
+  line-height: 1.75;
+  color: var(--ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* 核心浮层层级修复：保证二级确认弹窗绝对覆盖于任意模态之上，彻底解决被遮挡Bug */
+#confirm-modal {
+  z-index: var(--z-confirm, 3500);
+}
+
