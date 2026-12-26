@@ -14,7 +14,7 @@
 [![PWA Ready](https://img.shields.io/badge/PWA-Offline%20Ready-10b981.svg)](#在线体验与部署)
 [![Version](https://img.shields.io/badge/Version-1.2.1-indigo.svg)](version.json)
 
-[在线体验（GitHub Pages）](#在线体验与部署) · [功能截图](#界面预览) · [快速上手](#快速上手) · [制作题库包](#制作-bank-题库包) · [免责声明](#开源边界与免责声明)
+[在线体验（GitHub Pages）](https://muchen-notcyber.github.io/quizshell/) · [功能截图](#界面预览) · [快速上手](#快速上手) · [制作题库包](#制作-bank-题库包) · [免责声明](#开源边界与免责声明)
 
 </div>
 
@@ -72,14 +72,14 @@ GitHub 上不少开源刷题系统需要部署 Java/Spring Boot/MySQL 等后端�
 
 1. **Fork** 本仓库（或推送到你自己的 GitHub 仓库 `main` 分支）；
 2. 进入仓库 **Settings → Pages**，将 **Source** 选择为 **GitHub Actions**；
-3. 等待工作流跑完，即可通过 `https://<你的用户名>.github.io/<仓库名>/` 在线体验！
+3. 等待工作流跑完，即可通过 `https://muchen-notcyber.github.io/quizshell/`（或你 Fork 后的同名 Pages 地址）在线体验！
 4. 在网页中点击「导入题库包」，选择仓库里的 [`sample/刷题壳演示题库.bank`](sample/刷题壳演示题库.bank)（或从 Releases 下载）即可开始刷题。
 
 ### 方式二：本地直接运行（免安装依赖）
 
 ```bash
 # 克隆仓库
-git clone https://github.com/<你的用户名>/quizshell.git
+git clone https://github.com/muchen-notcyber/quizshell.git
 cd quizshell
 
 # 任选一种方式启动本地静态服务（不要直接双击 file:// 打开，以免 Service Worker 受限）
