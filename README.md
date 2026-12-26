@@ -175,6 +175,9 @@ python tools/web_assets.py         # 校验 HTML 与 Service Worker 资源清单
 
 ---
 
-## 协议
+## 版权与开源协议
 
-本项目基于 [MIT License](LICENSE) 开源，欢迎 Star、Fork、提 Issue 与 PR。
+Copyright © 2026 **muchen-notcyber**（[QuizShell](https://github.com/muchen-notcyber/quizshell)）
+
+本项目基于 [MIT License](LICENSE) 开源，详见 [NOTICE](NOTICE) 与 [SECURITY.md](SECURITY.md)。  
+欢迎 Star、Fork、提 Issue 与 PR；**任何二次分发、魔改或打包发布均须完整保留原始版权与许可声明**。
