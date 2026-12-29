@@ -1,228 +1,5 @@
-// [分片→app.js] QuizApp 类开头：构造函数、主题切换、横竖屏、启动页与须知、题库加载、上次位置恢复｜只改分片；改完 npm run build:app
-class QuizApp {
-  /** 静态代理至全局事件总线，便于插件在实例创建前注册 */
-  static on(event, fn) { return QuizEventBus.on(event, fn); }
-  static once(event, fn) { return QuizEventBus.once(event, fn); }
-  static off(event, fn) { return QuizEventBus.off(event, fn); }
-  static addHook(hookName, fn, priority = 10) { return QuizEventBus.addHook(hookName, fn, priority); }
-  static removeHook(hookName, fn) { return QuizEventBus.removeHook(hookName, fn); }
-  static use(pluginFn, options) {
-    if (typeof pluginFn === 'function') {
-      try { return pluginFn(QuizApp, QuizEventBus, options); } catch (e) { Diag.push('plugin.use', e); }
-    }
-    return null;
-  }
-
-  on(event, fn) { return QuizEventBus.on(event, fn); }
-  once(event, fn) { return QuizEventBus.once(event, fn); }
-  off(event, fn) { return QuizEventBus.off(event, fn); }
-  emit(event, payload) { return QuizEventBus.emit(event, payload, this); }
-  addHook(hookName, fn, priority = 10) { return QuizEventBus.addHook(hookName, fn, priority); }
-  runHook(hookName, value, ctx) { return QuizEventBus.runHook(hookName, value, ctx || { app: this }); }
-  constructor() {
-    // 1. 初始化题库数据
-    this.banks = this.initBanks();
-
-    // 2. 状态恢复
-    const lastState = this.loadLastState();
-    const matchedBank = this.banks.find(b => String(b.id) === String(lastState.bankId));
-    this.currentBankId = matchedBank ? matchedBank.id : (this.banks[0] ? this.banks[0].id : null);
-    this.restorePracticeRange(this.getCurrentBank(), matchedBank ? lastState : null);
-    this.multiTempSelection = [];
-
-    // 全真模考：组卷配置、记录筛选与考试会话 (交卷后保存完整模考快照与错题记录)
-    this.examConfig = this.loadExamConfig();
-    this.examSession = null;
-    this.examSetupActiveTab = 'setup';
-    this.examHistoryFilter = 'all';
-    this.examResultListFilter = 'wrong';
-
-    // 随机乱序练习、选项乱序与答题卡搜索状态
-    this.practiceShuffle = safeStorage.get('quiz_practice_shuffle') === 'true';
-    this.optionShuffle = safeStorage.get('quiz_option_shuffle') === 'true';
-    const analysisMode = safeStorage.get('quiz_practice_analysis_mode_v1');
-    this.practiceAnalysisMode = ['always', 'manual'].includes(analysisMode) ? analysisMode : 'wrong';
-    this._practiceOptionOrderCache = new Map();
-    this._twinExpanded = false;
-    this._currentRenderedTwinQKey = null;
-    this._currentTwinPair = null;
-    this.sheetSearchQuery = '';
-    this.sheetSearchScope = 'current';
-    this._searchSeq = 0;
-    this._searchDebounceTimer = null;
-    this._searchIndex = null;
-    this._searchIndexBankId = null;
-
-    // 题目笔记
-    this.userNotesMap = {};
-    this.currentNoteQuestionId = null;
-
-    // 英语题库专属：题目汉译、答案翻译与生词本
-    this.showEnglishTranslation = safeStorage.get('quiz_show_english_trans') !== 'false';
-    this.hideReciteOptionTrans = safeStorage.get('quiz_hide_recite_opt_trans') === 'true';
-    this.userVocabList = this.loadUserVocab();
-    this.vocabReciteIndex = 0;
-    this.vocabCardRevealed = false;
-    this.vocabFilter = 'all';
-    this.vocabActiveTab = 'card';
-    // 生词本 SRS 记忆调度与队列：due 到期优先，其次新词，最后已安排未来复习的
-    this.vocabReciteQueue = [];
-    this.vocabRecitePos = 0;
-    // 生词本列表排序与标签筛选：'added' | 'alpha' | 'mastery' | 'due' | 'freq'；'' = 全部标签
-    this.vocabSort = 'added';
-    this.vocabTagFilter = '';
-    // 生词本自测（拼写/听音拼写/英译中/中译英）
-    this.vocabTest = null;
-    this.addWordAutoMeaning = '';   // 加词弹窗中上次词典自动带出的释义，用于判断能否覆盖输入框
-    this.addWordLookupTimer = null;
-
-    // 3. 用户作答、收藏与错题统计 (按题库隔离存储)
-    this.hideRecordsMode = safeStorage.get('quiz_hide_records_mode') === 'true';
-    this.isReciteMode = safeStorage.get('quiz_recite_mode') === 'true';
-    this.reciteClozeMode = false;
-    this.autoNextCorrect = safeStorage.get('quiz_ur_auto_next_correct') !== 'false';
-    this._practiceAdvanceTimer = null;
-    this.reciteRevealedKeys = {};
-    this.sessionRetriedMap = {};
-    this.revealedRecordsMap = {};
-    this.showAllWrongRecords = false; // 错题模式统一显示历史记录，翻题和切换范围时保持
-    this.wrongCountsMap = {};
-    this.userAnswersMap = {};
-    this._answerSummaries = new WeakMap();
-    this.userFavoritesMap = {};
-    // 阶段二：错题病因与孪生缓存
-    this.userCausesMap = {};
-    this.causeFilterMode = 'all'; // 错题模式二级病因筛选：'all' | 'concept' | 'unmemorized' | 'careless' | 'unassigned'
-    this._twinCache = new Map();
-    this._twinListCache = new Map();
-    this._pinnedImgState = {
-      open: false,
-      qKey: null,
-      isExam: false,
-      items: [],
-      index: 0,
-      scale: 1,
-      tx: 0,
-      ty: 0,
-      mode: 'dock',
-      sizeLevel: 1,
-      dockHeight: 0,
-      floatPos: null
-    };
-    this._wrongCauseCounts = { all: 0, concept: 0, unmemorized: 0, careless: 0, unassigned: 0 };
-    // 阶段三：自主题单、置信度三档自评与隐形考官
-    this.userPlaylistsMap = {}; // 按题库存储题单
-    this.currentPlaylistId = null; // 当前正在练习的题单 ID
-    this.userFsrsMap = {}; // T3: 按题库存储 FSRS-4.5 记忆状态卡片
-    this.examPlanConfig = this.loadExamPlanConfig();
-    this.stealthExamEnabled = safeStorage.get('quiz_stealth_exam_enabled') !== 'false';
-    this.stealthExamInterval = parseInt(safeStorage.get('quiz_stealth_exam_interval') || '10', 10);
-    this._stealthStreak = 0;
-    this._activeStealthQuestion = null;
-
-    // 📊 学习统计与每日打卡 (全局跨题库，按日聚合)
-    this.dailyStatsMap = this.loadDailyStats();
-    this.dailyGoal = this.loadDailyGoal();
-    this.loadAllData();
-
-    // 4. 当前题库题目衍生列表
-    this.currentList = [];
-
-    // 5. 初始化主题系统 (日间 / 夜间)
-    this.initTheme();
-    // 5.1 初始化屏幕方向锁定与防晃控制 (平板防晃)
-    this.initOrientation();
-
-    // 5.2 初始化电脑端自定义快捷键环境判定与键位映射（仅电脑端启用自定义）
-    this.isDesktopShortcuts = this.isDesktopShortcutEnv();
-    if (document.body) {
-      document.body.setAttribute('data-desktop-shortcuts', this.isDesktopShortcuts ? 'true' : 'false');
-    }
-    this.customShortcuts = this.loadCustomShortcuts();
-    this._recordingShortcutAction = null;
-
-    // 6. DOM 绑定与事件监听
-    this.initDOMElements();
-    if (typeof OverlayStack !== 'undefined' && typeof OverlayStack.installAutoObserver === 'function') {
-      OverlayStack.installAutoObserver();
-    }
-    this.bindEvents();
-    this.initPracticeTools();
-    this.initSwipeGestures();
-
-    // 🔊 朗读引擎状态：播放跟踪 + 三档语速 (原生 TTS / Web Speech 双引擎)
-    this.speechRate = this.loadSpeechRate();
-    this.speaking = false;
-    this.speakingKey = null;      // 正在朗读的清洗后文本，用于同一按钮「再次点击=停止」
-    this.speakingSource = null;   // 'stem' | 'exam' | 'vocab'，用于点亮对应按钮
-    this.speakingVia = '';        // 'native' | 'web' | 'queue-native' | 'queue-web'，回调归属判定
-    this.speechToken = 0;         // 递增令牌：让旧朗读的迟到回调全部失效
-    this.speechSafetyTimer = null;
-    this.cachedSpeechVoice = null;
-    this.vocabCardSpeakWord = null;
-    // 生词本勾选朗读模式
-    this.vocabSelectMode = false;
-    this.vocabSelected = new Set();
-    this.warmupSpeechVoices();
-    this.fontScales = this.loadFontScales();
-    this.contentFontScale = this.fontScales.question;
-    this.initSpeechRateUI();
-    this.initContentFontUI();
-    this.initCustomShortcutsUI();
-    this.initDesktopLayoutUI();
-    this.initSherpaVoiceUI();
-    this.initTextSelectSpeak();
-    this.updateReciteModeUI();
-    const savedImmersive = safeStorage.get('quiz_immersive_mode') === 'true';
-    if (savedImmersive) {
-      setTimeout(() => this.toggleImmersiveMode(true, false), 100);
-    }
-    // 安卓原生 TTS 朗读结束/出错的回调入口 (MainActivity 注入调用)
-    window.__nativeTtsDone = () => this.handleNativeTtsDone();
-    // 离线多音色 TTS (Sherpa-ONNX) 播放完毕/出错回调
-    window.__sherpaTtsDone = (ok) => this.handleSherpaTtsDone(ok);
-    // 调试：全局 JS 错误进 logcat（原生 onConsoleMessage 转发）
-    window.addEventListener('error', (e) => {
-      console.error('[js-error]', e.message, '@', e.filename + ':' + e.lineno);
-    });
-    // 页面退到后台立即停止朗读，避免回到桌面后声音仍在继续；切回前台即时校准考试计时
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.stopSpeaking();
-      } else if (this.examSession && this.examSession.view === 'running' && typeof this.syncExamTimerNow === 'function') {
-        this.syncExamTimerNow();
-      }
-    });
-    window.addEventListener('pagehide', () => this.stopSpeaking());
-
-    // 7. 一进入软件界面直接刷题
-    this.applyScopeAndRender(false, { restorePosition: true });
-
-    // 8. 平滑解散启动页动画，呈现极致丝滑过渡
-    this.dismissSplashScreen();
-
-    // 9. 词典按需预热：仅当当前题库包含英文题目内容时，才在首屏稳定后空闲预加载 1.6MB 词典
-    this.maybeWarmMarineDict();
-
-    // 9.5 模考断点续考检测：若存在未交卷草稿则友好提示一键恢复
-    if (typeof this.maybePromptResumeExamDraft === 'function') {
-      setTimeout(() => {
-        try { this.maybePromptResumeExamDraft(); } catch (_) {}
-      }, 450);
-    }
-
-    // 10. 启动 WebDAV 跨网无感同步调度与 iOS 数据备份守护提醒
-    if (typeof this.initWebdavAutoSync === 'function') {
-      try { this.initWebdavAutoSync(); } catch (_) {}
-    }
-    if (typeof this.renderIosBackupGuardBanner === 'function') {
-      try { this.renderIosBackupGuardBanner(); } catch (_) {}
-    }
-
-    // 11. 通知所有已挂载扩展插件：基座初始化就绪
-    this.emit('app:init', { app: this });
-    safeStorage.notifyQuota(this);
-  }
+// [分片→app.js] 主题、方向、首屏、题库加载和练习位置恢复｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StartupAndPreferences {
 
   /**
    * 按需空闲预热轮机/英汉词典：仅当前题库前若干题含英文内容且尚未排期时加载，避免纯中文题库冷启动空耗。
@@ -270,74 +47,6 @@ class QuizApp {
       }
     };
     setTimeout(scheduleIdle, delayMs);
-  }
-
-  /**
-   * 统一判断题目是否为多选题（兼容缺失 q.type 但 answer 为多选数组/多字母的情形）
-   */
-  isMultipleQuestion(q) {
-    if (!q) return false;
-    if (q.type === 'multiple' || q.type === 'indefinite') return true;
-    if (!q.type) {
-      if (Array.isArray(q.answer) && q.answer.length > 1) return true;
-      if (typeof q.answer === 'string' && /^[A-Ha-h](?:[\s,，、;；\/|.\-]*[A-Ha-h])+$/.test(q.answer.trim())) return true;
-    }
-    return false;
-  }
-
-  /**
-   * 归一化题目答案（强力支持多选/单选/判断的多形态容错）：
-   * 无论传入的是 ['A', 'C']、'A,C'、'A, C'、'A、C'、'CA' 均归一化为大写排序字符串 'AC'；
-   * 英文单词（如 True/False）及非字母类型（如文字判断题/填空题）保留去首尾空格的原字符。
-   */
-  normalizeAnswerKeys(ans) {
-    if (ans == null) return '';
-    if (Array.isArray(ans)) {
-      const allLetters = ans.every(x => /^[A-Za-z]$/.test(String(x || '').trim()));
-      if (allLetters) {
-        return [...new Set(ans.map(x => String(x).trim().toUpperCase()))].sort().join('');
-      }
-      return ans.map(x => String(x || '').trim()).join('');
-    }
-    const str = String(ans).trim();
-    if (/^[A-Ha-h](?:[\s,，、;；\/|.\-]*[A-Ha-h])*$/.test(str)) {
-      const letters = str.match(/[A-Ha-h]/g);
-      if (letters && letters.length > 0) {
-        return [...new Set(letters.map(c => c.toUpperCase()))].sort().join('');
-      }
-    }
-    return str.toUpperCase();
-  }
-
-  /**
-   * 将题目答案或用户选择解析为精确选项键集合（避免将 'FALSE' 拆分为 F/A/L/S/E 单字母）。
-   * @param {string|string[]} ans 答案或选择值
-   * @returns {Set<string>} 大写选项键集合
-   */
-  extractAnswerKeySet(ans) {
-    const out = new Set();
-    if (ans == null) return out;
-    if (Array.isArray(ans)) {
-      const allLetters = ans.length > 0 && ans.every(x => /^[A-Ha-h]$/.test(String(x || '').trim()));
-      if (allLetters) {
-        ans.forEach(x => out.add(String(x).trim().toUpperCase()));
-      } else {
-        ans.forEach(x => {
-          const s = String(x || '').trim().toUpperCase();
-          if (s) out.add(s);
-        });
-      }
-      return out;
-    }
-    const str = String(ans).trim();
-    if (!str) return out;
-    if (/^[A-Ha-h](?:[\s,，、;；\/|.\-]*[A-Ha-h])*$/.test(str)) {
-      const letters = str.match(/[A-Ha-h]/g) || [];
-      letters.forEach(c => out.add(c.toUpperCase()));
-      return out;
-    }
-    out.add(str.toUpperCase());
-    return out;
   }
 
   /**
@@ -396,7 +105,7 @@ class QuizApp {
    * 支持可选配置对象 `{ ignoreHome: true }`：用于在大厅内部唤起全局搜索面板时豁免 `#abyss-home-view` 本身。
    */
   isAnyModalOrDrawerOpen(opts) {
-    return OverlayStack.hasOpen(this, opts);
+    return this.$hasOverlay(opts);
   }
 
 
@@ -404,7 +113,7 @@ class QuizApp {
   dismissSplashScreen() {
     const splash = document.getElementById('app-splash-screen');
     const noticeScreen = document.getElementById('app-notice-screen');
-    
+
     // 永久免提示权限仅在弹满 2 遍之后且用户主动勾选记住时才生效
     const isPermanentAgreed = safeStorage.get('quiz_notice_permanent_agreed') === 'true';
 
@@ -584,7 +293,7 @@ class QuizApp {
   toggleTheme(origin) {
     const nextIdx = (this.themes.indexOf(this._uiRequestedTheme || this.currentTheme) + 1) % this.themes.length;
     const theme = this.themes[nextIdx];
-    if (!window.AbyssUI?.transitionTheme?.(this, theme, origin?.currentTarget || origin)) this.setTheme(theme);
+    if (!this.$transition?.(theme, origin?.currentTarget || origin)) this.setTheme(theme);
   }
 
   updateThemeButton() {
@@ -717,36 +426,16 @@ class QuizApp {
   }
 
   restorePracticeRange(bank, state) {
-    const chapter = state && bank && (bank.chapters || []).find(ch => String(ch.id) === String(state.chapterId));
-    const section = chapter && state.sectionId != null && (chapter.sections || []).find(sec => String(sec.id) === String(state.sectionId));
-    this.currentChapterId = chapter ? chapter.id : 'all';
-    this.currentSectionId = section ? section.id : null;
-    this.currentIndex = state && Number.isInteger(state.index) && state.index >= 0 ? state.index : 0;
-    this.filterMode = state && ['wrong', 'favorite'].includes(state.filterMode) ? state.filterMode : 'all';
-    this.wrongCountFilter = this.filterMode === 'wrong' && ['1', '2', '3+'].includes(state.wrongCountFilter) ? state.wrongCountFilter : 'all';
+    Object.assign(this, PracticeProgress.restore(bank, state));
   }
 
   getPracticeProgress(bankId) {
-    const id = String(bankId);
     if (!this._practiceProgress) this._practiceProgress = new Map();
-    if (!this._practiceProgress.has(id)) {
-      const saved = userStoreBridge.read(`progress:${id}`, `quiz_practice_progress_v1_${id}`, {}) || {};
-      this._practiceProgress.set(id, { last: saved.last || null, positions: saved.positions || {}, wrongFilters: saved.wrongFilters || {} });
-    }
-    return this._practiceProgress.get(id);
+    return PracticeProgress.read(this._practiceProgress, userStoreBridge, bankId);
   }
 
-  getPracticeRangeKey() {
-    return JSON.stringify([String(this.currentBankId), String(this.currentChapterId ?? 'all'),
-      this.currentSectionId == null ? null : String(this.currentSectionId), this.filterMode,
-      this.filterMode === 'wrong' ? this.wrongCountFilter || 'all' : null,
-      // 末位恒为 false：盲区练习已移除，保留这一位是为了不改变已保存练习位置的键
-      this.currentPlaylistId || null, false]);
-  }
-
-  getPracticeChapterKey() {
-    return JSON.stringify([String(this.currentChapterId ?? 'all'), this.currentSectionId == null ? null : String(this.currentSectionId)]);
-  }
+  getPracticeRangeKey() { return PracticeProgress.key(this); }
+  getPracticeChapterKey() { return PracticeProgress.chapterKey(this); }
 
   rememberPracticePosition() {
     if (this._practiceTrail?.length) return;
@@ -810,7 +499,7 @@ class QuizApp {
   }
 
   /**
-   * 按需懒加载指定题库的全部学习状态（答题/收藏/错题频次/笔记/病因/题单/置信度/FSRS），
+   * 按需懒加载指定题库的全部学习状态（答题/收藏/错题频次/笔记/病因/题单/FSRS），
    * 避免运行期新导题库或重装题库未初始化内存 Map 时被持久化刷新误覆写为空对象。
    */
   loadBankData(bankId, opts = {}) {
@@ -873,4 +562,17 @@ class QuizApp {
     }
     return true;
   }
-
+}, {
+  published: '_practiceProgress currentOrientation currentTheme',
+  inputs: '_practiceTrail _renderedPracticeRangeKey _uiRequestedTheme currentBankId currentList' + ' ' +
+    'currentPlaylistId dom',
+  state: '_activeStealthQuestion _dictWarmScheduled _practiceProgress _saveLastStateTimer' + ' ' +
+    '_viewingStealthQuestion currentChapterId currentIndex currentOrientation currentSectionId' + ' ' +
+    'currentTheme filterMode orientationLabels orientations themeLabels themes userAnswersMap' + ' ' +
+    'userCausesMap userFavoritesMap userFsrsMap userNotesMap userPlaylistsMap wrongCountFilter' + ' ' +
+    'wrongCountsMap',
+  elements: 'appNoticeScreen noticeCountBadge noticeRememberCheckbox noticeRememberText noticeRememberWrapper' + ' ' +
+    'themeIcon themeText themeToggleBtn',
+  services: '$hasOverlay $transition applyBankSyncDeletions cleanOptionText flushSaveBankWrongCounts' + ' ' +
+    'maybePromptResumeExamDraft normalizeAnswerKeys recoverStudyCards showToast'
+});

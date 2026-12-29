@@ -1,0 +1,948 @@
+{
+  "name": "教学回放 lesson-a",
+  "stableBankId": "lesson-a",
+  "revision": "r1",
+  "baseRevision": "",
+  "questions": [
+    {
+      "id": "q0",
+      "chapterTitle": "观察",
+      "question": "Run 1. The pump runs at 1200 rpm. Which part is NOT ____?（答案为 B）",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump（正确答案）",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q1",
+      "chapterTitle": "观察",
+      "question": "Run 2. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵送"
+        }
+      ]
+    },
+    {
+      "id": "q2",
+      "chapterTitle": "观察",
+      "question": "Run 3. The pump runs at 1200 rpm. Which part is NOT ____? <img src=\"data:image/png;base64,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\">",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ],
+      "diagram": {
+        "image": "circuit.png",
+        "sha256": "42dd57338460ecb3cc1e33d4b21d65fa01d0a560edde11c9a83514d5d4fc8b07",
+        "version": "d1",
+        "width": 600,
+        "height": 260,
+        "angle": 0,
+        "alt": "教学示意图，三个顺次相连的部件，编号 1 至 3。",
+        "target": "Pump",
+        "regions": [
+          {
+            "name": "Tank",
+            "aliases": [
+              "水箱"
+            ],
+            "box": [
+              0.0,
+              0.18,
+              0.35,
+              0.56
+            ],
+            "mask": [
+              0.045,
+              0.34,
+              0.24,
+              0.24
+            ]
+          },
+          {
+            "name": "Pump",
+            "aliases": [
+              "泵"
+            ],
+            "box": [
+              0.3333333333333333,
+              0.18,
+              0.35,
+              0.56
+            ],
+            "mask": [
+              0.3783333333333333,
+              0.34,
+              0.24,
+              0.24
+            ]
+          },
+          {
+            "name": "Filter",
+            "aliases": [
+              "滤器"
+            ],
+            "box": [
+              0.6666666666666666,
+              0.18,
+              0.33,
+              0.56
+            ],
+            "mask": [
+              0.7116666666666667,
+              0.34,
+              0.24,
+              0.24
+            ]
+          }
+        ],
+        "paths": [
+          [
+            "Tank",
+            "Pump",
+            "Filter"
+          ],
+          [
+            "Filter",
+            "Pump",
+            "Tank"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "q3",
+      "chapterTitle": "观察",
+      "question": "Run 4. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q4",
+      "chapterTitle": "观察",
+      "question": "Run 5. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q5",
+      "chapterTitle": "观察",
+      "question": "Run 6. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q6",
+      "chapterTitle": "观察",
+      "question": "Run 7. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q7",
+      "chapterTitle": "观察",
+      "question": "Run 8. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q8",
+      "chapterTitle": "观察",
+      "question": "Run 9. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q9",
+      "chapterTitle": "观察",
+      "question": "Run 10. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q10",
+      "chapterTitle": "观察",
+      "question": "Run 11. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q11",
+      "chapterTitle": "观察",
+      "question": "Run 12. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q12",
+      "chapterTitle": "观察",
+      "question": "Run 13. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q13",
+      "chapterTitle": "观察",
+      "question": "Run 14. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q14",
+      "chapterTitle": "观察",
+      "question": "Run 15. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q15",
+      "chapterTitle": "观察",
+      "question": "Run 16. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q16",
+      "chapterTitle": "观察",
+      "question": "Run 17. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q17",
+      "chapterTitle": "观察",
+      "question": "Run 18. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q18",
+      "chapterTitle": "观察",
+      "question": "Run 19. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    },
+    {
+      "id": "q19",
+      "chapterTitle": "观察",
+      "question": "Run 20. The pump runs at 1200 rpm. Which part is NOT ____?",
+      "type": "single",
+      "options": [
+        "Tank",
+        "Pump",
+        "Filter",
+        "Motor"
+      ],
+      "optionTranslations": {
+        "A": "水箱",
+        "B": "泵",
+        "D": "电机"
+      },
+      "translation": "转速为 1200 转每分。哪一项不是【输送部件】？",
+      "answer": "B",
+      "analysis": "合成题库判分说明 B",
+      "vocabList": [
+        {
+          "word": "pump",
+          "meaning": "泵"
+        }
+      ]
+    }
+  ],
+  "questionMeta": {
+    "q0": {
+      "source": {
+        "document": "合成练习册",
+        "number": "1"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q1": {
+      "source": {
+        "document": "合成练习册",
+        "number": "2"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "pending",
+      "reason": "原图待核"
+    },
+    "q2": {
+      "source": {
+        "document": "合成练习册",
+        "number": "3"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q3": {
+      "source": {
+        "document": "合成练习册",
+        "number": "4"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q4": {
+      "source": {
+        "document": "合成练习册",
+        "number": "5"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q5": {
+      "source": {
+        "document": "合成练习册",
+        "number": "6"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q6": {
+      "source": {
+        "document": "合成练习册",
+        "number": "7"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q7": {
+      "source": {
+        "document": "合成练习册",
+        "number": "8"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q8": {
+      "source": {
+        "document": "合成练习册",
+        "number": "9"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q9": {
+      "source": {
+        "document": "合成练习册",
+        "number": "10"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q10": {
+      "source": {
+        "document": "合成练习册",
+        "number": "11"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q11": {
+      "source": {
+        "document": "合成练习册",
+        "number": "12"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q12": {
+      "source": {
+        "document": "合成练习册",
+        "number": "13"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q13": {
+      "source": {
+        "document": "合成练习册",
+        "number": "14"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q14": {
+      "source": {
+        "document": "合成练习册",
+        "number": "15"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q15": {
+      "source": {
+        "document": "合成练习册",
+        "number": "16"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q16": {
+      "source": {
+        "document": "合成练习册",
+        "number": "17"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q17": {
+      "source": {
+        "document": "合成练习册",
+        "number": "18"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q18": {
+      "source": {
+        "document": "合成练习册",
+        "number": "19"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    },
+    "q19": {
+      "source": {
+        "document": "合成练习册",
+        "number": "20"
+      },
+      "tags": [
+        "设备"
+      ],
+      "sourceAnswer": [
+        "B"
+      ],
+      "gradingAnswer": [
+        "B"
+      ],
+      "reviewStatus": "verified",
+      "reason": ""
+    }
+  }
+}

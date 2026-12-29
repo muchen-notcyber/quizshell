@@ -15,7 +15,7 @@
 [![Visitors](https://visitor-badge.laobi.icu/badge?page_id=muchen-notcyber.quizshell)](https://github.com/muchen-notcyber/quizshell)
 [![Zero Backend](https://img.shields.io/badge/Architecture-Local--First-0ea5e9.svg)](#核心特性)
 [![PWA Ready](https://img.shields.io/badge/PWA-Offline%20Ready-10b981.svg)](#在线体验与部署)
-[![Version](https://img.shields.io/badge/Version-1.2.1-indigo.svg)](version.json)
+[![Version](https://img.shields.io/badge/Version-1.2.3-indigo.svg)](version.json)
 
 [在线体验（GitHub Pages）](https://muchen-notcyber.github.io/quizshell/) · [功能截图](#界面预览) · [快速上手](#快速上手) · [制作题库包](#制作-bank-题库包) · [免责声明](#开源边界与免责声明)
 
@@ -49,8 +49,9 @@ GitHub 上不少开源刷题系统需要部署 Java/Spring Boot/MySQL 等后端�
 
 ## 核心特性
 
-- **零依赖 `.bank` 题库引擎**
+- **零依赖 `.bank` 题库引擎与本地文档导入**
   - 内置纯前端 ZIP 解析（支持 `STORE` 与 `DEFLATE` via `DecompressionStream`），无需后端解压，图片导入时自动内联。
+  - 支持 **本地多格式文档导入与逐题校对**（TXT / MD / CSV / DOCX / XLSX / 文字 PDF / 可选本地 OCR，支持 UTF-8 / UTF-16 BOM / GBK / GB18030 编码显式选择）。
   - 支持 **单选题 / 多选题 / 判断题**，以及背诵模式（逐空揭示、采分点自评）。
   - 同名同量题库重新导入自动视为更新，作答进度、错题本、收藏与笔记完整保留。
 - **科学复习与全真模考**
@@ -96,7 +97,7 @@ npx serve .
 ### 方式三：从 Releases 下载免激活静态包
 
 每次发版会在 **Releases** 提供：
-- `QuizShell-v1.2.1-Web-PWA.zip`：解压即用的纯前端离线静态包；
+- `QuizShell-v1.2.3-Web-PWA.zip`：解压即用的纯前端离线静态包；
 - `QuizShell-Demo-Bank.bank`：无版权示例题库包，导入即可体验全部功能。
 
 ---

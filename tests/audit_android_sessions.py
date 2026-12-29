@@ -52,15 +52,22 @@ public class NativeAudit {
             long one=a.install("one.json",success?"{\"questions\":[1]}":"invalid");
             String raw=a.readPendingImportChunk(0,262143,one);
             assert new String(Base64.getDecoder().decode(raw)).equals(success?"{\"questions\":[1]}":"invalid");
-            long two=a.install("two.json","{\"questions\":[2]}");
-            if(success) assert a.consumePendingImportEntry(one).equals("stale");
+            assert a.install("two.json","{\"questions\":[2]}")==one;
+            assert a.install("two.json","third")==one;
+            assert new JSONObject(a.getPendingImportInfoJson()).getBoolean("hasNext");
+            assert a.consumePendingImportEntry(one).equals("ok");
+            long two=new JSONObject(a.getPendingImportInfoJson()).getLong("token");
+            assert a.consumePendingImportEntry(one).equals("stale");
             assert a.readPendingImportChunk(0,3,one).isEmpty();
             for(int i=0;i<2;i++)assert new JSONObject(a.getPendingImportInfoJson()).getLong("token")==two;
             assert new String(Base64.getDecoder().decode(a.readPendingImportChunk(0,262143,two))).equals("{\"questions\":[2]}");
             assert a.consumePendingImportEntry(two).equals("ok");
+            long three=new JSONObject(a.getPendingImportInfoJson()).getLong("token");
+            assert a.read(three).equals("third");
+            assert a.consumePendingImportEntry(three).equals("ok");
             assert a.getPendingImportInfoJson().isEmpty();
         }
-        System.out.println("PASS Android file slot: reading, replacement, repeated notification, consumption and reopening");
+        System.out.println("PASS Android file slot: reading, FIFO, repeated notification, consumption and reopening");
         a.verifyView();
         System.out.println("PASS ACTION_VIEW stream failure, empty, repeated names, chunks, update and shutdown");
         LanSyncServer server=new LanSyncServer(new MainActivity());

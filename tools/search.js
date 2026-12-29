@@ -133,7 +133,7 @@ function search(opts) {
 const KEYWORDS = new Set('if for while switch catch function return else do try with typeof new delete void in of case await yield throw'.split(' '));
 const RE_METHOD = /^(\s*)(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?([A-Za-z_$][\w$]*)\s*\(([^()]*)\)\s*\{\s*$/;
 const RE_FUNC = /^(\s*)(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/;
-const RE_CLASS = /^(\s*)class\s+([A-Za-z_$][\w$]*)/;
+const RE_CLASS = /^(\s*)(?:QuizFeatures\.define\()?class\s+([A-Za-z_$][\w$]*)/;
 const RE_ARROW = /^(\s*)(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/;
 const RE_CSS_TITLE = /^\s*\/\*\s*[-=]{3,}\s*(.+?)\s*[-=]{3,}\s*\*\/\s*$/;
 const OUTLINE_CAP = 90;

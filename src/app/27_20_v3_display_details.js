@@ -1,4 +1,5 @@
 // [分片→app.js] V3 配对码显示与临时访题返回胶囊；沿用原配对和练习游标流程｜只改分片；改完 npm run build:app
+QuizFeatures.define(class V3DisplayDetails {
   renderLanPairCode(box, pin) {
     const value = String(pin || '----').slice(0, 4).padEnd(4, '-');
     if (typeof box.replaceChildren !== 'function') { box.textContent = value; return; }
@@ -24,3 +25,7 @@
     const prefix = String(visit.bankId) !== String(this.currentBankId) && bank ? this.getBankShortName(bank) + ' · ' : '';
     pill.textContent = `↩ 返回${prefix}第 ${(visit.state?.currentIndex || 0) + 1} 题`;
   }
+}, {
+  inputs: '_practiceTrail banks currentBankId examSession',
+  services: 'getBankShortName'
+});

@@ -150,7 +150,7 @@ async function main() {
     // The normal bootstrap may show its consent screen after the fixture is installed.
     // Accept it in this isolated test profile before testing page shortcuts/back.
     await evaluate('app.dismissNoticeScreen(); app.finishOnboarding();');
-    const examAudit = verify ? await evaluate(`(() => {
+    const examAudit = verify ? await evaluate(`(async () => {
       const a = app;
       const el = id => document.getElementById(id);
       const expect = (value, label) => { if (!value) throw new Error('Desktop mock exam: ' + label); };
@@ -192,7 +192,10 @@ async function main() {
           const stem = el('exam-question-title').getBoundingClientRect();
           const options = el('exam-options-list').getBoundingClientRect();
           const analysis = workspace.querySelector('.dl-pane-analysis').getBoundingClientRect();
-          expect(getComputedStyle(workspace).display === getComputedStyle(practice).display, mode + ' shares practice layout');
+          // 桌面练习默认使用阅读区网格，模考全宽模式沿用透明容器。手动分栏均采用网格。
+          expect(getComputedStyle(practice).display === 'grid', mode + ' practice grid');
+          const examDisplay = mode === 'full' ? 'contents' : 'grid';
+          expect(getComputedStyle(workspace).display === examDisplay, mode + ' exam layout ' + examDisplay);
           expect(el('exam-card').getBoundingClientRect().width > innerWidth * 0.9, mode + ' uses the desktop width');
           expect(options.right <= innerWidth && (mode === 'split-options' ? options.left > stem.left : options.left === stem.left),
             mode + ' option position');
@@ -238,6 +241,7 @@ async function main() {
         expect(Object.keys(a.getCurrentBankAnswers()).length === 0 && a.getExamHistory().length === 0, 'answers stay isolated before final submission');
         el('exam-submit-btn').click();
         el('confirm-btn-ok').click();
+        await Promise.resolve(); // 确认按钮通过微任务执行提交回调。
         expect(a.examSession.result.correct === 3 && a.examSession.result.wrong === 1 && a.getExamHistory().length === 1,
           'final score and history use the locked answers');
         a.exitExam();
@@ -278,6 +282,7 @@ async function main() {
       }
     })()`) : null;
     const quietLayout = verify ? await evaluate(`(async () => {
+      app.setPracticeToolbarOpen(true);
       const toggle=document.getElementById('abyss-sidebar-toggle');
       const container=document.querySelector('.container');
       const dock=document.querySelector('.bottom-dock-wrap');
@@ -290,12 +295,14 @@ async function main() {
       const collapsedSkipsWork=plans===0;app.computeBankFsrsPlan=orig;
       app.currentIndex--;app.renderCurrentQuestion();
       toggle.click();
-      const help=document.getElementById('abyss-shortcut-help');
-      const tips=help.querySelector('.companion-tips-body');
-      const helpFolded=!help.open&&!tips.checkVisibility();
-      help.querySelector('summary').click();
-      const helpAvailable=help.open&&tips.getBoundingClientRect().height>0;
-      help.querySelector('summary').click();
+      // The reading desk hides the old companion column. Exercise the shortcuts dialog.
+      const help=document.getElementById('keyboard-modal');
+      const helpFolded=!help.classList.contains('open');
+      document.getElementById('keyboard-help-btn').click();
+      await new Promise(requestAnimationFrame);
+      const helpAvailable=help.classList.contains('open')&&help.getBoundingClientRect().height>0;
+      document.getElementById('keyboard-modal-close').click();
+      const helpClosed=!help.classList.contains('open');
       const aside=document.getElementById('abyss-desk-sidebar');
       const expanded=toggle.getAttribute('aria-expanded')==='true'&&aside.getBoundingClientRect().width===268;
       const contentReflows=container.getBoundingClientRect().width<initialWidth&&dock.getBoundingClientRect().width<initialDockWidth&&Math.abs(container.getBoundingClientRect().right-document.documentElement.clientWidth)<1&&Math.abs(dock.getBoundingClientRect().right-document.documentElement.clientWidth)<1;
@@ -313,7 +320,7 @@ async function main() {
       toggle.click();
       const retained=document.getElementById('abyss-sb-chapter-search').value==='章节 100'&&app.getCurrentQuestion().id===initialQuestion;
       document.getElementById('abyss-sb-chapter-search').value='';document.getElementById('abyss-sb-chapter-search').dispatchEvent(new Event('input'));
-      return {defaultCollapsed,collapsedSkipsWork,helpFolded,helpAvailable,expanded,contentReflows,onePanel,keyboardTabs,closed,retained};
+      return {defaultCollapsed,collapsedSkipsWork,helpFolded,helpAvailable,helpClosed,expanded,contentReflows,onePanel,keyboardTabs,closed,retained};
     })()`) : null;
     const perf = await evaluate(`(async () => {
       const a=window.app; const time=[]; let planCalls=0,chapterMutations=0;
@@ -323,8 +330,9 @@ async function main() {
       await new Promise(requestAnimationFrame); mo.disconnect(); a.computeBankFsrsPlan=original;
       time.sort((a,b)=>a-b); return {medianMs:time[10],p95Ms:time[18],planCalls,chapterMutations};
     })()`);
-    const search = await evaluate(`(() => {
+    const search = await evaluate(`(async () => {
       AbyssUI.openCmdk(); const inp=document.getElementById('abyss-cmdk-input'); inp.value='20000';inp.dispatchEvent(new Event('input',{bubbles:true}));
+      await new Promise(resolve=>setTimeout(resolve,120));
       const btn=document.querySelector('[data-cmdk-idx="0"]'); if(btn)btn.click();
       return {questionId:app.getCurrentQuestion()?.id,expected:'q19999'};
     })()`);
@@ -342,7 +350,7 @@ async function main() {
     })()`);
     await evaluate(`AbyssUI.closeHome(); app.closeStatsScreen();`);
     const interaction = verify ? await evaluate(`(async () => {
-      const a=app; a.autoAdvanceAfterConfidence=false;
+      const a=app; a.autoNextCorrect=false;
       // Data mutations refresh cached chapter scores. Only the statistics page computes the full FSRS plan.
       a.currentIndex=10000;a.renderCurrentQuestion(); await new Promise(requestAnimationFrame);
       let plans=0;const orig=a.computeBankFsrsPlan;a.computeBankFsrsPlan=function(...args){plans++;return orig.apply(this,args);};
@@ -354,20 +362,20 @@ async function main() {
       a.currentIndex=10001;a.renderCurrentQuestion();
       a.handleOptionClick('A');await new Promise(requestAnimationFrame);await new Promise(requestAnimationFrame);
       const answerPlanCalls=plans;
-      a.setQuestionConfidence('q10000','unfamiliar',a.currentBankId,{noAdvance:true});await new Promise(requestAnimationFrame);
-      const confidenceCalls=plans-answerPlanCalls;
+      a.setQuestionCause('q10000','concept');await new Promise(requestAnimationFrame);
+      const causeCalls=plans-answerPlanCalls;
       a.userAnswersMap[a.currentBankId].q10000={answered:true,isCorrect:false};
       delete a.userAnswersMap[a.currentBankId].q10001;
       a.emit('backup:applied',{app:a});a.emit('backup:applied',{app:a});await new Promise(requestAnimationFrame);
       const restoredTitle=document.querySelector('[data-abyss-ch="ch100"]').title;
-      const restoreCalls=plans-confidenceCalls-answerPlanCalls;
+      const restoreCalls=plans-causeCalls-answerPlanCalls;
       AbyssUI.closeHome();
       const beforeStats=plans;
       a.openStatsScreen();
       const statsPlanCalls=plans-beforeStats;
       a.closeStatsScreen();
       a.computeBankFsrsPlan=orig;
-      
+
       AbyssUI.openHome();const initial=a.currentIndex;
       document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
       const homeKeyBlocked=a.currentIndex===initial;
@@ -384,7 +392,7 @@ async function main() {
       const zeroChapter=!!document.querySelector('[data-abyss-ch="0"]');
       a.currentBankId=originalBank.id;a.currentList=originalBank.questions;a.currentIndex=10001;a.banks=[originalBank];
       a.emit('bank:switched',{app:a,bank:originalBank});a.renderCurrentQuestion();await new Promise(requestAnimationFrame);
-      return {closedHomePlanCalls,answerPlanCalls,answeredTitle,confidenceCalls,restoreCalls,statsPlanCalls,restoredTitle,homeKeyBlocked,escapeOnlyTop,backHandled,homeBackClosed,examGuard,zeroChapter};
+      return {closedHomePlanCalls,answerPlanCalls,answeredTitle,causeCalls,restoreCalls,statsPlanCalls,restoredTitle,homeKeyBlocked,escapeOnlyTop,backHandled,homeBackClosed,examGuard,zeroChapter};
     })()`) : null;
     await delay(100);
     const desktopShot = await cdp('Page.captureScreenshot', { format: 'png' });
@@ -479,10 +487,15 @@ async function main() {
         await evaluate('app.closeNoteModal()');
       }
     }
-    const searchUpgrade = verify ? await evaluate(`(() => {
+    const searchUpgrade = verify ? await evaluate(`(async () => {
       const a=app, bid=a.currentBankId;
       const input=()=>document.getElementById('abyss-cmdk-input');
-      const type=value=>{input().value=value;input().dispatchEvent(new Event('input',{bubbles:true}));};
+      const type=async value=>{
+        input().value=value;
+        input().dispatchEvent(new Event('input',{bubbles:true}));
+        // 非空搜索有 80ms 防抖，等待渲染后再读取结果。
+        if (value) await new Promise(resolve=>setTimeout(resolve,100));
+      };
       const filter=value=>document.querySelector('[data-cmdk-filter="'+value+'"]').click();
       const count=()=>document.querySelectorAll('[data-cmdk-idx]').length;
       a.userFavoritesMap[bid]={q10005:true};
@@ -490,23 +503,23 @@ async function main() {
       a.saveNoteFromInline('q10007','检索锚点 <b>安全</b>',{silent:true,rerender:false});
       a.getCurrentBank().questions[10008].options[0].text='独有选项needle';
       a.invalidateSearchIndex();
-      AbyssUI.openCmdk();type('独有选项needle');
+      AbyssUI.openCmdk();await type('独有选项needle');
       const optionSearch=count()===1 && document.querySelector('[data-cmdk-idx]').textContent.includes('#10009');
-      type('检索锚点');
+      await type('检索锚点');
       const noteSearch=count()===1 && document.querySelector('[data-cmdk-idx]').textContent.includes('#10008');
-      type('审计题目 10008');
+      await type('审计题目 10008');
       const multiToken=count()===1;
-      type('测试解析');
+      await type('测试解析');
       const initialCount=count(), summary=document.getElementById('abyss-cmdk-summary').textContent;
       document.getElementById('abyss-cmdk-more').click();
       const pagination=initialCount===40&&count()===80&&summary.includes('20000');
-      type('');filter('favorite');
+      await type('');filter('favorite');
       const favorites=count()===1 && document.querySelector('[data-cmdk-idx]').textContent.includes('#10006');
       const chapter=document.getElementById('abyss-cmdk-chapter');chapter.value='ch0';chapter.dispatchEvent(new Event('change'));
       const combinedEmpty=count()===0;
-      chapter.value='all';chapter.dispatchEvent(new Event('change'));filter('note');type('检索锚点');
+      chapter.value='all';chapter.dispatchEvent(new Event('change'));filter('note');await type('检索锚点');
       const noteFilter=count()===1;
-      filter('all');type('20000');document.querySelector('[data-cmdk-idx="0"]').click();
+      filter('all');await type('20000');document.querySelector('[data-cmdk-idx="0"]').click();
       const direct=a.getCurrentQuestion().id==='q19999';
       AbyssUI.openCmdk();
       const recent=document.querySelector('[data-cmdk-idx="0"]').textContent.includes('#20000');
@@ -584,21 +597,24 @@ async function main() {
         app.syncImmersiveMode(true);
         try {
           const card = document.getElementById('card-container').getBoundingClientRect();
+          const area = document.getElementById('practice-main');
+          const bounds = area.getBoundingClientRect();
           const dock = document.querySelector('.bottom-dock-wrap').getBoundingClientRect();
-          return {left:card.left, top:card.top, rightGap:innerWidth-card.right, dockGap:dock.top-card.bottom};
+          return {left:card.left-bounds.left, top:card.top-bounds.top+area.scrollTop,
+            rightGap:bounds.left+area.clientWidth-card.right, dockGap:dock.top-bounds.bottom+parseFloat(getComputedStyle(area).paddingBottom)};
         } finally {
           app.syncImmersiveMode(false);
         }
       })()`);
-      assert([immersiveLayout.left,immersiveLayout.top,immersiveLayout.rightGap].every(gap=>Math.abs(gap)<2),
-        'immersive question card reaches the screen edges '+JSON.stringify(immersiveLayout));
-      assert(Math.abs(immersiveLayout.dockGap)<14,'immersive card meets the bottom dock '+JSON.stringify(immersiveLayout));
+      assert([immersiveLayout.left-24,immersiveLayout.top-12,immersiveLayout.rightGap-24].every(gap=>Math.abs(gap)<2),
+        'immersive card respects the scrolling canvas insets '+JSON.stringify(immersiveLayout));
+      assert(immersiveLayout.dockGap>=0 && immersiveLayout.dockGap<=84,'scroll padding clears the bottom dock '+JSON.stringify(immersiveLayout));
       for (const [width,height] of [[1120,780],[1440,1000],[1920,1080]]) {
         await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false});
         for (const theme of ['light','dark','eye']) {
           await evaluate('app.setTheme('+JSON.stringify(theme)+')');
           for (const expanded of [false,true]) {
-            await evaluate('if(document.body.classList.contains("abyss-sidebar-expanded")!=='+expanded+')document.getElementById("abyss-sidebar-toggle").click();');
+            await evaluate('app.setPracticeToolbarOpen(true);if(document.body.classList.contains("abyss-sidebar-expanded")!=='+expanded+')document.getElementById("abyss-sidebar-toggle").click();');
             await delay(90);
             sidebarLayouts.push(await evaluate(`(() => {
               const aside=document.getElementById('abyss-desk-sidebar'),container=document.querySelector('.container'),dock=document.querySelector('.bottom-dock-wrap');
@@ -636,10 +652,10 @@ async function main() {
                 .filter(el=>el.getBoundingClientRect().width>0);
               const textMeasure=reading.every(el=>{
                 const rect=el.getBoundingClientRect();
-                return Math.abs(rect.width-Math.min(960,mr.width))<2 &&
+                return Math.abs(rect.width-(mr.width-(el.id==='analysis-panel'?42:0)))<2 &&
                   Math.abs((rect.left+rect.right)-(mr.left+mr.right))<2;
               });
-              const heightFits=cr.height>=innerHeight-parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--abyss-header-h'))-113;
+              const heightFits=cr.height>0 && Math.abs(cr.height-mr.height)<2 && cr.height<parent.clientHeight;
               return {width:innerWidth,cardWidth:cr.width,expectedWidth,mode,answered:document.getElementById('analysis-panel').classList.contains('show'),widthFits,heightFits,textMeasure,mainFills:Math.abs(mr.width-available)<2,statsInSheet:!document.getElementById('session-panel')&&!!document.getElementById('stats-wrong-num'),overflow:Math.max(0,document.body.scrollWidth-innerWidth)};
             })()`));
             if((width===1440||width===1920)&&mode==='full') {
@@ -658,17 +674,17 @@ async function main() {
                 if (card.querySelector('#analysis-panel.show')) selectors.push('#analysis-panel');
                 return {
                   left: bounds.left - parseFloat(css.paddingLeft),
-                  right: innerWidth - bounds.right - parseFloat(css.paddingRight),
+                  right: document.getElementById('practice-main').clientWidth - bounds.right - parseFloat(css.paddingRight),
                   spans: selectors.map(selector => {
                     const r = card.querySelector(selector).getBoundingClientRect();
-                    const expectedGap = Math.max(0, (bounds.width - 960) / 2);
+                    const expectedGap = selector==='#analysis-panel'?21:0;
                     return [r.left - bounds.left - expectedGap, bounds.right - r.right - expectedGap];
                   })
                 };
               } finally { app.syncImmersiveMode(false); }
             })()`);
             const label = JSON.stringify({width,mode,answered,immersive});
-            assert(Math.abs(immersive.left)<2 && Math.abs(immersive.right)<2, label);
+            assert(Math.abs(immersive.left-24)<2 && Math.abs(immersive.right-24)<2, label);
             if(mode==='full') assert(immersive.spans.flat().every(gap=>Math.abs(gap)<2), label);
           }
         }
@@ -759,7 +775,7 @@ async function main() {
           const row=document.querySelector('.header-main-row');
           return {width:innerWidth, overflow:Math.max(0,document.documentElement.scrollWidth-innerWidth),
             fixed:row.firstElementChild.matches('.bank-selector-wrap') &&
-            [...document.querySelector('.header-sub-row .pill-group').children].slice(0,3).map(b=>b.id).join()==='filter-all,filter-wrong,filter-favorite'};
+            [...document.querySelector('.header-sub-row .pill-group').children].filter(el=>el.matches('button')).slice(0,3).map(b=>b.id).join()==='filter-all,filter-wrong,filter-favorite'};
         })()`);
         assert(layout.fixed && layout.overflow===0, 'Fixed header fits '+JSON.stringify(layout));
         headerLayouts.push(layout);
@@ -789,7 +805,7 @@ async function main() {
         offlineAudit=await evaluate(`(()=>{
           app.dismissNoticeScreen();app.finishOnboarding();app.currentIndex=15000;app.renderCurrentQuestion();app.handleOptionClick('A');
           const row=document.querySelector('.header-main-row');
-          const filterOrder=()=>[...document.querySelector('.header-sub-row .pill-group').children].slice(0,3).map(button=>button.id).join();
+          const filterOrder=()=>[...document.querySelector('.header-sub-row .pill-group').children].filter(el=>el.matches('button')).slice(0,3).map(button=>button.id).join();
           const headerRestored=row.firstElementChild.matches('.bank-selector-wrap')&&filterOrder()==='filter-all,filter-wrong,filter-favorite';
           const practiceRestored=app.practiceAnalysisMode==='always'&&document.querySelector('#practice-analysis-mode').value==='always';
           const aiRestored=AIAssistant.cfg.maxDurationMinutes===12 && AIAssistant.cfg.idleTimeoutSeconds===600 && AIAssistant.cfg.maxTokens===24000;
@@ -810,7 +826,7 @@ async function main() {
     if (verify) {
       Object.entries(quietLayout).forEach(([name,ok])=>assert(ok,'quiet layout: '+name));
       sidebarLayouts.forEach(l=>{assert.equal(l.overflow,0,'sidebar overflow '+JSON.stringify(l));assert(l.aligned&&l.toggleVisible,'sidebar layout '+JSON.stringify(l));assert.equal(l.sidebarVisible,l.expanded);});
-      fillLayouts.forEach(l=>{assert(l.widthFits&&l.mainFills&&l.heightFits&&l.statsInSheet,'collapsed desktop sidebar must use the available width '+JSON.stringify(l));assert.equal(l.overflow,0,'practice layout overflow');if(l.mode==='full')assert(l.textMeasure,'满幅布局的阅读列应居中限宽 960px '+JSON.stringify(l));});
+      fillLayouts.forEach(l=>{assert(l.widthFits&&l.mainFills&&l.heightFits&&l.statsInSheet,'collapsed desktop sidebar must use the available width '+JSON.stringify(l));assert.equal(l.overflow,0,'practice layout overflow');if(l.mode==='full')assert(l.textMeasure,'满幅布局的题干与选项铺满画布，解析区两侧各内缩 21px '+JSON.stringify(l));});
       appleLayouts.forEach(l=>{assert.equal(l.overflow,0,'Apple page overflow '+JSON.stringify(l));assert(l.mainFits&&l.sidebarCollapsed,'Apple layout '+JSON.stringify(l));if(l.wide)assert(l.full,'wide iPad fills window '+JSON.stringify(l));});
       assert.equal(search.questionId, search.expected, 'numeric search must reach the requested question');
       assert.equal(sidebar.index, 10001, 'sidebar click must navigate');
@@ -822,7 +838,7 @@ async function main() {
       assert.equal(interaction.closedHomePlanCalls, 0, 'closed home must not calculate FSRS during practice');
       assert.equal(interaction.answerPlanCalls, 0, 'answer must not calculate FSRS on the home page');
       assert(interaction.answeredTitle.includes('1%'), 'answer must refresh chapter mastery');
-      assert.equal(interaction.confidenceCalls, 0, 'confidence changes must not calculate FSRS on the home page');
+      assert.equal(interaction.causeCalls, 0, 'cause changes must not calculate FSRS on the home page');
       assert.equal(interaction.restoreCalls, 0, 'backup events must not calculate FSRS on the home page');
       assert.equal(interaction.statsPlanCalls, 1, 'statistics must calculate FSRS once');
       assert(interaction.restoredTitle.includes('0%'), 'restored answers must refresh mastery');

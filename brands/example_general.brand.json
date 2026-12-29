@@ -5,7 +5,7 @@
   "desktopTitle": "通用刷题壳 · 桌面版",
   "packageName": "com.example.quizshell",
   "tabletPackageName": "com.example.quizshell.tablet",
-  "tenantId": "example-org",
+  "tenantId": "",
   "legacyShuiyiPurge": false,
   "backupFilePrefix": "刷题壳-学习记录",
   "cloudManifestUrl": "",
@@ -13,5 +13,6 @@
   "theme": {
     "primary": "#2563eb",
     "accent": "#0ea5e9"
-  }
+  },
+  "versionName": "1.2.3"
 }

@@ -8,6 +8,8 @@
     if (summaryText) items.push({ id: 'summary', label: isGuideRes ? '解题方向' : '核心结论', text: `【${isGuideRes ? '解题方向' : '核心结论'}】${summaryText}`, checked: true });
     const plain = asText(j.plainExplanation).trim();
     if (plain) items.push({ id: 'plainExplanation', label: '白话理解', text: `【白话理解】${plain}`, checked: false });
+    const principle = isGuideRes ? '' : asText(j.principle).trim();
+    if (principle) items.push({ id: 'principle', label: '原理与公式', text: `【原理与公式】${principle}`, checked: false });
 
     // 1. 核心考点与题眼（按需勾选，默认精简）
     const ep = j.examPoint;
@@ -366,13 +368,13 @@
   function renderVariantCard(stageEl, variant) {
     if (!stageEl || !variant) return;
     const optsHtml = (variant.options || []).map(o =>
-      `<button type="button" class="ai-variant-opt" data-vkey="${esc(o.key)}"><b>${esc(o.key)}.</b> ${esc(o.text)}</button>`
+      `<button type="button" class="ai-variant-opt" data-vkey="${esc(o.key)}"><b>${esc(o.key)}.</b> ${renderInlineText(o.text)}</button>`
     ).join('');
     stageEl.innerHTML = `
       <div class="ai-card ai-variant-card">
         <div class="ai-variant-notice">AI 练习题 · 未审核 · 不计分 ${esc(variant.changed||'')}</div>
         ${variant.keyPoint ? `<div class="ai-variant-kp">📌 变式核心考点：${esc(variant.keyPoint)}</div>` : ''}
-        <div class="ai-variant-stem">${esc(variant.stem)}</div>
+        <div class="ai-variant-stem">${renderInlineText(variant.stem)}</div>
         <div class="ai-variant-opts">${optsHtml}</div>
         <div class="ai-variant-feedback" style="display:none;"></div>
       </div>`;
@@ -393,7 +395,7 @@
         if (fb) {
           fb.style.display = 'block';
           fb.innerHTML = `<div class="${isOk ? 'ai-variant-ok' : 'ai-variant-bad'}">${isOk ? '✅ 与 AI 参考答案一致' : `❌ 判错，变式题正解为 ${esc(variant.answer)}`}</div>` +
-            `<div class="ai-variant-exp">${esc(variant.explanation || '')}</div>` +
+            `<div class="ai-variant-exp">${miniMd(variant.explanation || '')}</div>` +
             `<button type="button" class="ai-text-btn" id="ai-variant-again-btn">🔄 再换一题变式测我</button>`;
           const again = fb.querySelector('#ai-variant-again-btn');
           if (again) again.addEventListener('click', () => triggerVariantTest());

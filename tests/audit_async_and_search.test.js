@@ -1,4 +1,5 @@
 'use strict';
+const featureFixture = require('./feature_fixture');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,6 +22,17 @@ function view(bridge, apply) {
     src.slice(src.indexOf('function base64ToBytes'), src.indexOf('async function afterImport')) +
     ';return notifyViewFile')({ __SecurityEngine: bridge }, apply);
 }
+test('连续打开三个同名包，异步确认后再读下一包，解析失败不阻塞后续', async () => {
+  const queue = [1,2,3], seen = [];
+  const notify = view({
+    pendingImportInfo: () => queue.length && JSON.stringify({token:queue[0],hasNext:queue.length>1,size:1,name:'same.bank'}),
+    pendingImportChunk: (_,len,t) => Buffer.from([t]).toString('base64'),
+    consumePendingImport: async t => { await tick(); assert.equal(queue.shift(),t); }
+  }, async bytes => { seen.push(bytes[0]); return bytes[0] !== 2; });
+  await notify();
+  assert.deepEqual(seen,[1,2,3]);
+  assert.deepEqual(queue,[]);
+});
 test('Android 连续打开文件时只消费各自 token，同一失败通知不重试', async () => {
   for (const next of [1, 2]) {
     const gate = deferred(), seen = [], consumed = [];
@@ -55,7 +67,7 @@ test('Android 读取元信息尚未完成时收到重复通知，不启动并行
 function lan(bridge) {
   const timers = new Set();
   const App = new Function('window','document','setInterval','clearInterval',
-    'return class App {\n' + part('app','50_20') + part('app','50_30') + '\n}')(
+    'return ' + featureFixture(part('app','50_20'), part('app','50_30')))(
     {__SecurityEngine:bridge}, {getElementById:()=>null}, f => { timers.add(f); return f; }, f=>timers.delete(f));
   const app = Object.assign(new App(), {
     buildLanSyncPayloadJsonSync: ()=>'{}', setLanSyncStatus(){}, stopLanQuickSync(){},
@@ -130,7 +142,7 @@ test('缺失关键词只作部分匹配，完整解析命中优先，界面明�
   const {idx,bank}=searchFixture();
   const hits=await idx.search({banks:[bank],query:'ship missingtoken'});
   assert.ok(hits.length && hits.every(h=>h.partial));
-  const App=new Function('window','return class App {\n'+part('app','40_search')+'\n}')({ShellSearchIndex:idx});
+  const App=new Function('window','return '+featureFixture(part('app','40_search')))({ShellSearchIndex:idx});
   const dom={sheetSearchResults:{style:{}},sheetTileGrid:{style:{}}};
   const app=Object.assign(new App(),{dom,banks:[bank],sheetSearchScope:'all',sheetSearchQuery:'ship missingtoken',
     escapeHtml:String,highlightSnippetText:String});

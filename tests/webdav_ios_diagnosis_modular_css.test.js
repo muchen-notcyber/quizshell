@@ -743,7 +743,7 @@ test('4. ui_refine.js 模块化合包契约与 CSS @layer / !important 瘦身验
   const uiDirFiles = fs.readdirSync(path.join(ROOT, 'src', 'ui_refine')).filter(f => /^\d+_.*\.js$/.test(f)).sort();
   assert.equal(uiDirFiles.length, 10, 'src/ui_refine/ 应包含 10 个模块源码分片');
   const styleDirFiles = fs.readdirSync(path.join(ROOT, 'src', 'ui_refine_style')).filter(f => /^\d+_.*\.css$/.test(f));
-  assert.equal(styleDirFiles.length, 27, 'src/ui_refine_style/ 应包含 27 个模块源码分片');
+  assert.equal(styleDirFiles.length, 28, 'src/ui_refine_style/ 应包含 28 个模块源码分片');
 
   const styleCss = readRoot('style.css');
   const refineCss = readRoot('ui_refine.css');

@@ -4,7 +4,7 @@
   const MAX_ZIP_TOTAL_BYTES = 256 * 1024 * 1024;
   const MAX_ZIP_ENTRIES = 50000;
 
-  async function readZip(bufferOrU8) {
+  async function readZip(bufferOrU8, strict=false) {
     const isView = bufferOrU8 instanceof Uint8Array;
     const u8 = isView ? bufferOrU8 : new Uint8Array(bufferOrU8);
     if (u8.length < 22) throw new Error('无效的 ZIP 压缩包（文件过短）');
@@ -78,6 +78,7 @@
       const raw = u8.subarray(dataStart, dataStart + compSize);
       files.set(name.replace(/\\/g, '/'), { method, raw, crc, uncompSize });
     }
+    if(strict&&files.size!==entryCount)throw Error('文档目录重复或损坏');
     return files;
   }
 
@@ -94,7 +95,7 @@
     }
   }
 
-  async function inflate(raw, uncompSize, crc) {
+  async function inflate(raw, uncompSize, crc, cap=MAX_ZIP_ENTRY_BYTES) {
     if (typeof DecompressionStream === 'undefined') {
       throw new Error('当前 WebView 过旧且无解压能力，请改用 .json 题库或升级系统 WebView');
     }
@@ -127,7 +128,7 @@
         const val = step.value;
         if (!val || !val.byteLength) continue;
         total += val.byteLength;
-        if (total > MAX_ZIP_ENTRY_BYTES) {
+        if (total > cap) {
           try { await reader.cancel(); } catch (_) {}
           throw new Error('ZIP 单文件解压体积超出 128MB 安全上限（防解压炸弹拦截）');
         }
@@ -141,6 +142,7 @@
       }
       return out;
     }
+    if(cap<MAX_ZIP_ENTRY_BYTES)throw Error('当前环境无法限量解压');
     const buf = await new Response(stream).arrayBuffer();
     if (buf.byteLength > MAX_ZIP_ENTRY_BYTES) {
       throw new Error('ZIP 单文件解压体积超出 128MB 安全上限（防解压炸弹拦截）');

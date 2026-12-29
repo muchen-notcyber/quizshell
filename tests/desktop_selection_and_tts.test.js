@@ -26,7 +26,7 @@ test('电脑版划词汉译与朗读发音专项回归测试', async (t) => {
   await t.test('3. 划词伴随点击与点哪查哪保护 (防止选中后卡片立即消失)', () => {
     assert(appJs.includes('Date.now() - (this._lastMouseSelectionAt || 0) < 350'), '必须对划词结束后的伴随 click 进行时间窗口豁免');
     assert(appJs.includes('Math.hypot(e.clientX - this._mouseDownPos.x, e.clientY - this._mouseDownPos.y) > 6'), '必须对鼠标拖拽位移产生的 click 进行豁免');
-    assert(appJs.includes('el.closest(QuizApp.TEXT_SELECT_SCOPE)'), '必须支持题干/解析范围内单词点击直接切换查询');
+    assert(appJs.includes('el.closest(this.$static.TEXT_SELECT_SCOPE)'), '必须支持题干/解析范围内单词点击直接切换查询');
   });
 
   await t.test('4. 含义卡片常驻防护：失焦或折叠选区时不自动消失', () => {

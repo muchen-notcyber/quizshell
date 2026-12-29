@@ -1,4 +1,5 @@
 // [分片→app.js] 渲染当前题目、选项点击与多选提交、判分反馈、收藏、自动切题（答题主流程）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class QuestionRenderAnswer {
   // ================= 渲染题目卡片 =================
   // 英语题干自适应字号：按题目长度分档微调，短题用大字更饱满、长题略缩小，
   // 减少换行行数与贴屏边的单词，让文本块和屏幕宽度协调（档差收敛，观感不夸张）。
@@ -142,7 +143,7 @@
     if (!preserveScroll) this.resetCardScroll();
     this.reciteRevealedKeys = {};
     // 无朗读时不调用原生语音桥，仍允许停止在线语音等待中的请求。
-    if (this.speaking || this.speechSafetyTimer || QuizApp.USE_EDGE_TTS) this.stopSpeaking();
+    if (this.speaking || this.speechSafetyTimer || this.$static.USE_EDGE_TTS) this.stopSpeaking();
     // 重渲染前无条件清空文本选区与汉译卡，消灭任何残留的僵尸选区
     this.clearTextSelection();
     this.hideTextTransCard();
@@ -891,4 +892,37 @@
     // 更新一键隐藏记录按钮与醒目提示横幅（保留全局 hideRecordsMode 激活态）
     this.updateHideRecordsUI(true, this.isQuestionRecordHidden(q.id));
   }
-
+}, {
+  published: '_textSelDismissAt _textSelEverActive',
+  inputs: '_activeStealthQuestion _advanceBar _lastTouchAt _listenCovered _practiceDisplay _recallHidden' + ' ' +
+    '_roundPrefs _tool _viewingStealthQuestion _visitBusy _wrongRound autoNextCorrect currentBankId' + ' ' +
+    'currentIndex currentList currentPlaylistId dom examSession filterMode hideReciteOptionTrans' + ' ' +
+    'hideRecordsMode isReciteMode reciteClozeMode revealedRecordsMap sessionRetriedMap' + ' ' +
+    'showAllWrongRecords showEnglishTranslation speaking speechSafetyTimer',
+  state: '_advanceButtons _advanceFrame _currentRenderedTwinQKey _currentTwinPair _pendingSearchHighlight' + ' ' +
+    '_practiceAdvanceTimer _preloadedQIds _submittingPractice _textSelDismissAt _textSelEverActive' + ' ' +
+    '_twinExpanded multiTempSelection reciteRevealedKeys',
+  elements: 'analysisContent analysisContentInner analysisPanel cardContainer cardMainCol clearWrongBtn' + ' ' +
+    'correctAnswerText emptyState favIcon favText hideRecordsBanner hideRecordsBannerMsg hideRecordsIcon' + ' ' +
+    'hideRecordsText idxTag multiSubmitBtn nextBtn noteText openSheetViewBtn optionsList practiceMore' + ' ' +
+    'practiceOriginalNumber practiceQuestionMeta practiceShortNumber practiceStealthTag prevBtn' + ' ' +
+    'questionCard questionFavBtn questionMoreBtn questionNoteBtn questionTitle reciteOptTransIcon' + ' ' +
+    'reciteOptTransText redoSingleBtn resultBanner resultTwinWrap sheetFullscreenOverlay speakStemBtn' + ' ' +
+    'stemTransBadge stemTransBox stemTransText submitBtnWrap toggleHideRecordsBtn toggleReciteOptTransBtn' + ' ' +
+    'toggleStemTransBtn typeTag userAnswerText userAnswerWrap',
+  services: 'activePracticeRound applyPracticeAnalysisDefault applySearchHighlightToElement beginPracticeDisplay' + ' ' +
+    'capturePracticeScroll clearTextSelection emit escapeHtml evaluateStealthTest extractAnswerKeySet' + ' ' +
+    'flushInlineNoteDraft formatAnswerTranslation formatQuestionStem formatRichText getBankPlaylists' + ' ' +
+    'getCurrentBank getCurrentBankAnswers getCurrentBankFavorites getCurrentQuestion' + ' ' +
+    'getQuestionDisplayView getQuestionNote getQuestionWrongCount hideTextTransCard' + ' ' +
+    'incrementQuestionWrongCount isAnyModalOrDrawerOpen isMultipleQuestion isQuestionRecordHidden' + ' ' +
+    'navigate normalizeAnswerKeys openBankDrawer pulseFavoriteFeedback readingText' + ' ' +
+    'recomputeWrongFilterStats recordDailyStat recordSyncMutation renderAnalysisDetails' + ' ' +
+    'renderRevisionBadge renderWrongCauseFilterBar resetCardScroll resolveCanonicalAnswerKeys' + ' ' +
+    'restorePracticeScroll runHook saveBankAnswers saveBankFavorites setAnalysisCollapsed setFilter' + ' ' +
+    'setupImageFallbacks showAdvanceProgress showToast stopSpeaking submitStudyAttempt' + ' ' +
+    'syncPinnedImageForQuestion syncPracticeReadingDesk syncPracticeTools syncStudyFeedback' + ' ' +
+    'syncTwinToggleButton unpinQuestionImage updateCompactProgress updateDynamicDock updateMultiSummary' + ' ' +
+    'updateSheetTileInPlace',
+  statics: 'USE_EDGE_TTS'
+});

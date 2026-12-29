@@ -1,4 +1,5 @@
 // [分片→app.js] 富文本白名单 XSS 消毒与图片自动 HTTPS 升级（formatRichText / formatQuestionStem）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class RichText {
   // 富文本白名单 XSS 消毒与图片自动 HTTPS 协议升级
   formatRichText(html) {
     if (!html) return '';
@@ -258,4 +259,4 @@
       return `<span class="cloze-blank">${blank}</span>`;
     });
   }
-
+});

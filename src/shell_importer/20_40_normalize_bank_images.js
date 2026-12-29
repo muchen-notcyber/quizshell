@@ -20,7 +20,7 @@
       if (!section) {
         // 增量包可在已有章节下新增小节，保留原目录顺序并按首次出现追加。
         section = { id, title: q.sectionTitle || '小节 ' + id, questionCount: 0 };
-        (group.chapter.sections ||= []).push(section);
+        (group.chapter.sections || (group.chapter.sections = [])).push(section);
         group.sections.set(id, section);
       }
       section.questionCount++;

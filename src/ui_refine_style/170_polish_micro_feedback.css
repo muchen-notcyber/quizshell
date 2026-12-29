@@ -1,514 +1,107 @@
 /* [分片→ui_refine.css] 打磨级微反馈：答对扫光、答错微震、进度条流光、首页主卡光影、指针聚光灯｜只改分片；改完 npm run build:parts */
-/* ==========================================================================
-   收口质感升级：CTA 层级 / 纯 CSS 骨架屏 / 进度条展开 / 统一键帽 / 桌面 Tooltip / 统一空态
-   --------------------------------------------------------------------------
-   - 严格零 !important、零 transition: all、零 <11px 字号、零未定义 CSS 变量
-   ========================================================================== */
-
-/* 1. 无题库首屏 CTA 卡片与极简能力标签（GitHub Primer 风格） */
-.shell-empty-state > .shell-empty-inner {
-  max-width: 440px;
-  padding: 32px 28px 26px;
-  border-radius: 6px;
-  border: 1px solid var(--line);
-  box-shadow: none;
-}
-[data-theme="dark"] .shell-empty-state > .shell-empty-inner {
-  border-color: var(--line);
-  box-shadow: none;
-}
-.shell-empty-state .shell-empty-icon {
-  box-shadow: none;
-}
-[data-theme="dark"] .shell-empty-state .shell-empty-icon {
-  background: var(--surface-2);
-  border-color: var(--line);
-  box-shadow: none;
-}
-.shell-empty-caps {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 2px;
-}
-.shell-empty-caps > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  color: var(--ink-2);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.4;
-}
-.shell-empty-caps > span::before {
-  content: none;
-}
-#abyss-home-content.is-abyss-empty-surface .shell-empty-caps {
-  margin-top: 16px;
-}
-
-/* 2. 模考成绩单行动区主次 CTA 聚焦（单主按钮原则） */
-#exam-result-screen .exam-result-actions.is-wrong-priority #exam-review-wrong-btn {
-  grid-column: 1 / -1;
-  min-height: 48px;
-  background: var(--primary);
-  border-color: transparent;
-  color: var(--on-primary, #ffffff);
-  box-shadow: var(--shadow-1);
-}
-#exam-result-screen .exam-result-actions.is-wrong-priority #exam-review-wrong-btn:hover {
-  background: var(--primary-strong, var(--primary));
-}
-#exam-result-screen .exam-result-actions.is-wrong-priority #exam-exit-btn {
-  grid-column: 1 / -1;
-  background: var(--surface);
-  border-color: var(--line);
-  color: var(--ink-2);
-  box-shadow: none;
-}
-#exam-result-screen .exam-result-actions.is-perfect-priority #exam-exit-btn {
-  grid-column: 1 / -1;
-  min-height: 48px;
-  background: var(--primary);
-  border-color: transparent;
-  color: var(--on-primary, #ffffff);
-  box-shadow: var(--shadow-1);
-}
-
-/* 3. 纯 CSS 合成动画骨架屏（Skeleton，对标 shadcn/ui） */
-.abyss-skel-card {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1px solid var(--line-soft);
-}
-.abyss-skel-group {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  width: 100%;
-  max-width: 320px;
-  margin-top: 8px;
-}
-.abyss-skel-line,
-.abyss-skel-bar {
-  position: relative;
-  display: block;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--surface-2);
-}
-.abyss-skel-line {
-  width: 100%;
-  height: 12px;
-}
-.abyss-skel-line.is-title {
-  width: 62%;
-  height: 15px;
-}
-.abyss-skel-line.is-meta {
-  width: 44%;
-  height: 11px;
-}
-.abyss-skel-line.is-short {
-  width: 72%;
-}
-.abyss-skel-line.is-sm {
-  width: 72px;
-  height: 11px;
-}
-.abyss-skel-bar {
-  width: 100%;
-  height: 5px;
-  border-radius: 999px;
-  margin: 6px 0 4px;
-}
-.abyss-skel-line::after,
-.abyss-skel-bar::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.42) 50%, transparent 100%);
-  transform: translate3d(-100%, 0, 0);
-  will-change: transform;
-  animation: abyss-skel-shimmer 1.35s var(--ease-io, ease-in-out) infinite;
-}
-[data-theme="dark"] .abyss-skel-line::after,
-[data-theme="dark"] .abyss-skel-bar::after {
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.09) 50%, transparent 100%);
-}
-@keyframes abyss-skel-shimmer {
-  0% {
-    transform: translate3d(-100%, 0, 0);
-  }
-  100% {
-    transform: translate3d(100%, 0, 0);
-  }
-}
-
-/* 4. 进度条首次入场平滑展开（仅 transform: scaleX，零重排） */
-.abyss-shelf-bar > i {
-  transform-origin: left center;
-}
-.abyss-shelf-bar > i.is-bar-primed {
-  transform: scaleX(0);
-  transition: none;
-}
-.abyss-shelf-bar > i.is-bar-revealed {
-  transform: scaleX(1);
-  transition: transform 280ms var(--ease-out);
-}
-
-/* 5. 统一触感键帽（<kbd> / .abyss-kbd，对标 shadcn/ui） */
-.abyss-cmdk-foot kbd,
-.shortcut-hint kbd,
-.abyss-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  margin: 0 2px;
-  border-radius: 5px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: inset 0 -1px 0 var(--line);
-  color: var(--ink-2);
-  font-family: var(--font-num, monospace);
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1;
-  vertical-align: middle;
-}
-[data-theme="dark"] kbd,
-[data-theme="dark"] .abyss-kbd {
-  background: var(--surface-2);
-  border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.5);
-  color: var(--ink);
-}
-
-/* 6. 桌面端精确指针轻量悬浮提示（固定定位防 overflow:hidden 裁切与边缘溢出） */
-.abyss-desktop-tip {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 9998;
-  padding: 5px 9px;
-  border-radius: 7px;
-  background: var(--ink);
-  color: var(--surface);
-  font-size: 0.75rem;
-  font-weight: 500;
-  line-height: 1.25;
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  box-shadow: var(--shadow-2, var(--shadow-1));
-  will-change: transform, opacity;
-  transition: opacity 130ms var(--ease-out);
-}
-.abyss-desktop-tip.is-open {
-  opacity: 0.96;
-}
-@media (hover: none), (pointer: coarse) {
-  .abyss-desktop-tip {
-    display: none;
-  }
-}
-
-/* 7. 统一功能空状态卡片（错题/收藏/搜题/模考空态视觉收口） */
-#empty-state.empty-state {
-  max-width: 440px;
-  margin: 28px auto;
-  padding: 40px 26px 34px;
-  border-style: solid;
-  border-color: var(--line);
-  border-radius: 20px;
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-}
-#empty-state.empty-state h3 {
-  font-size: 1.0625rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  color: var(--ink);
-}
-#empty-state.empty-state p {
-  max-width: 30ch;
-  margin: 8px auto 0;
-  font-size: 0.875rem;
-  line-height: 1.65;
-  color: var(--ink-3);
-}
-#empty-state.empty-state .primary-btn {
-  min-height: 40px;
-  margin-top: 20px;
-  border-radius: 10px;
-  font-weight: 600;
-}
-.abyss-cmdk-empty,
-.exam-empty-tip {
-  border-radius: 14px;
-  border: 1px solid var(--line-soft);
-  background: var(--surface-2);
-  color: var(--ink-3);
-}
-
-/* 8. 减弱动态效果完整降级 */
-@media (prefers-reduced-motion: reduce) {
-  .abyss-skel-line::after,
-  .abyss-skel-bar::after {
-    animation: none;
-    display: none;
-  }
-  .abyss-shelf-bar > i.is-bar-primed,
-  .abyss-shelf-bar > i.is-bar-revealed {
-    transform: none;
-    transition: none;
-  }
-  .abyss-desktop-tip {
-    transition: none;
-  }
-}
-
-/* ==========================================================================
-   方案 A + B：刷题主界面高感知手感升级 & 首页驾驶舱一眼惊艳升级
-   --------------------------------------------------------------------------
-   - 严格遵守 DESIGN.md：零 !important、零 transition: all、零 <11px 字号
-   - 严格保护已作答锁定态零闪烁，所有动效支持 prefers-reduced-motion 降级
-   ========================================================================== */
-
-/* ---------- A1. 答对瞬间：利落键帽微确认（取消刺眼斜向扫光） ---------- */
-.option-item.mm-correct-pop { overflow: clip; position: relative; }
-.option-item.mm-correct-pop::before,
-[data-theme="dark"] .option-item.mm-correct-pop::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(99,164,255,0.32), transparent);
-  animation: mm-correct-sheen 480ms cubic-bezier(0.16, 1, 0.3, 1) 1 both;
-}
-.option-item.mm-correct-pop .option-key { animation: mm-key-pop 200ms var(--ease-out) 1 both; }
-@keyframes mm-correct-sheen {
-  from { transform: translateX(-100%); opacity: 0.9; }
-  to { transform: translateX(100%); opacity: 0; }
-}
-@keyframes mm-key-pop {
-  0% {
-    transform: scale(0.92);
-  }
-  60% {
-    transform: scale(1.04);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-
-/* ---------- A2. 答错瞬间：阻尼物理微震 ---------- */
-.option-item.ur-wrong-shake {
-  will-change: transform;
-  animation: mm-wrong-damped-shake 280ms var(--ease-out) 1 both;
-}
-@keyframes mm-wrong-damped-shake {
-  0% { transform: translate3d(0, 0, 0); }
-  20% { transform: translate3d(-5px, 0, 0); }
-  42% { transform: translate3d(4px, 0, 0); }
-  64% { transform: translate3d(-2.5px, 0, 0); }
-  84% { transform: translate3d(1px, 0, 0); }
-  100% { transform: translate3d(0, 0, 0); }
-}
-
-/* ---------- A3. 切题后文字立即可读，仅保留短位移 ---------- */
-#options-list.mm-opts-enter .option-item {
-  animation: mm-opt-enter var(--dur-fast) var(--ease-out) both;
-}
-#options-list.mm-opts-enter .option-item:nth-child(2) { animation-delay: 8ms; }
-#options-list.mm-opts-enter .option-item:nth-child(3) { animation-delay: 16ms; }
-#options-list.mm-opts-enter .option-item:nth-child(n+4) { animation-delay: 24ms; }
-@keyframes mm-opt-enter {
-  from { transform: translate3d(0, 3px, 0); }
-  to { transform: translate3d(0, 0, 0); }
-}
-
-/* ---------- A4. 未答选项桌面悬停：GitHub Primer 干脆底色反馈（无位移、无蓝光） ---------- */
-@media (hover: hover) and (pointer: fine) {
-  #options-list:not(.ur-answered) .option-item:not(.locked):not(.correct):not(.wrong),
-  #exam-options-list .option-item:not(.locked):not(.correct):not(.wrong) {
-    transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
-  }
-  #options-list:not(.ur-answered) .option-item:not(.locked):not(.correct):not(.wrong):hover,
-  #exam-options-list .option-item:not(.locked):not(.correct):not(.wrong):hover {
-    background-color: var(--surface-2);
-    border-color: var(--line-strong);
-    box-shadow: none;
-    transform: none;
-  }
-  [data-theme="dark"] #options-list:not(.ur-answered) .option-item:not(.locked):not(.correct):not(.wrong):hover,
-  [data-theme="dark"] #exam-options-list .option-item:not(.locked):not(.correct):not(.wrong):hover {
-    background-color: var(--surface-2);
-    border-color: var(--line-strong);
-    box-shadow: none;
-  }
-  #options-list:not(.ur-answered) .option-item:not(.locked):not(.correct):not(.wrong):hover .option-key,
-  #exam-options-list .option-item:not(.locked):not(.correct):not(.wrong):hover .option-key {
-    background: var(--surface);
-    border-color: var(--line-strong);
-    color: var(--ink);
-  }
-}
-
-/* ---------- A5. 刷题进度条流光端点与推进脉冲 ---------- */
-.global-progress-fill {
-  opacity: 0.92;
-  border-radius: 0 999px 999px 0;
-  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-strong, var(--primary)) 100%);
-  box-shadow: 0 0 10px -2px var(--primary-tint);
-}
-.global-progress-fill::after,
-.exam-progress-fill::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  right: 0;
-  width: 34px;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.72) 100%);
-}
-.global-progress-fill.mm-prog-pulse::after {
-  animation: mm-prog-tip-flash 400ms var(--ease-out) 1 both;
-}
-@keyframes mm-prog-tip-flash {
-  0% { opacity: 0.45; transform: scaleX(0.8); }
-  40% { opacity: 1; transform: scaleX(1.35); }
-  100% { opacity: 0.7; transform: scaleX(1); }
-}
-
-/* ---------- B1. 首页 Hero 主卡：纯净 Primer 平面与边框（移除光晕、波点、斜向扫光） ---------- */
-#abyss-home-view .abyss-hero {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  box-shadow: none;
-}
-[data-theme="dark"] #abyss-home-view .abyss-hero {
-  box-shadow: none;
-}
-body[data-style="apple"] #abyss-home-view .abyss-hero,
-body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-hero {
-  background-image: none;
-}
-
-/* 「继续练习」主按钮：干脆实色与轻微底色加深 */
-#abyss-home-view .abyss-resume-card {
-  position: relative;
-  overflow: hidden;
-  box-shadow: none;
-}
-#abyss-home-view .abyss-resume-card::after {
-  content: none;
-}
-#abyss-home-view .abyss-resume-card .ic {
-  transition: transform 140ms var(--ease-out);
-}
-@media (hover: hover) and (pointer: fine) {
-  #abyss-home-view .abyss-resume-card:hover {
-    opacity: 1;
-    transform: none;
-    box-shadow: none;
-    background: var(--primary-strong);
-  }
-  #abyss-home-view .abyss-resume-card:hover .ic {
-    transform: translate3d(2px, 0, 0);
-  }
-}
-
-/* ---------- B2. 关闭卡片指针聚光灯 ---------- */
-@media (hover: hover) and (pointer: fine) {
-  #abyss-home-view .abyss-hero {
-    position: relative;
-    overflow: hidden;
-  }
-  #abyss-home-view .abyss-hero::before,
-  [data-theme="dark"] #abyss-home-view .abyss-hero::before {
-    content: none;
-    background: none;
-    opacity: 0;
-  }
-  #abyss-home-view .abyss-quick-btn > *,
-  #abyss-home-view .abyss-panel-card > *,
-  #abyss-home-view .abyss-shelf-card > * {
-    position: relative;
-    z-index: 2;
-  }
-}
-
-/* ---------- B3. 今日主卡入场与首页细节 ---------- */
-@media (prefers-reduced-motion: no-preference) {
-  html[data-motion="full"] #abyss-home-view.is-entering .abyss-hero.is-arriving {
-    animation: mm-home-rise 180ms var(--ease-out) both;
-  }
-}
-@keyframes mm-home-rise {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 12px, 0) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
-#abyss-home-view .abyss-quick-ic {
-  transition: transform 180ms var(--spring-bounce);
-}
-@media (hover: hover) and (pointer: fine) {
-  #abyss-home-view .abyss-quick-btn:not(.is-quiet):hover {
-    transform: none;
-    background-color: var(--surface-2);
-    border-color: var(--line-strong);
-    box-shadow: none;
-  }
-  #abyss-home-view .abyss-quick-btn:not(.is-quiet):hover .abyss-quick-ic {
-    transform: none;
-  }
-  #abyss-home-view .abyss-quick-btn.is-gold:hover,
-  #abyss-home-view .abyss-quick-btn.is-brand:hover,
-  #abyss-home-view .abyss-quick-btn.is-coral:hover,
-  #abyss-home-view .abyss-quick-btn.is-jade:hover { border-color: var(--line-strong); }
-  #abyss-home-view .abyss-heat-cell {
-    transition: transform 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
-  }
-  #abyss-home-view .abyss-heat-cell:hover {
-    transform: scale(1.08);
-    position: relative;
-    z-index: 2;
-    box-shadow: 0 0 0 1px var(--ink-2);
-  }
-}
-
-#abyss-home-view .abyss-weak-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-#abyss-home-view .abyss-weak-tag::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--error);
-}
-
-
+.shell-empty-state>.shell-empty-inner{max-width:440px;padding:32px 28px 26px;border-radius:6px;border:var(--stroke);box-shadow:none}
+[data-theme="dark"] .shell-empty-state>.shell-empty-inner{border-color:var(--line);box-shadow:none}
+.shell-empty-state .shell-empty-icon{box-shadow:none}
+[data-theme="dark"] .shell-empty-state .shell-empty-icon{background:var(--surface-2);border-color:var(--line);box-shadow:none}
+.shell-empty-caps{display:inline-flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin-top:2px}
+.shell-empty-caps>span{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;background:var(--surface-2);border:var(--stroke);color:var(--ink-2);font-size:.75rem;font-weight:500;line-height:1.4}
+.shell-empty-caps>span::before{content:none}
+#abyss-home-content.is-abyss-empty-surface .shell-empty-caps{margin-top:16px}
+#exam-result-screen .exam-result-actions.is-wrong-priority #exam-review-wrong-btn{grid-column:1 / -1;min-height:48px;background:var(--primary);border-color:transparent;color:var(--on-primary,#fff);box-shadow:var(--shadow-1)}
+#exam-result-screen .exam-result-actions.is-wrong-priority #exam-review-wrong-btn:hover{background:var(--primary-strong,var(--primary))}
+#exam-result-screen .exam-result-actions.is-wrong-priority #exam-exit-btn{grid-column:1 / -1;background:var(--surface);border-color:var(--line);color:var(--ink-2);box-shadow:none}
+#exam-result-screen .exam-result-actions.is-perfect-priority #exam-exit-btn{grid-column:1 / -1;min-height:48px;background:var(--primary);border-color:transparent;color:var(--on-primary,#fff);box-shadow:var(--shadow-1)}
+.abyss-skel-card{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;background:var(--surface);border:var(--stroke-soft)}
+.abyss-skel-group{display:flex;flex-direction:column;gap:9px;width:100%;max-width:320px;margin-top:8px}
+.abyss-skel-line,.abyss-skel-bar{position:relative;display:block;overflow:hidden;border-radius:6px;background:var(--surface-2)}
+.abyss-skel-line{width:100%;height:12px}
+.abyss-skel-line.is-title{width:62%;height:15px}
+.abyss-skel-line.is-meta{width:44%;height:11px}
+.abyss-skel-line.is-short{width:72%}
+.abyss-skel-bar{width:100%;height:5px;border-radius:999px;margin:6px 0 4px}
+.abyss-skel-line::after,.abyss-skel-bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.42) 50%,transparent 100%);transform:translate3d(-100%,0,0);will-change:transform;animation:abyss-skel-shimmer 1.35s var(--ease-io,ease-in-out) infinite}
+[data-theme="dark"] .abyss-skel-line::after,[data-theme="dark"] .abyss-skel-bar::after{background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.09) 50%,transparent 100%)}
+@keyframes abyss-skel-shimmer{0%{transform:translate3d(-100%,0,0)}
+100%{transform:translate3d(100%,0,0)}
+}
+.abyss-shelf-bar>i{transform-origin:left center}
+.abyss-shelf-bar>i.is-bar-primed{transform:scaleX(0);transition:none}
+.abyss-shelf-bar>i.is-bar-revealed{transform:scaleX(1);transition:transform 280ms var(--ease-out)}
+.abyss-cmdk-foot kbd,.abyss-kbd{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;margin:0 2px;border-radius:5px;background:var(--surface);border:var(--stroke);box-shadow:inset 0 -1px 0 var(--line);color:var(--ink-2);font-family:var(--font-num,monospace);font-size:.75rem;font-weight:600;line-height:1;vertical-align:middle}
+[data-theme="dark"] kbd,[data-theme="dark"] .abyss-kbd{background:var(--surface-2);border-color:rgba(255,255,255,.14);box-shadow:inset 0 -1px 0 rgba(0,0,0,.5);color:var(--ink)}
+.abyss-desktop-tip{position:fixed;top:0;left:0;z-index:9998;padding:5px 9px;border-radius:7px;background:var(--ink);color:var(--surface);font-size:.75rem;font-weight:500;line-height:1.25;white-space:nowrap;pointer-events:none;opacity:0;box-shadow:var(--shadow-2,var(--shadow-1));will-change:transform,opacity;transition:opacity 130ms var(--ease-out)}
+.abyss-desktop-tip.is-open{opacity:.96}
+@media (hover:none),(pointer:coarse){.abyss-desktop-tip{display:none}
+}
+#empty-state.empty-state{max-width:440px;margin:28px auto;padding:40px 26px 34px;border-style:solid;border-color:var(--line);border-radius:20px;background:var(--surface);box-shadow:var(--shadow-1)}
+#empty-state.empty-state h3{font-size:1.0625rem;font-weight:700;letter-spacing:-.015em;color:var(--ink)}
+#empty-state.empty-state p{max-width:30ch;margin:8px auto 0;font-size:.875rem;line-height:1.65;color:var(--ink-3)}
+#empty-state.empty-state .primary-btn{min-height:40px;margin-top:20px;border-radius:10px;font-weight:600}
+.abyss-cmdk-empty,.exam-empty-tip{border-radius:14px;border:var(--stroke-soft);background:var(--surface-2);color:var(--ink-3)}
+@media (prefers-reduced-motion:reduce){.abyss-skel-line::after,.abyss-skel-bar::after{animation:none;display:none}
+.abyss-shelf-bar>:is(i.is-bar-primed,i.is-bar-revealed){transform:none;transition:none}
+.abyss-desktop-tip{transition:none}
+}
+.option-item.mm-correct-pop{overflow:clip;position:relative}
+.option-item.mm-correct-pop::before,[data-theme="dark"] .option-item.mm-correct-pop::before{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(99,164,255,.32),transparent);animation:mm-correct-sheen 480ms cubic-bezier(.16,1,.3,1) 1 both}
+.option-item.mm-correct-pop .option-key{animation:mm-key-pop 200ms var(--ease-out) 1 both}
+@keyframes mm-correct-sheen{from{transform:translateX(-100%);opacity:.9}
+to{transform:translateX(100%);opacity:0}
+}
+@keyframes mm-key-pop{0%{transform:scale(.92)}
+60%{transform:scale(1.04)}
+100%{transform:scale(1)}
+}
+.option-item.ur-wrong-shake{will-change:transform;animation:mm-wrong-damped-shake 280ms var(--ease-out) 1 both}
+@keyframes mm-wrong-damped-shake{0%{transform:translate3d(0,0,0)}
+20%{transform:translate3d(-5px,0,0)}
+42%{transform:translate3d(4px,0,0)}
+64%{transform:translate3d(-2.5px,0,0)}
+84%{transform:translate3d(1px,0,0)}
+100%{transform:translate3d(0,0,0)}
+}
+#options-list.mm-opts-enter .option-item{animation:mm-opt-enter var(--dur-fast) var(--ease-out) both}
+#options-list.mm-opts-enter .option-item:nth-child(2){animation-delay:8ms}
+#options-list.mm-opts-enter .option-item:nth-child(3){animation-delay:16ms}
+#options-list.mm-opts-enter .option-item:nth-child(n+4){animation-delay:24ms}
+@keyframes mm-opt-enter{from{transform:translate3d(0,3px,0)}
+to{transform:translate3d(0,0,0)}
+}
+@media (hover:hover) and (pointer:fine){#options-list:not(.ur-answered) .option-item:not(.locked):not(.correct):not(.wrong),#exam-options-list .option-item:not(.locked):not(.correct):not(.wrong){transition:border-color 140ms var(--ease-out),background-color 140ms var(--ease-out)}
+#options-list:not(.ur-answered) .option-item:not(.locked):not(.correct):not(.wrong):hover,#exam-options-list .option-item:not(.locked):not(.correct):not(.wrong):hover{background-color:var(--surface-2);border-color:var(--line-strong);box-shadow:none;transform:none}
+[data-theme="dark"] #options-list:not(.ur-answered) .option-item:not(.locked):not(.correct):not(.wrong):hover,[data-theme="dark"] #exam-options-list .option-item:not(.locked):not(.correct):not(.wrong):hover{background-color:var(--surface-2);border-color:var(--line-strong);box-shadow:none}
+#options-list:not(.ur-answered) .option-item:not(.locked):not(.correct):not(.wrong):hover .option-key,#exam-options-list .option-item:not(.locked):not(.correct):not(.wrong):hover .option-key{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
+}
+.global-progress-fill{opacity:.92;border-radius:0 999px 999px 0;background:linear-gradient(90deg,var(--primary) 0%,var(--primary-strong,var(--primary)) 100%);box-shadow:0 0 10px -2px var(--primary-tint)}
+.global-progress-fill::after,.exam-progress-fill::after{content:"";position:absolute;top:0;bottom:0;right:0;width:34px;pointer-events:none;background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.72) 100%)}
+.global-progress-fill.mm-prog-pulse::after{animation:mm-prog-tip-flash 400ms var(--ease-out) 1 both}
+@keyframes mm-prog-tip-flash{0%{opacity:.45;transform:scaleX(.8)}
+40%{opacity:1;transform:scaleX(1.35)}
+100%{opacity:.7;transform:scaleX(1)}
+}
+#abyss-home-view .abyss-hero{position:relative;overflow:hidden;isolation:isolate;box-shadow:none}
+[data-theme="dark"] #abyss-home-view .abyss-hero{box-shadow:none}
+body[data-style="apple"] #abyss-home-view .abyss-hero,body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-hero{background-image:none}
+#abyss-home-view .abyss-resume-card{position:relative;overflow:hidden;box-shadow:none}
+#abyss-home-view .abyss-resume-card::after{content:none}
+#abyss-home-view .abyss-resume-card .ic{transition:transform 140ms var(--ease-out)}
+@media (hover:hover) and (pointer:fine){#abyss-home-view .abyss-resume-card:hover{opacity:1;transform:none;box-shadow:none;background:var(--primary-strong)}
+#abyss-home-view .abyss-resume-card:hover .ic{transform:translate3d(2px,0,0)}
+#abyss-home-view .abyss-hero{position:relative;overflow:hidden}
+#abyss-home-view .abyss-hero::before,[data-theme="dark"] #abyss-home-view .abyss-hero::before{content:none;background:none;opacity:0}
+#abyss-home-view .abyss-quick-btn>*,#abyss-home-view .abyss-panel-card>*,#abyss-home-view .abyss-shelf-card>*{position:relative;z-index:2}
+}
+@media (prefers-reduced-motion:no-preference){html[data-motion="full"] #abyss-home-view.is-entering .abyss-hero.is-arriving{animation:mm-home-rise 180ms var(--ease-out) both}
+}
+@keyframes mm-home-rise{from{opacity:0;transform:translate3d(0,12px,0) scale(.985)}
+to{opacity:1;transform:translate3d(0,0,0) scale(1)}
+}
+#abyss-home-view .abyss-quick-ic{transition:transform 180ms var(--spring-bounce)}
+@media (hover:hover) and (pointer:fine){#abyss-home-view .abyss-quick-btn:not(.is-quiet):hover{transform:none;background-color:var(--surface-2);border-color:var(--line-strong);box-shadow:none}
+#abyss-home-view .abyss-quick-btn:not(.is-quiet):hover .abyss-quick-ic{transform:none}
+#abyss-home-view :is(.abyss-quick-btn.is-gold:hover,.abyss-quick-btn.is-brand:hover,.abyss-quick-btn.is-coral:hover,.abyss-quick-btn.is-jade:hover){border-color:var(--line-strong)}
+#abyss-home-view .abyss-heat-cell{transition:transform 120ms var(--ease-out),box-shadow 120ms var(--ease-out)}
+#abyss-home-view .abyss-heat-cell:hover{transform:scale(1.08);position:relative;z-index:2;box-shadow:0 0 0 1px var(--ink-2)}
+}
+#abyss-home-view .abyss-weak-tag{display:inline-flex;align-items:center;gap:4px}
+#abyss-home-view .abyss-weak-tag::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--error)}

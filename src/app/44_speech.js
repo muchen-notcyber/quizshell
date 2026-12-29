@@ -1,4 +1,5 @@
 // [分片→app.js] 英语朗读：Web Speech、Sherpa 离线多音色、Edge TTS 队列、播放态按钮｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Speech {
   initSpeechRateUI() {
     this.syncSpeechRateButtons();
     document.querySelectorAll('[data-speech-rate]').forEach(btn => {
@@ -111,7 +112,7 @@
 
     // 1) Edge 在线神经音色已从自动链摘除：它与所选离线音色不是同一人声，
     //    引擎异常时顶班会造成「切了音色却听不出变化」的错觉（保留代码，需要时可开关）
-    if (QuizApp.USE_EDGE_TTS && this.edgeTtsReady()) {
+    if (this.$static.USE_EDGE_TTS && this.edgeTtsReady()) {
       this.primeEdgeAudio(); // 借用户手势解锁音频播放，规避合成耗时后的自动播放限制
       this.edgeTtsSpeak(clean).then(started => {
         if (token !== this.speechToken) { if (started) this.stopEdgeAudio(); return; }
@@ -527,8 +528,8 @@
         resolve(ok);
       };
 
-      const voice = QuizApp.EDGE_TTS_VOICE;
-      const token = QuizApp.EDGE_TTS_TOKEN;
+      const voice = this.$static.EDGE_TTS_VOICE;
+      const token = this.$static.EDGE_TTS_TOKEN;
       // Sec-MS-GEC 防护令牌：SHA256(token + Windows文件时间秒)，按五分钟窗口取整
       const ticks = Math.floor((Date.now() / 1000 + 11644473600) / 300) * 300;
       const getGec = async () => {
@@ -539,7 +540,7 @@
             return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
           } catch (_) {}
         }
-        return QuizApp.sha256(text);
+        return this.$static.sha256(text);
       };
 
       Promise.resolve().then(async () => {
@@ -912,4 +913,15 @@
       selSpeakBtn.title = playing ? '停止朗读' : '朗读所选英文';
     }
   }
-
+}, {
+  published: '_edgeAudio _lessonSpeechProgress _lessonSpeechToken',
+  inputs: '_lessonSpeech dom speechRate',
+  state: '_edgeAudio _edgeCooldownUntil _edgePrimed _edgeStoppedIntentionally _edgeWs _lastSherpaColdToastAt' + ' ' +
+    '_lessonSpeechProgress _lessonSpeechToken _sherpaPendingPreview _sherpaPlayingVoice' + ' ' +
+    '_sherpaReadyConfirmed _sherpaUiInit _speechVoicesBound cachedSpeechVoice speaking speakingKey' + ' ' +
+    'speakingSource speakingVia speechSafetyTimer speechToken',
+  elements: 'examSpeakBtn speakStemBtn',
+  services: 'escapeHtml getCurrentQuestion getSpeechRateSteps lessonSpeechFailure renderVocabSelectBar' + ' ' +
+    'setSpeechRate showConfirm showToast stripHtml syncLessonCassette syncSpeechRateButtons',
+  statics: 'EDGE_TTS_TOKEN EDGE_TTS_VOICE USE_EDGE_TTS sha256'
+});

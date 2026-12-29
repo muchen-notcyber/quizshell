@@ -1,9 +1,8 @@
 // [分片→app.js] 试卷练习：客观题组卷、章节范围、组卷预览、计时、标记检查与结果｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ExamPaper {
   objectiveQuestion(q) {
-    if (!q || !Array.isArray(q.options) || q.options.length<2 ||
-        !['single','multiple','judge','indefinite'].includes(q.type || 'single')) return false;
-    const answer=this.resolveCanonicalAnswerKeys(q);
-    return !!answer && [...answer].every(key=>q.options.some(o=>o?.key===key && String(o.text||'').trim()));
+    const answer = (q && Array.isArray(q.options) && q.options.length >= 2) ? this.resolveCanonicalAnswerKeys(q) : '';
+    return QuizDomainServices.examPaper.isObjectiveQuestion(q, answer);
   }
 
   paperChapters() {
@@ -130,22 +129,7 @@
   }
 
   cleanPaper(raw, ids) {
-    if (!raw || typeof raw!=='object') return null;
-    const text=(s,max=120)=>typeof s==='string'?s.slice(0,max):'';
-    const valid=new Set(ids.map(String));
-    const p={id:text(raw.id,64),shape:text(raw.shape,10000),revision:text(raw.revision),source:text(raw.source),
-      shuffle:raw.shuffle===true,estimate:Number.isFinite(raw.estimate)&&raw.estimate>=0&&raw.estimate<=100?raw.estimate:null,
-      estimatedAt:Number.isSafeInteger(raw.estimatedAt)?raw.estimatedAt:0,overlap:Math.min(100,Math.max(0,Number(raw.overlap)||0)),
-      marks:[...new Set((Array.isArray(raw.marks)?raw.marks:[]).filter(id=>valid.has(id)))],
-      keys:Object.create(null),times:Object.create(null),changes:Object.create(null),orders:Object.create(null)};
-    for (const id of valid) {
-      const keys=value=>typeof value==='string' && /^[A-Z]{1,26}$/.test(value)?value:'';
-      if (keys(raw.keys?.[id])) p.keys[id]=raw.keys[id];
-      if (keys(raw.orders?.[id])) p.orders[id]=raw.orders[id];
-      if (Number.isFinite(raw.times?.[id])) p.times[id]=Math.min(86400000,Math.max(0,raw.times[id]));
-      if (Array.isArray(raw.changes?.[id])) p.changes[id]=raw.changes[id].slice(0,500).map(keys);
-    }
-    return p;
+    return QuizDomainServices.examPaper.cleanPaper(raw, ids);
   }
 
   restorePaperOrder(s) {
@@ -210,7 +194,7 @@
 
   rememberExamChoice(s,q,choice) {
     if (!s.paper) return;
-    const changes=s.paper.changes[q.id] ||= [];
+    const changes=s.paper.changes[q.id] || (s.paper.changes[q.id] = []);
     if (changes.at(-1)!==choice) changes.push(choice);
   }
 
@@ -295,4 +279,12 @@
     for (const {q,i,path} of changes) link(q,'第 '+(i+1)+' 题 · '+path);
     for (const [id,row] of chapterStats) this.studyElement(details,'p',(titles.get(id)||'未分章')+' · '+row.c+'/'+row.n+' · '+Math.round(100*row.c/row.n)+'%');
   }
-
+}, {
+  inputs: '_studyBlurred _tool dom examConfig examSelectedChapters examSession optionShuffle userAnswersMap',
+  state: '_paperValues',
+  elements: 'examSheetOverlay',
+  services: 'closeExamSheet computeBankFsrsPlan examNavigate exitExam getCurrentBank getExamHistory' + ' ' +
+    'getQuestionDisplayView getQuestionWrongCount isExamAnswerCorrect isMultipleQuestion' + ' ' +
+    'jumpToExamReviewQuestion newStudyId recordStudyAttempt resolveCanonicalAnswerKeys runHook' + ' ' +
+    'saveExamDraft saveLearningBook showToast shuffleArray splitQuota startPracticeRound studyElement'
+});

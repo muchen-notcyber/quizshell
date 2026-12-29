@@ -1,4 +1,5 @@
 // [分片→app.js] iOS/Safari 备份守护：环境判定、作答检查点、守护横幅｜只改分片；改完 npm run build:app
+QuizFeatures.define(class IosBackupGuard {
   // -------------------- 🛡️ iOS / Safari 备份守护提醒 --------------------
 
   /** 判定当前是否运行在易发生离线清理的 iOS / iPadOS 网页或主屏 PWA 环境。 */
@@ -158,3 +159,7 @@
     const banner = typeof document !== 'undefined' ? document.getElementById('ios-backup-guard-banner') : null;
     if (banner) banner.style.display = 'none';
   }
+}, {
+  inputs: '_forceIosEnvForTest _webdavApplyingRemote banks',
+  services: 'emit loadWebdavConfig'
+});

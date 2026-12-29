@@ -1,4 +1,5 @@
 // [分片→app.js] 图解：坐标换算、校验与图解弹层｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Diagram {
   // Coordinates are relative to actual pixels. The transformed layer has the image's exact bounds.
   diagramPoint(rect,angle,x,y) {
     const u=(x-rect.left)/rect.width,v=(y-rect.top)/rect.height;
@@ -127,4 +128,9 @@
     }
     return remaining.some(p=>p.length===sequence.length)?0:sequence.length+1;
   }
-
+}, {
+  inputs: 'dom examSession',
+  elements: 'questionTitle',
+  services: 'getCurrentBank getCurrentQuestion lessonEnabled markStudyHint openRevisionHub stopSpeaking' + ' ' +
+    'studyElement studyPanel'
+});

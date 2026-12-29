@@ -47,8 +47,8 @@ def load_brand_config():
 
 _BRAND_CFG = load_brand_config()
 SHORT_APP_NAME = str(_BRAND_CFG.get("appName") or "刷题壳").strip() or "刷题壳"
-APP_NAME = str(_BRAND_CFG.get("desktopTitle") or SHORT_APP_NAME or "QuizShell · 桌面版").strip() or "QuizShell · 桌面版"
-APP_VER = "1.2.1"
+APP_NAME = str(_BRAND_CFG.get("desktopTitle") or SHORT_APP_NAME or "刷题壳").strip() or "刷题壳"
+APP_VER = "1.2.3"
 if _BRAND_CFG.get("versionName"):
     APP_VER = str(_BRAND_CFG.get("versionName")).strip() or APP_VER
 PUBLISHER = str(_BRAND_CFG.get("publisher") or (f"{SHORT_APP_NAME} Team" if SHORT_APP_NAME != "刷题壳" else "QuizShell Team")).strip()

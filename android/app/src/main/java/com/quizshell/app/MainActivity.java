@@ -109,6 +109,7 @@ public class MainActivity extends Activity {
 
     private final Object pendingImportLock = new Object();
     private final AtomicLong pendingImportSeq = new AtomicLong(0);
+    private final java.util.ArrayDeque<PendingImportEntry> importQueue = new java.util.ArrayDeque<>();
     private PendingImportEntry pendingImport = null;
 
     private final ExecutorService ttsControlExecutor = Executors.newSingleThreadExecutor();
@@ -210,8 +211,10 @@ public class MainActivity extends Activity {
 
     String getPendingImportInfoJson() {
         PendingImportEntry entry;
+        boolean hasNext;
         synchronized (pendingImportLock) {
             entry = pendingImport;
+            hasNext = !importQueue.isEmpty();
         }
         if (entry == null || entry.file == null || !entry.file.isFile() || entry.size <= 0) return "";
         try {
@@ -220,6 +223,7 @@ public class MainActivity extends Activity {
             jo.put("size", entry.size);
             jo.put("chunk", 262143); // 必须为 3 的倍数，防止分片 Base64 末尾产生 ==
             jo.put("token", entry.token);
+            jo.put("hasNext", hasNext);
             return jo.toString();
         } catch (Exception e) {
             return "";
@@ -272,7 +276,7 @@ public class MainActivity extends Activity {
                 return "stale";
             }
             old = pendingImport;
-            pendingImport = null;
+            pendingImport = importQueue.pollFirst();
             old.retired = true;
             deleteNow = (old.activeReads <= 0);
         }
@@ -283,7 +287,9 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 try {
-                    setIntent(new Intent(Intent.ACTION_MAIN));
+                    synchronized (pendingImportLock) {
+                        if (pendingImport == null) setIntent(new Intent(Intent.ACTION_MAIN));
+                    }
                 } catch (Exception ignored) {}
             }
         });
@@ -1234,22 +1240,13 @@ public class MainActivity extends Activity {
 
                 long newToken = pendingImportSeq.incrementAndGet();
                 PendingImportEntry newEntry = new PendingImportEntry(newToken, tmpFile, total, displayName);
-                PendingImportEntry oldEntry = null;
-                boolean deleteOldNow = false;
                 synchronized (pendingImportLock) {
                     if (importExecutor.isShutdown()) {
                         tmpFile.delete();
                         return;
                     }
-                    oldEntry = pendingImport;
-                    pendingImport = newEntry;
-                    if (oldEntry != null) {
-                        oldEntry.retired = true;
-                        deleteOldNow = (oldEntry.activeReads <= 0);
-                    }
-                }
-                if (deleteOldNow && oldEntry != null && oldEntry.file != null && !oldEntry.file.equals(tmpFile) && oldEntry.file.exists()) {
-                    try { oldEntry.file.delete(); } catch (Exception ignored) {}
+                    if (pendingImport == null) pendingImport = newEntry;
+                    else importQueue.addLast(newEntry);
                 }
 
                 runOnUiThread(() -> {
@@ -1420,6 +1417,7 @@ public class MainActivity extends Activity {
             saveExecutor.shutdownNow();
             PendingImportEntry curEntry = null;
             synchronized (pendingImportLock) {
+                while (!importQueue.isEmpty()) importQueue.removeFirst().file.delete();
                 curEntry = pendingImport;
                 pendingImport = null;
                 if (curEntry != null) curEntry.retired = true;

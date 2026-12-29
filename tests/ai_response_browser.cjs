@@ -245,7 +245,13 @@ async function main() {
       const preview=document.getElementById('ai-note-picker-preview');
       return {open:document.getElementById('ai-note-picker-modal').classList.contains('open'),summary:!!preview.querySelector('.ainote-summary'),steps:!!preview.querySelector('.ainote-steps'),table:!!preview.querySelector('table.ainote-options'),editorHidden:document.getElementById('ai-note-picker-textarea').hidden};
     })()`);
-    assert.ok(Object.values(notePreview).every(Boolean));
+    assert.deepEqual(notePreview,{open:true,summary:true,steps:false,table:false,editorHidden:true});
+    const allPreview=await evaluate(`(()=>{
+      document.querySelector('[data-ai-note-preset="all"]').click();
+      const preview=document.getElementById('ai-note-picker-preview');
+      return {steps:preview.querySelectorAll('ol.ainote-steps li').length,rows:preview.querySelectorAll('table.ainote-options tbody tr').length};
+    })()`);
+    assert.deepEqual(allPreview,{steps:2,rows:2});
     await delay(250);
     fs.writeFileSync(path.join(OUT,'note-picker-desktop.png'),Buffer.from((await cdp('Page.captureScreenshot',{format:'png'})).data,'base64'));
     await evaluate('document.querySelector("#ai-note-picker-preview .ainote-steps").scrollIntoView({block:"start",behavior:"instant"})');
@@ -267,7 +273,10 @@ async function main() {
       const edited=preview.textContent.includes('先找两侧压力，再比较。')&&document.querySelector('[data-ai-note-preset="core"]').disabled;
       const draft=editor.value;document.querySelector('[data-ai-note-preset="core"]').click();const preserved=editor.value===draft;
       document.getElementById('ai-note-picker-reset').click();document.querySelector('[data-ai-note-preset="core"]').click();
-      return {empty,removed,edited,preserved,coreHasSteps:!!preview.querySelector('.ainote-steps'),coreHasNoTable:!preview.querySelector('.ainote-options')};
+      const core=!!preview.querySelector('.ainote-reason') && !!preview.querySelector('.ainote-pitfalls')
+        && !preview.querySelector('.ainote-steps,.ainote-options,.ainote-example');
+      document.querySelector('[data-ai-note-preset="all"]').click();
+      return {empty,removed,edited,preserved,core};
     })()`);
     assert.ok(Object.values(noteControls).every(Boolean));
     const noteSave=await evaluate(`(()=>{
@@ -301,7 +310,7 @@ async function main() {
     const settingsShot=await cdp('Page.captureScreenshot',{format:'png'});
     fs.writeFileSync(path.join(OUT,'settings-mobile.png'),Buffer.from(settingsShot.data,'base64'));
 
-    const report = { passed: true, checks: ['Browser fetch completes at DONE', 'Network failure preserves partial explanation', 'Stable stop button retains latest content', 'Followup failure preserves text and unlocks input', 'Retry sends the same question with pinned context', 'Waiting counter and duplicate mode prevention', 'Multiline input and IME protection', 'Responsive layouts at 320/360/390/844/1280', 'Question and explanation details expand correctly', 'Composer shortcuts send once after repeated renders', 'Conversation stays after explanation controls', 'Settings grouping and persistent save controls', 'Cancel recognition returns to image choices', 'Stream completion preserves reading position', 'Input grows with text and returns to one line', 'Note cards preview summary steps and options', 'Note presets and editing preserve manual drafts', 'Note save pins original question and preserves existing notes', 'Guide notes exclude answer-only fields'], interrupted, stopped, followup, retry, waiting, input, readingPosition, inputSizing, interactions, layouts, settingsLayout, settingsFooter, recognitionCancel, notePreview, noteControls, noteSave, guideNote };
+    const report = { passed: true, checks: ['Browser fetch completes at DONE', 'Network failure preserves partial explanation', 'Stable stop button retains latest content', 'Followup failure preserves text and unlocks input', 'Retry sends the same question with pinned context', 'Waiting counter and duplicate mode prevention', 'Multiline input and IME protection', 'Responsive layouts at 320/360/390/844/1280', 'Question and explanation details expand correctly', 'Composer shortcuts send once after repeated renders', 'Conversation stays after explanation controls', 'Settings grouping and persistent save controls', 'Cancel recognition returns to image choices', 'Stream completion preserves reading position', 'Input grows with text and returns to one line', 'Note cards preview summary steps and options', 'Note presets and editing preserve manual drafts', 'Note save pins original question and preserves existing notes', 'Guide notes exclude answer-only fields'], interrupted, stopped, followup, retry, waiting, input, readingPosition, inputSizing, interactions, layouts, settingsLayout, settingsFooter, recognitionCancel, notePreview, allPreview, noteControls, noteSave, guideNote };
     fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 2));
   } finally {

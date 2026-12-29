@@ -6,7 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { synchronize } = require('../tools/sync_version');
 const ROOT = path.resolve(__dirname, '..');
-const files = ['version.json', 'package.json', 'brand.config.json', 'tools/build_studio_config.json', 'src/app/00_prelude_eventbus.js', 'app.js', 'sw.js', 'installer.py', 'android/app/src/main/AndroidManifest.xml', 'android/app/build.gradle'];
+const files = ['version.json', 'package.json', 'brand.config.json', 'src/app/00_prelude_eventbus.js', 'app.js', 'sw.js', 'installer.py', 'android/app/src/main/AndroidManifest.xml', 'android/app/build.gradle'];
 
 test('所有平台版本与中央元数据一致', () => {
   assert.equal(synchronize(ROOT, { check: true }).changed, 0);

@@ -25,7 +25,7 @@ def is_bundle_stale(bundle_zip):
     bundle_mtime = os.path.getmtime(bundle_zip)
     watch_files = [
         "version.json", "brand.config.json", "ui_refine.css",
-        "desktop_app.py", "desktop_updater.py", "desktop_bank_download.py", "installer.py", "sherpa_desktop.py",
+        "desktop_app.py", "desktop_updater.py", "desktop/updater_compat.py", "desktop_bank_download.py", "installer.py", "sherpa_desktop.py",
         "index.html", "app.js", "style.css", "bank_cloud.js", "shell_bootstrap.js",
         "app_updater.js", "recite_plus.js", "ui_refine.js", "shell_importer.js",
     ]
@@ -41,6 +41,8 @@ def main():
     parser.add_argument("--brand-config", default="", help="可选：白牌化品牌配置文件路径")
     parser.add_argument("--auto-rebuild-app", action="store_true", help="缺少或陈旧 app_bundle.zip 时自动先重建桌面端")
     parser.add_argument("--allow-onefile-fallback", action="store_true", help="允许在缺少 app_bundle.zip 时回退打包单文件版 QuizShell.exe")
+    parser.add_argument("--open-source", action="store_true", help="自动重建桌面端时透传纯开源免激活构建模式")
+    parser.add_argument("--skip-offline-tts", action="store_true", help="自动重建桌面端时跳过内置离线 TTS 打包")
     cli_args, _ = parser.parse_known_args()
 
     brand_cfg = {}
@@ -69,6 +71,10 @@ def main():
         rebuild_cmd = [sys.executable, os.path.join(ROOT, "build_desktop_exe.py")]
         if cli_args.brand_config:
             rebuild_cmd.extend(["--brand-config", cli_args.brand_config])
+        if cli_args.open_source:
+            rebuild_cmd.append("--open-source")
+        if cli_args.skip_offline_tts:
+            rebuild_cmd.append("--skip-offline-tts")
         rb_res = subprocess.run(rebuild_cmd, cwd=ROOT)
         if rb_res.returncode != 0:
             print(f"❌ 自动重建桌面端失败 (exit {rb_res.returncode})")

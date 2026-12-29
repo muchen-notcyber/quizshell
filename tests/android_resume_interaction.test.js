@@ -1,4 +1,5 @@
 'use strict';
+const featureFixture = require('./feature_fixture');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -13,7 +14,7 @@ function speechApp() {
       speechSynthesis: { cancel: () => calls.push('web') } },
     clearTimeout() {}, Diag: { push() {} }
   });
-  const App = vm.runInContext('class App {' + read('src/app/44_speech.js') + '};App', context);
+  const App = vm.runInContext(featureFixture(read('src/app/44_speech.js')), context);
   const app = new App();
   app.speechToken = 3;
   app.stopEdgeAudio = () => {};

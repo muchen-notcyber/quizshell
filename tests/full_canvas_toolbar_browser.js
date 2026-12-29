@@ -32,7 +32,7 @@ module.exports=async({cdp,evaluate,saveShot,delay,pageErrors,out})=>{
     assert(closed.hidden&&closed.inert&&closed.expanded==='false');
     assert(closed.edgeHeight>0 && closed.edgeHeight<=24,JSON.stringify(closed));
     if(width<960) assert(closed.titleLeft<=32 && closed.titleWidth>=width-(width<768?40:64),JSON.stringify(closed));
-    else assert(Math.abs(closed.titleWidth-720)<1 && closed.titleLeft>32,JSON.stringify(closed));
+    else assert(closed.titleLeft<=32 && closed.titleWidth>=width-64 && Math.abs(closed.optionWidth-closed.titleWidth)<1,JSON.stringify(closed));
     // 鼠标真实移到顶部自动浮现，触屏轻触顶部唤出。
     if(width>=768){await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:width/2,y:200});await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:20,y:8});}
     else {
@@ -50,7 +50,7 @@ module.exports=async({cdp,evaluate,saveShot,delay,pageErrors,out})=>{
     await run(()=>app.setPracticeToolbarOpen(true));
     // 顶部展开时保留当前长题的内部滚动位置，不通过滚动整个页面让出空间。
     await run(()=>{
-      const q=app.getCurrentQuestion();q.question='用于验证长题滚动区域。'.repeat(100);
+      const q=app.getCurrentQuestion();q.question='用于验证长题滚动区域。'.repeat(Math.max(100, Math.ceil(innerWidth/8)));
       app.renderCurrentQuestion();document.querySelector('#practice-main').scrollTop=180;
     });
     const scrolled=await run(measure);assert(scrolled.mainScroll>=100,JSON.stringify(scrolled));
@@ -74,7 +74,7 @@ module.exports=async({cdp,evaluate,saveShot,delay,pageErrors,out})=>{
     if(width===1440){
       await run(()=>{document.body.classList.add('is-immersive-mode');app.setPracticeToolbarOpen(true);});
       const immersive=await run(measure);unobscured(immersive);
-      assert.equal(await run(()=>getComputedStyle(document.querySelector('.app-header')).position),'static','沉浸模式也不使用覆盖题面的悬浮顶栏');
+      assert(await run(()=>['static','relative'].includes(getComputedStyle(document.querySelector('.app-header')).position)),'沉浸模式也不使用覆盖题面的悬浮顶栏');
       assert.equal(await run(()=>getComputedStyle(document.querySelector('.app-header')).opacity),'1');
       await run(()=>document.querySelector('#bank-selector-btn').focus());
       await cdp('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});

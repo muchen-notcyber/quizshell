@@ -1,620 +1,89 @@
 /* [分片→ui_refine.css] 数据视图与设置偏好、模考组卷与记录中心弹窗｜只改分片；改完 npm run build:parts */
-
-.abyss-pref-card {
-  display: flex;
-  flex-direction: column;
-  padding: 4px 18px;
-}
-.abyss-pref-inline-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-.abyss-pref-label {
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--ink);
-  margin: 0;
-}
-.abyss-theme-cards,
-.abyss-font-seg {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 3px;
-  border-radius: 10px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-}
-.abyss-theme-card,
-.abyss-font-seg button {
-  min-height: 28px;
-  padding: 3px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink-3);
-  font-family: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-.abyss-theme-card.is-active,
-.abyss-font-seg button.is-active {
-  background: var(--abyss-card);
-  color: var(--ink);
-  font-weight: 700;
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
-}
-
-.abyss-pref-switches {
-  display: flex;
-  flex-direction: column;
-}
-.abyss-pref-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-  padding: 13px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line-soft);
-  background: transparent;
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-}
-.abyss-pref-switch-row:last-child {
-  border-bottom: 0;
-}
-.abyss-pref-switch-row b {
-  display: block;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-.abyss-pref-switch-row span {
-  display: block;
-  font-size: 0.73rem;
-  color: var(--ink-3);
-  margin-top: 2px;
-}
-.abyss-pref-switch-row .toggle-switch {
-  flex: none;
-  pointer-events: none;
-  width: 40px;
-  height: 24px;
-  border-radius: 99px;
-  padding: 3px;
-  box-shadow: none;
-}
-.abyss-pref-switch-row .toggle-switch .toggle-switch-knob {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  box-shadow: none;
-}
-.abyss-pref-switch-row .toggle-switch.active .toggle-switch-knob {
-  transform: translateX(16px);
-}
-
-.abyss-service-list {
-  padding: 4px 18px;
-}
-.abyss-srv-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 13px 0;
-  border: 0;
-  border-bottom: 1px solid var(--line-soft);
-  background: transparent;
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  transition: opacity 120ms ease;
-}
-.abyss-srv-row:hover {
-  opacity: 0.82;
-}
-.abyss-srv-row:last-child {
-  border-bottom: 0;
-}
-.abyss-srv-row > .ic:first-child {
-  width: 17px;
-  height: 17px;
-  color: var(--abyss-brand);
-  flex: none;
-}
-.abyss-srv-row > div {
-  flex: 1;
-  min-width: 0;
-}
-.abyss-srv-row b {
-  display: block;
-  font-size: 0.86rem;
-  font-weight: 600;
-  color: var(--ink);
-}
-.abyss-srv-row span {
-  display: block;
-  font-size: 0.73rem;
-  color: var(--ink-3);
-  margin-top: 2px;
-}
-.abyss-srv-row > .ic:last-child {
-  width: 15px;
-  height: 15px;
-  color: var(--ink-4);
-  flex: none;
-}
-
-/* ==========================================================================
-   §15 设置中心 (#settings-drawer-overlay) 重构：个人档案卡 + 彩色图标分组卡片
-   ========================================================================== */
-
-#settings-drawer-overlay .bank-drawer {
-  background: var(--bg);
-}
-#settings-drawer-overlay .drawer-header {
-  background: var(--bg);
-  border-bottom: 1px solid var(--line);
-}
-#settings-drawer-overlay .drawer-body {
-  padding: 14px 14px calc(32px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
-  gap: 12px;
-}
-
-/* 顶部个人与离线激活状态卡 */
-.abyss-profile-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 15px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-1);
-  margin-bottom: 4px;
-}
-.abyss-profile-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, var(--brand-700, #1c3c85), var(--primary));
-  color: #ffffff;
-  font-weight: 750;
-  font-size: 1.05rem;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.abyss-profile-meta {
-  flex: 1;
-  min-width: 0;
-}
-.abyss-profile-meta strong {
-  display: block;
-  font-size: 0.98rem;
-  font-weight: 750;
-  color: var(--ink);
-}
-.abyss-profile-meta span {
-  display: block;
-  font-size: 0.74rem;
-  color: var(--ink-3);
-  margin-top: 2px;
-}
-.abyss-pro-pill {
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--gold-soft);
-  color: var(--gold-strong);
-  font-family: var(--font-num, sans-serif);
-  font-size: 0.7rem;
-  font-weight: 750;
-  letter-spacing: 0.05em;
-  flex: none;
-}
-
-/* 设置抽屉内的折叠胶囊 (.set-acc) 与分组卡片升级为现代原生列表质感 */
-#settings-drawer-overlay .set-acc {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 15px;
-  box-shadow: var(--shadow-1);
-  margin-bottom: 0;
-  overflow: hidden;
-}
-#settings-drawer-overlay .set-acc-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 14px;
-  background: transparent;
-  border: none;
-}
-#settings-drawer-overlay .set-acc-title {
-  display: inline-flex;
-  align-items: center;
-  font-size: 0.9rem;
-  font-weight: 650;
-  color: var(--ink);
-}
-#settings-drawer-overlay .set-acc-summary {
-  font-size: 0.76rem;
-  color: var(--ink-3);
-}
-#settings-drawer-overlay .drawer-group {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: var(--shadow-1);
-  padding: 12px 14px;
-  margin-bottom: 0;
-}
-#settings-drawer-overlay .set-acc .drawer-group {
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-  background: transparent;
-}
-#settings-drawer-overlay .drawer-section-title,
-#settings-drawer-overlay .settings-accordion-summary {
-  font-weight: 700;
-  color: var(--ink);
-}
-
-/* 彩色圆角图标徽章（由 ui_refine.js 注入至设置分组标题左侧） */
-.abyss-set-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  display: inline-grid;
-  place-items: center;
-  color: #ffffff;
-  flex: none;
-  margin-right: 10px;
-  vertical-align: middle;
-}
-.abyss-set-icon .ic {
-  width: 15px;
-  height: 15px;
-}
-
-.abyss-settings-cat {
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--ink-3);
-  letter-spacing: 0.08em;
-  margin: 0;
-  padding: 8px 6px 4px;
-}
-
-#settings-drawer-overlay .settings-action-item {
-  border-radius: 12px;
-  border-color: var(--line-soft);
-  background: var(--surface-2);
-}
-#settings-drawer-overlay .settings-action-item:hover {
-  border-color: var(--line-strong);
-}
-#settings-drawer-overlay .settings-theme-seg {
-  background: var(--surface-2);
-  border-radius: 11px;
-  padding: 3px;
-  border: 1px solid var(--line);
-}
-#settings-drawer-overlay #settings-theme-seg,
-#settings-drawer-overlay #practice-display-presets {
-  grid-template-columns: repeat(2, 1fr);
-}
-#settings-drawer-overlay .settings-theme-opt.active {
-  background: var(--surface);
-  color: var(--primary);
-  border-color: transparent;
-  border-radius: 8px;
-  box-shadow: var(--shadow-1);
-}
-
-.practice-setting-select {
-  display: block;
-  width: 100%;
-  min-height: 38px;
-  margin: 4px 0 6px;
-  padding: 5px 6px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface-2);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.8rem;
-}
-.practice-analysis-label {
-  display: block;
-  margin: 12px 0 6px;
-  color: var(--ink-2);
-  font-size: 0.8rem;
-  font-weight: 650;
-}
-
-/* ==========================================================================
-   §16 全真模拟考试与模考记录（深海 Abyss V2 视觉升级）
-   ========================================================================== */
-
-/* ---------- 1. 模考组卷与记录中心弹窗 (#exam-setup-modal) ---------- */
-#exam-setup-modal .exam-setup-dialog {
-  max-width: 580px;
-  width: min(94vw, 580px);
-  border-radius: 22px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-3);
-  overflow: hidden;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  max-height: min(88vh, 760px);
-}
-
-#exam-setup-modal .exam-setup-hero {
-  position: relative;
-  padding: 20px 20px 14px;
-  background: radial-gradient(120% 90% at 100% 0%, #2c4fb8 0%, transparent 56%),
-              linear-gradient(160deg, #132a5e 0%, #0c1a3c 62%, #070f24 100%);
-  color: #ffffff;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  text-align: left;
-  margin: 0;
-}
-
-.exam-setup-hero-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-#exam-setup-modal .exam-setup-hero h3 {
-  color: #ffffff;
-  font-size: 1.24rem;
-  font-weight: 750;
-  margin: 0 0 4px;
-  letter-spacing: -0.01em;
-}
-
-#exam-setup-modal .exam-setup-hero p {
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 0.78rem;
-  margin: 0;
-  line-height: 1.45;
-}
-
-.exam-setup-close-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.08);
-  color: rgba(255, 255, 255, 0.85);
-  display: grid;
-  place-items: center;
-  cursor: pointer;
-  flex: none;
-  transition: background 140ms var(--ease-io), color 140ms var(--ease-io);
-}
-.exam-setup-close-btn:hover {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-}
-.exam-setup-close-btn .ic {
-  width: 16px;
-  height: 16px;
-}
-
-.abyss-exam-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  margin-top: 14px;
-  padding: 4px;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.10);
-  border: 1px solid rgba(255, 255, 255, 0.10);
-}
-.abyss-exam-tab {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 36px;
-  border-radius: 10px;
-  border: none;
-  background: transparent;
-  color: rgba(255, 255, 255, 0.76);
-  font-family: inherit;
-  font-size: 0.84rem;
-  font-weight: 650;
-  cursor: pointer;
-  transition: background 150ms var(--ease-io), color 150ms var(--ease-io), box-shadow 150ms var(--ease-io);
-}
-.abyss-exam-tab.active {
-  background: #ffffff;
-  color: #0c1a3c;
-  box-shadow: 0 4px 12px -4px rgba(7, 15, 36, 0.45);
-}
-.abyss-exam-tab-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: rgba(201, 152, 63, 0.28);
-  color: #f6d58e;
-  font-family: var(--font-num, sans-serif);
-  font-size: 0.7rem;
-  font-weight: 750;
-}
-.abyss-exam-tab.active .abyss-exam-tab-badge {
-  background: var(--gold-soft, #fbf3e2);
-  color: var(--gold-strong, #a87a26);
-}
-
-#exam-setup-modal .exam-setup-body,
-#exam-setup-modal .exam-history-body {
-  padding: 18px 20px;
-  overflow-y: auto;
-  flex: 1 1 auto;
-  min-height: 0;
-  background: var(--bg);
-}
-
-#exam-setup-modal .exam-setup-field {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 14px 15px;
-  box-shadow: var(--shadow-1);
-  margin-bottom: 12px;
-}
-body:not([data-desktop-layout]) .exam-feedback-field {
-  display: none;
-}
-.exam-feedback-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.88rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-.exam-feedback-option input {
-  width: 18px;
-  height: 18px;
-  accent-color: var(--primary);
-  cursor: pointer;
-}
-.exam-feedback-help {
-  margin-top: 6px;
-  font-size: 0.8rem;
-  line-height: 1.5;
-  color: var(--ink-3);
-}
-#exam-setup-modal .exam-setup-label {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: var(--ink-3);
-  letter-spacing: 0.06em;
-  margin-bottom: 10px;
-}
-#exam-setup-modal .exam-chip {
-  border-radius: 11px;
-  padding: 8px 14px;
-  font-size: 0.84rem;
-  border: 1px solid var(--line);
-  background: var(--surface-2);
-  color: var(--ink-2);
-}
-#exam-setup-modal .exam-chip.active {
-  background: var(--primary-grad);
-  border-color: transparent;
-  color: #ffffff;
-  box-shadow: 0 6px 16px -6px rgba(var(--primary-rgb), 0.55);
-}
-
-#exam-setup-modal .exam-last-result-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 4px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  cursor: pointer;
-  transition: border-color 140ms var(--ease-io), transform 140ms var(--ease-io);
-}
-#exam-setup-modal .exam-last-result-line:hover {
-  border-color: var(--primary-tint-2);
-  transform: translateY(-1px);
-}
-.exam-last-main {
-  font-size: 0.8rem;
-  color: var(--ink-2);
-}
-.exam-last-link {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--primary);
-  flex: none;
-}
-
-#exam-setup-modal .modal-actions {
-  padding: 14px 20px;
-  background: var(--surface);
-  border-top: 1px solid var(--line);
-  gap: 10px;
-  margin: 0;
-}
-#exam-setup-modal #exam-setup-start {
-  background: linear-gradient(180deg, #e5bc6e 0%, #c9983f 100%);
-  color: #1a1406;
-  border: none;
-  font-weight: 750;
-  border-radius: 13px;
-  box-shadow: 0 10px 24px -10px rgba(201, 152, 63, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-#exam-setup-modal #exam-history-new-btn {
-  background: var(--primary-grad);
-  color: #ffffff;
-  border-radius: 13px;
-  font-weight: 700;
-  box-shadow: 0 8px 20px -8px rgba(var(--primary-rgb), 0.55);
-}
-#exam-setup-modal .modal-cancel-btn {
-  border-radius: 13px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  color: var(--ink-2);
-}
-
-
-/* 数据页复用大厅主题令牌，手机单列、桌面按数据类别排列。 */
-.abyss-data-overview { padding: 22px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); margin-bottom: 24px; }
-.abyss-data-overview h3, .abyss-data-group h3 { margin: 0 0 16px; color: var(--ink); font-size: 1rem; }
-.abyss-data-overview h3 { overflow-wrap: anywhere; }
-.abyss-data-overview p { margin: 16px 0 0; color: var(--ink-2); font-size: .875rem; line-height: 1.6; }
-.abyss-data-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 18px; margin: 0; }
-.abyss-data-metrics dt { color: var(--ink-2); font-size: .8125rem; margin-bottom: 8px; }
-.abyss-data-metrics dd { margin: 0; color: var(--ink); font: 700 1.5rem var(--font-num); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.abyss-data-groups { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; align-items: start; }
-.abyss-data-group { min-width: 0; }
-.abyss-data-group:last-child { grid-column: 1 / -1; }
-.abyss-data-actions { display: grid; gap: 10px; }
-.abyss-data-action { width: 100%; display: flex; align-items: center; gap: 14px; min-height: 80px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; transition: border-color 160ms ease, background 160ms ease; }
-.abyss-data-action > .ic { flex: none; width: 22px; height: 22px; color: var(--primary); }
-.abyss-data-action > .ic:last-child { width: 16px; height: 16px; color: var(--ink-3); }
-.abyss-data-action > span { flex: 1; min-width: 0; }
-.abyss-data-action strong { display: block; font-size: .9375rem; }
-.abyss-data-action small { display: block; margin-top: 5px; color: var(--ink-2); font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; }
-.abyss-data-action:hover:not(:disabled) { background: var(--surface-2); border-color: var(--primary); }
-.abyss-data-action:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
-.abyss-data-action:disabled { opacity: .5; cursor: default; }
-@media (max-width: 600px) {
-  .abyss-data-overview { padding: 18px; }
-  .abyss-data-metrics, .abyss-data-groups { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .abyss-data-groups { grid-template-columns: minmax(0,1fr); }
-  .abyss-data-metrics dd { font-size: 1.25rem; }
-}
-@media (prefers-reduced-motion: reduce) { .abyss-data-action { transition: none; } }
-html:not([data-motion="full"]) .abyss-data-action { transition: none; }
+.abyss-theme-cards,.abyss-font-seg{display:inline-flex;align-items:center;gap:2px;padding:3px;border-radius:10px;background:var(--surface-2);border:var(--stroke)}
+.abyss-theme-card,.abyss-font-seg button{min-height:28px;padding:3px 12px;border:0;border-radius:8px;background:transparent;color:var(--ink-3);font-family:inherit;font-size:.76rem;font-weight:600;cursor:pointer}
+.abyss-theme-card.is-active,.abyss-font-seg button.is-active{background:var(--abyss-card);color:var(--ink);font-weight:700;box-shadow:0 1px 2px rgba(16,24,40,.08)}
+/* §15 设置中心 (#settings-drawer-overlay) 重构：个人档案卡 + 彩色图标分组卡片 */
+ #settings-drawer-overlay .bank-drawer{background:var(--bg)}
+#settings-drawer-overlay .drawer-header{background:var(--bg);border-bottom:var(--stroke)}
+#settings-drawer-overlay .drawer-body{padding:14px 14px calc(32px + var(--safe-bottom,env(safe-area-inset-bottom,0px)));gap:12px}
+.abyss-profile-card{display:flex;align-items:center;gap:12px;padding:14px 15px;border-radius:16px;background:var(--surface);border:var(--stroke);box-shadow:var(--shadow-1);margin-bottom:4px}
+.abyss-profile-avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,var(--brand-700,#1c3c85),var(--primary));color:#fff;font-weight:750;font-size:1.05rem;display:grid;place-items:center;flex:none}
+.abyss-profile-meta{flex:1;min-width:0}
+.abyss-profile-meta strong{display:block;font-size:.98rem;font-weight:750;color:var(--ink)}
+.abyss-profile-meta span{display:block;font-size:.74rem;color:var(--ink-3);margin-top:2px}
+.abyss-pro-pill{padding:3px 9px;border-radius:999px;background:var(--gold-soft);color:var(--gold-strong);font-family:var(--font-num,sans-serif);font-size:.7rem;font-weight:750;letter-spacing:.05em;flex:none}
+#settings-drawer-overlay .set-acc{background:var(--surface);border:var(--stroke);border-radius:15px;box-shadow:var(--shadow-1);margin-bottom:0;overflow:hidden}
+#settings-drawer-overlay .set-acc-head{display:flex;align-items:center;gap:10px;padding:11px 14px;background:transparent;border:none}
+#settings-drawer-overlay .set-acc-title{display:inline-flex;align-items:center;font-size:.9rem;font-weight:650;color:var(--ink)}
+#settings-drawer-overlay .set-acc-summary{font-size:.76rem;color:var(--ink-3)}
+#settings-drawer-overlay .drawer-group{background:var(--surface);border:var(--stroke);border-radius:16px;box-shadow:var(--shadow-1);padding:12px 14px;margin-bottom:0}
+#settings-drawer-overlay .set-acc .drawer-group{border:none;box-shadow:none;border-radius:0;background:transparent}
+#settings-drawer-overlay .drawer-section-title{font-weight:700;color:var(--ink)}
+.abyss-set-icon{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;color:#fff;flex:none;margin-right:10px;vertical-align:middle}
+.abyss-set-icon .ic{width:15px;height:15px}
+.abyss-settings-cat{font-size:.72rem;font-weight:700;color:var(--ink-3);letter-spacing:.08em;margin:0;padding:8px 6px 4px}
+#settings-drawer-overlay .settings-action-item{border-radius:12px;border-color:var(--line-soft);background:var(--surface-2)}
+#settings-drawer-overlay .settings-action-item:hover{border-color:var(--line-strong)}
+#settings-drawer-overlay .settings-theme-seg{background:var(--surface-2);border-radius:11px;padding:3px;border:var(--stroke)}
+#settings-drawer-overlay :is(#settings-theme-seg,#practice-display-presets){grid-template-columns:repeat(2,1fr)}
+#settings-drawer-overlay .settings-theme-opt.active{background:var(--surface);color:var(--primary);border-color:transparent;border-radius:8px;box-shadow:var(--shadow-1)}
+.practice-setting-select{display:block;width:100%;min-height:38px;margin:4px 0 6px;padding:5px 6px;border:var(--stroke);border-radius:8px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:.8rem}
+.practice-analysis-label{display:block;margin:12px 0 6px;color:var(--ink-2);font-size:.8rem;font-weight:650}
+/* §16 全真模拟考试与模考记录（深海 Abyss V2 视觉升级） */
+ #exam-setup-modal .exam-setup-dialog{max-width:580px;width:min(94vw,580px);padding:0;display:flex;flex-direction:column;max-height:min(88vh,760px)}
+#exam-setup-modal .exam-setup-hero{position:relative;padding:max(20px,var(--safe-top,0px)) 20px 14px;text-align:left;margin:0}
+.exam-setup-hero-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+#exam-setup-modal .exam-setup-hero h3{font-size:1.24rem;font-weight:750;letter-spacing:-.01em}
+#exam-setup-modal .exam-setup-hero p{color:rgba(255,255,255,.72);font-size:.78rem;margin:0;line-height:1.45}
+.exam-setup-close-btn{width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.08);color:rgba(255,255,255,.85);display:grid;place-items:center;cursor:pointer;flex:none;transition:background 140ms var(--ease-io),color 140ms var(--ease-io)}
+.exam-setup-close-btn:hover{background:rgba(255,255,255,.16);color:#fff}
+.exam-setup-close-btn .ic{width:16px;height:16px}
+.abyss-exam-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:14px;padding:4px;border-radius:13px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.1)}
+.abyss-exam-tab{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;border-radius:10px;border:none;background:transparent;color:rgba(255,255,255,.76);font-family:inherit;font-size:.84rem;font-weight:650;cursor:pointer;transition:background 150ms var(--ease-io),color 150ms var(--ease-io),box-shadow 150ms var(--ease-io)}
+.abyss-exam-tab.active{background:#fff;color:#0c1a3c;box-shadow:0 4px 12px -4px rgba(7,15,36,.45)}
+.abyss-exam-tab-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:18px;padding:0 6px;border-radius:999px;background:rgba(201,152,63,.28);color:#f6d58e;font-family:var(--font-num,sans-serif);font-size:.7rem;font-weight:750}
+.abyss-exam-tab.active .abyss-exam-tab-badge{background:var(--gold-soft,#fbf3e2);color:var(--gold-strong,#a87a26)}
+#exam-setup-modal :is(.exam-setup-body,.exam-history-body){padding:18px 20px;overflow-y:auto;flex:1 1 auto;min-height:0;background:var(--bg)}
+#exam-setup-modal .exam-setup-field{background:var(--surface);border:var(--stroke);border-radius:16px;padding:14px 15px;box-shadow:var(--shadow-1);margin-bottom:12px}
+body:not([data-desktop-layout]) .exam-feedback-field{display:none}
+.exam-feedback-option{display:flex;align-items:center;gap:8px;font-size:.88rem;font-weight:700;cursor:pointer}
+.exam-feedback-option input{width:18px;height:18px;accent-color:var(--primary);cursor:pointer}
+.exam-feedback-help{margin-top:6px;font-size:.8rem;line-height:1.5;color:var(--ink-3)}
+#exam-setup-modal .exam-setup-label{letter-spacing:.06em;margin-bottom:10px}
+#exam-setup-modal .exam-chip{padding:8px 14px}
+#exam-setup-modal .exam-last-result-line{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px;padding:12px 14px;border-radius:14px;border:var(--stroke);background:var(--surface);box-shadow:var(--shadow-1);cursor:pointer;transition:border-color 140ms var(--ease-io),transform 140ms var(--ease-io)}
+#exam-setup-modal .exam-last-result-line:hover{border-color:var(--primary-tint-2);transform:translateY(-1px)}
+.exam-last-main{font-size:.8rem;color:var(--ink-2)}
+.exam-last-link{font-size:.78rem;font-weight:700;color:var(--primary);flex:none}
+#exam-setup-modal .modal-actions{padding:14px 20px;background:var(--surface);border-top:var(--stroke);gap:10px;margin:0}
+#exam-setup-modal #exam-setup-start{background:linear-gradient(180deg,#e5bc6e 0%,#c9983f 100%);color:#1a1406;border:none;font-weight:750;border-radius:13px;box-shadow:0 10px 24px -10px rgba(201,152,63,.75),inset 0 1px 0 rgba(255,255,255,.45)}
+#exam-setup-modal #exam-history-new-btn{background:var(--primary-grad);color:#fff;border-radius:13px;font-weight:700;box-shadow:0 8px 20px -8px rgba(var(--primary-rgb),.55)}
+#exam-setup-modal .modal-cancel-btn{border-radius:13px;background:var(--surface-2);border:var(--stroke);color:var(--ink-2)}
+.abyss-data-overview{padding:22px;border:var(--stroke);border-radius:20px;background:var(--surface);margin-bottom:24px}
+.abyss-data-overview h3,.abyss-data-group h3{margin:0 0 16px;color:var(--ink);font-size:1rem}
+.abyss-data-overview h3{overflow-wrap:anywhere}
+.abyss-data-overview p{margin:16px 0 0;color:var(--ink-2);font-size:.875rem;line-height:1.6}
+.abyss-data-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin:0}
+.abyss-data-metrics dt{color:var(--ink-2);font-size:.8125rem;margin-bottom:8px}
+.abyss-data-metrics dd{margin:0;color:var(--ink);font:700 1.5rem var(--font-num);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.abyss-data-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.abyss-data-group{min-width:0}
+.abyss-data-group:last-child{grid-column:1 / -1}
+.abyss-data-actions{display:grid;gap:10px}
+.abyss-data-action{width:100%;display:flex;align-items:center;gap:14px;min-height:80px;padding:16px;border:var(--stroke);border-radius:16px;background:var(--surface);color:var(--ink);text-align:left;font:inherit;cursor:pointer;transition:border-color 160ms ease,background 160ms ease}
+.abyss-data-action>.ic{flex:none;width:22px;height:22px;color:var(--primary)}
+.abyss-data-action>.ic:last-child{width:16px;height:16px;color:var(--ink-3)}
+.abyss-data-action>span{flex:1;min-width:0}
+.abyss-data-action strong{display:block;font-size:.9375rem}
+.abyss-data-action small{display:block;margin-top:5px;color:var(--ink-2);font-size:.8125rem;line-height:1.5;overflow-wrap:anywhere}
+.abyss-data-action:hover:not(:disabled){background:var(--surface-2);border-color:var(--primary)}
+.abyss-data-action:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.abyss-data-action:disabled{opacity:.5;cursor:default}
+@media (max-width:600px){.abyss-data-overview{padding:18px}
+.abyss-data-metrics,.abyss-data-groups{grid-template-columns:repeat(2,minmax(0,1fr))}
+.abyss-data-groups{grid-template-columns:minmax(0,1fr)}
+.abyss-data-metrics dd{font-size:1.25rem}
+}
+@media (prefers-reduced-motion:reduce){.abyss-data-action{transition:none}
+}
+html:not([data-motion="full"]) .abyss-data-action{transition:none}

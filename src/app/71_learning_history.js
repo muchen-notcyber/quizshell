@@ -1,8 +1,9 @@
 // [分片→app.js] 学习档案与学习状态：记录合并、错因、尝试提交与评分、复习卡恢复｜只改分片；改完 npm run build:app
+QuizFeatures.define(class LearningHistory {
   // A summary can be deleted by Redo. Attempts live separately and are never
   // inferred from an older summary. A clear watermark survives a two-way merge.
   learningBook(bankId = this.currentBankId) {
-    this._books ||= new Map();
+    this._books || (this._books = new Map());
     const key = String(bankId);
     if (!this._books.has(key)) {
       const raw = userStoreBridge.read('learning:' + key, 'quiz_learning_v1_' + key, null);
@@ -130,7 +131,7 @@
   clearWrongEntries(ids) {
     const bankId = this.currentBankId;
     const book = this.learningBook(bankId);
-    const cleared = book.wrongCleared ||= Object.create(null);
+    const cleared = book.wrongCleared || (book.wrongCleared = Object.create(null));
     const answers = this.getCurrentBankAnswers();
     const counts = this.getCurrentBankWrongCounts();
     const causes = this.getCurrentBankCauses();
@@ -186,7 +187,7 @@
             pending = 0;
           } else if (a.assistance === 'hint') status = '借助提示答对';
           else if (a.assistance !== 'unknown') {
-            pending ||= a.answeredAt;
+            pending || (pending = a.answeredAt);
             status = '待验证';
           }
         } else if (!wrong) status = independent ? '独立答对' : a.assistance === 'hint' ? '借助提示答对' : '待观察';
@@ -202,7 +203,7 @@
   recordStudyAttempt(q, selected, isCorrect, mode, opts = {}) {
     const bankId = opts.bankId || this.currentBankId;
     const book = this.learningBook(bankId);
-    const list = book.history[q.id] ||= [];
+    const list = book.history[q.id] || (book.history[q.id] = []);
     const attemptId = opts.attemptId || this.newStudyId();
     if (opts.attemptId && list.some(a => a.attemptId === attemptId)) return;
     const prev = list.at(-1);
@@ -279,4 +280,13 @@
     }
     if (repaired) this.saveBankFsrs(bankId);
   }
-
+}, {
+  published: '_wrongRound',
+  inputs: '_practiceContext currentBankId currentList examPlanConfig filterMode userFsrsMap',
+  state: '_books _wrongRound',
+  services: '_clearBankSaveTimer _scheduleBankSaveTimer activePracticeRound cleanLesson flushSaveBankAnswers' + ' ' +
+    'flushSaveBankCauses flushSaveBankWrongCounts getCurrentBank getCurrentBankAnswers' + ' ' +
+    'getCurrentBankCauses getCurrentBankWrongCounts getFsrsCard getQuestionDisplayView lessonRecord' + ' ' +
+    'markSyncDirty mergeMaterials normalizeAnswerKeys recordFsrsReview resolveCanonicalAnswerKeys' + ' ' +
+    'sanitizeBackupFsrs saveBankFsrs showToast stripHtml validPlanDate'
+});

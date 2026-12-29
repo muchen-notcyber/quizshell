@@ -50,7 +50,7 @@ test('深度 Bug 筛查与专项修复回归测试 (2026-11-19)', async (t) => {
   });
 
   await t.test('3. 全局弹窗与抽屉统一状态守卫 (isAnyModalOrDrawerOpen) 覆盖完备性', () => {
-    assert(appJs.includes('isAnyModalOrDrawerOpen(opts)') && appJs.includes('OverlayStack.hasOpen(this, opts)'), '必须统一委托 OverlayStack.hasOpen 守卫');
+    assert(appJs.includes('isAnyModalOrDrawerOpen(opts)') && appJs.includes('this.$hasOverlay(opts)') && appJs.includes('OverlayStack.hasOpen(host, opts)'), '必须统一委托 OverlayStack.hasOpen 守卫');
     assert(appJs.includes("id: 'keyboard-modal'"), 'OverlayStack 必须覆盖 keyboard-modal');
     assert(appJs.includes("id: 'bank-cloud-screen'"), 'OverlayStack 必须覆盖 bank-cloud-screen');
     assert(appJs.includes("id: 'ai-settings-screen'"), 'OverlayStack 必须覆盖 ai-settings-screen');
@@ -70,7 +70,7 @@ test('深度 Bug 筛查与专项修复回归测试 (2026-11-19)', async (t) => {
   });
 
   await t.test('6. handleBackAction 链路覆盖所有新增与二级弹窗', () => {
-    assert(appJs.includes('OverlayStack.handleBack(this)'), 'handleBackAction 必须委托 OverlayStack 统一消费');
+    assert(appJs.includes('this.$back()') && appJs.includes('OverlayStack.handleBack(host)'), 'handleBackAction 必须委托 OverlayStack 统一消费');
     assert(appJs.includes("id: 'keyboard-modal'"), '返回键必须能关闭快捷键弹窗');
     assert(appJs.includes("closeMethod: 'closeExamSetup'"), '返回键必须能关闭模考配置弹窗');
     assert(appJs.includes("id: 'wrong-card-modal'"), '返回键必须能关闭错题海报弹窗');

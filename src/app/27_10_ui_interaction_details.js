@@ -1,4 +1,5 @@
 // [分片→app.js] V2 交互辅助：反馈、知识点阵、答题卡进度、浮层与滚动边界；不改判分或同步算法｜只改分片；改完 npm run build:app
+QuizFeatures.define(class UiInteractionDetails {
   uiMotionAllowed() {
     return document.documentElement?.dataset?.motion !== 'off' && document.documentElement?.dataset?.motion !== 'reduced' &&
       !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -82,6 +83,7 @@
     if (!q) return;
     const pop=this.dom.sheetTilePreviewPopover;
     if (!pop) return;
+    if (pop.style.display === 'block' && !pop.classList.contains('is-hover-preview')) return;
     this._previewIdx=index;
     const record=this.getCurrentBankAnswers()[q.id];
     const state=record?.answered ? (record.isCorrect ? '已答对' : '已答错') : '未答';
@@ -90,9 +92,14 @@
     if (this.dom.tilePreviewTitle) this.dom.tilePreviewTitle.textContent=Array.from(text).slice(0,28).join('')+(Array.from(text).length>28?'…':'');
     if (this.dom.tilePreviewAnswer) this.dom.tilePreviewAnswer.textContent='';
     pop.classList.add('is-hover-preview');pop.style.display='block';
-    const bounds=tile.getBoundingClientRect(), box=pop.getBoundingClientRect();
-    pop.style.left=Math.max(12,Math.min(innerWidth-box.width-12,bounds.left+bounds.width/2-box.width/2))+'px';
-    pop.style.top=Math.max(12,Math.min(innerHeight-box.height-12,bounds.bottom+10))+'px';
+    // 以浮窗实际定位原点换算坐标，兼容带 transform 的答题卡容器。
+    pop.style.left = pop.style.top = '0px';
+    const bounds = tile.getBoundingClientRect(), box = pop.getBoundingClientRect();
+    const left = bounds.left + (bounds.width - box.width) / 2;
+    const below = bounds.bottom + 10;
+    const top = below + box.height <= innerHeight - 12 ? below : bounds.top - box.height - 10;
+    pop.style.left = Math.max(12, Math.min(innerWidth - box.width - 12, left)) - box.left + 'px';
+    pop.style.top = Math.max(12, top) - box.top + 'px';
   }
 
   updateDrawerFades(body) {
@@ -203,3 +210,12 @@
       node.scrollLeft = left;
     }
   }
+}, {
+  published: '_toastExpanded',
+  inputs: '_currentTwinPair _syncToastLayout _toastStack _twinExpanded currentList dom examSession',
+  state: '_previewIdx _sheetStatus _toastExpanded',
+  elements: 'appToast sheetFullscreenOverlay sheetTilePreviewPopover tilePreviewAnswer tilePreviewTag' + ' ' +
+    'tilePreviewTitle',
+  services: 'escapeHtml getCurrentBankAnswers getCurrentBankFavorites getCurrentQuestion handleBackupFileSelect' + ' ' +
+    'openBackupImport showToast'
+});

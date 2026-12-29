@@ -1,4 +1,5 @@
 // [分片→app.js] 物理跟手左右滑动切题（边缘橡皮筋回弹、跟手指示胶囊）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Swipe {
   // 12. ⭐ 物理跟手阻尼滑屏切题引擎 (实时手指跟随 + 边缘橡皮筋回弹 + 跟手指示胶囊)
   initSwipeGestures() {
     const getSwipePill = () => {
@@ -249,4 +250,11 @@
       });
     }
   }
-
+}, {
+  published: '_swipeNavOrigin',
+  inputs: '_practiceDisplay currentIndex currentList dom examSession swipeEnabled',
+  state: '_swipeNavOrigin',
+  elements: 'cardContainer confirmModal examCard examSheetOverlay imageModal onboardingScreen',
+  services: 'examNavigate getExamActiveIndex getExamActiveList hasActiveTextSelection isAnyModalOrDrawerOpen' + ' ' +
+    'navigate'
+});

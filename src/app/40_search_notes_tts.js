@@ -1,4 +1,5 @@
 // [分片→app.js] 答题卡搜索（倒排索引 + 本地回退）、片段高亮、按题号/范围序号跳题｜只改分片；改完 npm run build:app
+QuizFeatures.define(class SearchNotesTts {
   // ================= 🔍 答题卡搜索与题号直达 =================
   resetSheetSearch() {
     this.sheetSearchQuery = '';
@@ -28,6 +29,10 @@
 
   handleSheetSearchInput() {
     this.sheetSearchQuery = this.dom.sheetSearchInput ? this.dom.sheetSearchInput.value : '';
+    // 输入立即作废旧结果，防止防抖期间点到上次搜索的题目。
+    this._searchSeq = (this._searchSeq || 0) + 1;
+    if (this.dom.sheetSearchResults) this.dom.sheetSearchResults.innerHTML = '';
+    if (this.dom.sheetTilePreviewPopover) this.dom.sheetTilePreviewPopover.style.display = 'none';
     if (this._searchDebounceTimer) clearTimeout(this._searchDebounceTimer);
     if (!this.sheetSearchQuery.trim()) {
       this.renderSheetSearch();
@@ -37,6 +42,22 @@
       this._searchDebounceTimer = null;
       this.renderSheetSearch();
     }, 90);
+  }
+
+  async submitSheetSearch() {
+    const raw = this.dom.sheetSearchInput.value.trim();
+    if (!raw) return;
+    if (/^\d+$/.test(raw) && this.sheetSearchScope !== 'all') {
+      this.visitScopeIndex(parseInt(raw, 10) - 1);
+      return;
+    }
+    const first = () => this.dom.sheetSearchResults?.querySelector('.sheet-search-result');
+    const row = first();
+    if (row) return row.click();
+    const pending = this.renderSheetSearch();
+    const seq = this._searchSeq;
+    await pending;
+    if (seq === this._searchSeq) first()?.click();
   }
 
   clearSheetSearch() {
@@ -112,6 +133,8 @@
   }
 
   renderSheetSearch() {
+    clearTimeout(this._searchDebounceTimer);
+    this._searchDebounceTimer = null;
     if (!this.dom.sheetSearchResults || !this.dom.sheetTileGrid) return;
     const seq = (this._searchSeq = (this._searchSeq || 0) + 1);
     const raw = (this.sheetSearchQuery || '').trim();
@@ -123,6 +146,7 @@
       return;
     }
 
+    if (this.dom.sheetTilePreviewPopover) this.dom.sheetTilePreviewPopover.style.display = 'none';
     this.dom.sheetTileGrid.style.display = 'none';
     this.dom.sheetSearchResults.style.display = 'flex';
 
@@ -147,10 +171,11 @@
     const tokens = raw.toLowerCase().split(/\s+/).filter(Boolean);
 
     if (window.ShellSearchIndex && typeof window.ShellSearchIndex.search === 'function' && (scope === 'all' || (this.getCurrentBank() && this.getBankQuestionCount(this.getCurrentBank()) >= 500))) {
+      this.dom.sheetSearchResults.innerHTML = '';
       if (scope === 'all') {
         this.dom.sheetSearchResults.innerHTML = `<div class="sheet-search-meta">正在跨科目秒搜（首次跨库可能自动建立离线索引）…</div>`;
       }
-      window.ShellSearchIndex.search({
+      return window.ShellSearchIndex.search({
         query: raw,
         bankId: this.currentBankId,
         scope,
@@ -194,7 +219,6 @@
       }).catch(() => {
         if (seq === this._searchSeq) this._renderLocalFallbackSearch(raw, tokens);
       });
-      return;
     }
 
     this._renderLocalFallbackSearch(raw, tokens);
@@ -453,4 +477,13 @@
     const chapter = (this.getCurrentBank().chapters || []).find(ch => String(ch.id) === String(q.chapterId));
     this.showToast(chapter ? `已定位到「${chapter.title}」并跳到该题` : '已定位到该题');
   }
-
+}, {
+  inputs: 'banks currentBankId currentList dom examSession userAnswersMap',
+  state: '_activeStealthQuestion _searchDebounceTimer _searchIndex _searchIndexBankId _searchIndexMap' + ' ' +
+    '_searchSeq _twinExpanded _viewingStealthQuestion currentChapterId currentIndex currentPlaylistId' + ' ' +
+    'currentSectionId filterMode multiTempSelection sheetSearchQuery sheetSearchScope',
+  elements: 'questionTitle sheetFullscreenOverlay sheetSearchInput sheetSearchResults sheetTileGrid sheetTilePreviewPopover',
+  services: 'applyScopeAndRender clearAutoAdvanceTimers closeSheetFullscreen getBankQuestionCount getCurrentBank' + ' ' +
+    'getCurrentBankAnswers pushPracticeVisit renderCurrentQuestion resetCardScroll saveLastState' + ' ' +
+    'showToast updateCompactProgress updateDynamicDock visitScopeIndex'
+});

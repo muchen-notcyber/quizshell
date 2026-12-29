@@ -393,7 +393,7 @@
           }
 
           if (dirtyMap.size > 0) {
-            migrationMeta ||= await readMigrationMetas();
+            migrationMeta || (migrationMeta = await readMigrationMetas());
             // Retain the pre-migration localStorage side, including conflicting
             // entries skipped when IndexedDB already contains the same key.
             const portable={version:2,exportedAt:Date.now(),banks:Object.create(null),vocabByBank:Object.create(null)};
@@ -408,7 +408,7 @@
               const id=key.slice(pair[0].length),value=JSON.parse(localStorage.getItem(key));
               if (!id || !value || typeof value!=='object') continue;
               const {name,stableBankId,revision,mappingStamp,contentStamp}=migrationMeta.get(id)||{};
-              const bank=portable.banks[id]??={name:name||id,stableBankId,revision,mappingStamp,contentStamp};
+              const bank=portable.banks[id] ?? (portable.banks[id] = {name:name||id,stableBankId,revision,mappingStamp,contentStamp});
               if (pair[1]==='vocab') portable.vocabByBank[id]=value;
               else bank[pair[1]]=value;
             }
@@ -572,6 +572,8 @@
       async commitChanges(rows,guard) {
         let failure;
         await idbTxStore(KV_STORE,'readwrite',(store,tx)=>{
+          // Preferences-only restores have no rows; they still need their transaction guard.
+          try { guard?.(); } catch (e) { failure=e;tx.abort();return; }
           let checked=false;
           for (const row of rows) {
             const req=store.get(row.key);

@@ -318,6 +318,7 @@
     runExplain, runRecognize, renderResult, renderError, renderUnconfigured, renderLimit, renderBlockedExam,
     renderIntro, renderSourcePicker, renderRecognizeEditor,
     buildStructuredCardsHtml, buildLocalFallbackData, normAnswerKeys, commitNoteToApp, extractNoteComponents,
+    renderMathExpr, renderInlineText, miniMd,
     MODE_LABEL
   };
 })();

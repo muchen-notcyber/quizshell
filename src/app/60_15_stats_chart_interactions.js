@@ -1,4 +1,5 @@
 // [分片→app.js] V3 统计驾驶舱：题库掌握度与可键盘操作的气泡、曲线准星｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StatsChartInteractions {
   buildStatsBankMastery() {
     const rows = (this.banks || []).map(bank => {
       const summary = this.getBankAnswerSummary(bank);
@@ -92,3 +93,8 @@
       }
     });
   }
+}, {
+  inputs: 'banks dom',
+  elements: 'statsBody',
+  services: 'escapeHtml getBankAnswerSummary getBankQuestionCount getBankShortName'
+});

@@ -1,4 +1,5 @@
 // [分片→app.js] 题目笔记弹窗与行内笔记、版本列表、保存/删除｜只改分片；改完 npm run build:app
+QuizFeatures.define(class QuestionNotes {
   // ================= 📝 题目笔记弹窗与保存 =================
   updateNoteCharCount() {
     if (!this.dom.noteCharCount) return;
@@ -323,4 +324,12 @@
   deleteNoteFromModal() {
     this.deleteQuestionNote(this.currentNoteQuestionId);
   }
-
+}, {
+  inputs: 'currentBankId currentIndex dom examSession isDesktopShortcuts isReciteMode',
+  state: '_activeInlineNoteDraft _inlineNoteSaveTimer _noteOrigin _noteVersionBaseline _noteVersionChoices' + ' ' +
+    'currentNoteQuestionId',
+  elements: 'noteCancelBtn noteCharCount noteDeleteBtn noteHeaderDeleteBtn noteModal noteTextarea',
+  services: 'cancelPracticeAdvance clearAutoAdvanceTimers escapeHtml flushSaveBankNotes getCurrentBankAnswers' + ' ' +
+    'getCurrentBankNotes getCurrentQuestion getQuestionNote isQuestionRecordHidden markStudyHint' + ' ' +
+    'recordSyncMutation renderCurrentQuestion showConfirm showToast'
+});

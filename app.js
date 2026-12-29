@@ -38,7 +38,7 @@ window.addEventListener('unhandledrejection', e => {
 });
 
 // 运行时版本号（与 version.json 对齐；发版时同步更新）
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.3';
 
 // ================= 💾 safeStorage：localStorage 安全封装（P0 安全网） =================
 // 配额满 / 存储被禁用等异常不再静默：记录诊断并提示用户导出备份。
@@ -1230,280 +1230,1209 @@ window.FloatingAnchor = FloatingAnchor;
 
 
 
-// [分片→app.js] QuizApp 类开头：构造函数、主题切换、横竖屏、启动页与须知、题库加载、上次位置恢复｜只改分片；改完 npm run build:app
-class QuizApp {
-  /** 静态代理至全局事件总线，便于插件在实例创建前注册 */
-  static on(event, fn) { return QuizEventBus.on(event, fn); }
-  static once(event, fn) { return QuizEventBus.once(event, fn); }
-  static off(event, fn) { return QuizEventBus.off(event, fn); }
-  static addHook(hookName, fn, priority = 10) { return QuizEventBus.addHook(hookName, fn, priority); }
-  static removeHook(hookName, fn) { return QuizEventBus.removeHook(hookName, fn); }
-  static use(pluginFn, options) {
-    if (typeof pluginFn === 'function') {
-      try { return pluginFn(QuizApp, QuizEventBus, options); } catch (e) { Diag.push('plugin.use', e); }
+// [分片→app.js] 无 DOM 纯领域服务（学习计划计算与备份记录无损合并）；零 DOM 与实例状态依赖，可独立单测｜只改分片；改完 npm run build:app
+// ==========================================================================
+// 刷题壳 · 无 DOM 纯领域服务层 (QuizDomainServices)
+// --------------------------------------------------------------------------
+// 遵循 docs/ARCHITECTURE_AND_CSS_REFACTOR_ROADMAP.md Phase 1：
+// 所有方法均为纯函数（不读取 document / window / QuizApp 实例状态），
+// 既供 QuizApp 薄壳方法委托调用，也可被单元测试在零 DOM 环境中独立载入。
+// ==========================================================================
+const QuizDomainServices = (() => {
+  'use strict';
+
+  const VALID_PLAN_REASONS = Object.freeze(['revision', 'carry', 'due', 'wrong', 'fuzzy', 'fresh', 'other']);
+  const VALID_PLAN_MINUTES = Object.freeze([5, 15, 30]);
+  const VALID_PLAN_STAGES = Object.freeze(['weak', 'short', 'cover']);
+
+  const studyPlan = Object.freeze({
+    /**
+     * 校验 YYYY-MM-DD 格式是否为合法公历日期。
+     *
+     * 参数:
+     *   value: 待校验的日期字符串
+     * 返回:
+     *   合法返回 true，否则返回 false
+     */
+    validPlanDate(value) {
+      if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value) || value.startsWith('0000')) return false;
+      const d = new Date(value + 'T12:00:00Z');
+      return Number.isFinite(+d) && d.toISOString().startsWith(value);
+    },
+
+    /**
+     * 统计无辅助练习模式下最近 40 次有效作答的耗时中位数。
+     *
+     * 参数:
+     *   historyObj: 题库学习历史对象（题目 ID -> 作答记录数组）
+     * 返回:
+     *   包含有效样本数 count 与中位数毫秒数 ms（不足 3 条时为 0）的对象
+     */
+    computeStudySpeed(historyObj) {
+      const values = Object.values(historyObj || {}).flat()
+        .filter((a) => a && a.mode === 'practice' && a.assistance === 'none' && a.durationMs >= 1000 && a.durationMs <= 300000)
+        .sort((a, b) => b.answeredAt - a.answeredAt)
+        .slice(0, 40)
+        .map((a) => a.durationMs)
+        .sort((a, b) => a - b);
+      const n = values.length;
+      return { count: n, ms: n < 3 ? 0 : (values[Math.floor(n / 2)] + values[Math.floor((n - 1) / 2)]) / 2 };
+    },
+
+    /**
+     * 根据偏好设置与考期倒计时解析当前复习阶段。
+     *
+     * 参数:
+     *   today: 今日日期字符串（YYYY-MM-DD）
+     *   prefs: 题库学习偏好对象
+     *   fallbackExamDate: 全局考期配置中的备选考试日期
+     * 返回:
+     *   'short' | 'weak' | 'cover' 或手动指定的阶段名
+     */
+    resolvePlanStage(today, prefs = {}, fallbackExamDate = '') {
+      if (prefs.stage && prefs.stage !== 'auto') return prefs.stage;
+      const days = (Date.parse(prefs.date || fallbackExamDate) - Date.parse(today)) / 86400000;
+      return days >= 0 && days <= 1 ? 'short' : days > 1 && days <= 7 ? 'weak' : 'cover';
+    },
+
+    /**
+     * 清洗并归一化每日学习计划元数据（原因标签、时长档位、复习阶段）。
+     *
+     * 参数:
+     *   raw: 原始计划元数据对象
+     *   ids: 计划题目 ID 列表
+     * 返回:
+     *   清洗后的 { reasons, minutes, stage }
+     */
+    cleanPlanMeta(raw, ids) {
+      const reasons = Object.create(null);
+      const src = raw || {};
+      for (const id of ids || []) {
+        const values = src.reasons?.[id];
+        if (Array.isArray(values)) {
+          reasons[id] = [...new Set(values.filter((v) => VALID_PLAN_REASONS.includes(v)))];
+        }
+      }
+      return {
+        reasons,
+        minutes: VALID_PLAN_MINUTES.includes(src.minutes) ? src.minutes : 0,
+        stage: VALID_PLAN_STAGES.includes(src.stage) ? src.stage : 'cover'
+      };
+    },
+
+    /**
+     * 使用最大余数法将总量按权重拆分为整数配额数组。
+     *
+     * 参数:
+     *   total: 需要拆分的总配额（非负整数）
+     *   weights: 权重数值数组
+     * 返回:
+     *   与 weights 等长的整数配额数组（权重和为 0 时全为 0）
+     */
+    splitQuota(total, weights) {
+      const sum = weights.reduce((s, n) => s + n, 0);
+      if (!sum) return weights.map(() => 0);
+      const exact = weights.map((n) => total * n / sum);
+      const result = exact.map(Math.floor);
+      const order = exact.map((n, i) => ({ i, f: n - result[i] })).sort((a, b) => b.f - a.f || a.i - b.i);
+      for (const row of order.slice(0, total - result.reduce((s, n) => s + n, 0))) result[row.i]++;
+      return result;
     }
-    return null;
+  });
+
+  const backupMerge = Object.freeze({
+    /**
+     * 计算备份载荷中的题库 ID 与当前本地题库列表之间的映射关系。
+     * 匹配优先级：ID 直配 → stableBankId 精确匹配（禁止同名跨来源）→ 归一化全名唯一匹配
+     * → 去除末尾 4~8 位日期/版本号后唯一匹配 → shortName 唯一匹配。
+     *
+     * 参数:
+     *   payload: 备份载荷对象（含 banks 字典）
+     *   banks: 当前本地题库列表
+     * 返回:
+     *   { remap, direct, byName, total }
+     */
+    buildBackupBankRemap(payload, banks) {
+      const remap = {};
+      const bankMap = (payload && payload.banks) || {};
+      const bankList = Array.isArray(banks) ? banks : [];
+      const ids = Object.keys(bankMap);
+      const known = new Set(bankList.map((b) => String(b.id)));
+      const normName = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+      // 去除末尾 4~8 位日期/版本数字（如 1031 / 20261031）做唯一兜底匹配
+      const stripVer = (s) => normName(s).replace(/\d{4,8}$/, '');
+      const byName = Object.create(null);
+      const byStripped = {};
+      const byStrippedCount = {};
+      const byShort = {};
+      const byShortCount = {};
+      bankList.forEach((b) => {
+        const bid = String(b.id);
+        const k = normName(b.name);
+        if (b.stableBankId) return;
+        if (k) byName[k] = Object.hasOwn(byName, k) ? null : bid;
+        const sk = stripVer(b.name);
+        if (sk) {
+          byStrippedCount[sk] = (byStrippedCount[sk] || 0) + 1;
+          byStripped[sk] = bid;
+        }
+        const sh = normName(b.shortName);
+        if (sh) {
+          byShortCount[sh] = (byShortCount[sh] || 0) + 1;
+          byShort[sh] = bid;
+        }
+      });
+      let direct = 0;
+      let byNameCount = 0;
+      ids.forEach((id) => {
+        if (known.has(String(id))) {
+          direct++;
+          return;
+        }
+        const rec = bankMap[id] || {};
+        if (rec.stableBankId) {
+          const matches = bankList.filter((b) => b.stableBankId === rec.stableBankId);
+          if (matches.length === 1 && !ids.includes(String(matches[0].id))) {
+            remap[id] = String(matches[0].id);
+            byNameCount++;
+          }
+          return;
+        }
+        const name = normName(rec.name);
+        if (name && byName[name]) {
+          remap[id] = byName[name];
+          byNameCount++;
+          return;
+        }
+        const sName = stripVer(rec.name);
+        if (sName && byStrippedCount[sName] === 1 && byStripped[sName]) {
+          remap[id] = byStripped[sName];
+          byNameCount++;
+          return;
+        }
+        const shName = normName(rec.shortName);
+        if (shName && byShortCount[shName] === 1 && byShort[shName]) {
+          remap[id] = byShort[shName];
+          byNameCount++;
+        }
+      });
+      return { remap, direct, byName: byNameCount, total: ids.length };
+    },
+
+    /**
+     * 无损融合单题的本地与远端答题记录：
+     * 剥离已废弃的 confidence 字段，防止空选项/标记记录覆盖真实选项，
+     * 保留最大 wrongCount，并在时间戳相同时按 attemptId 确定性裁决。
+     *
+     * 参数:
+     *   localRec: 本地单题作答记录
+     *   remoteRec: 远端单题作答记录
+     * 返回:
+     *   合并后的新记录对象
+     */
+    mergeSingleAnswerRecord(localRec, remoteRec) {
+      const scrub = (rec) => {
+        if (!rec) return rec;
+        const clean = { ...rec };
+        delete clean.confidence;
+        delete clean.confidenceTime;
+        return clean;
+      };
+      const lRec = scrub(localRec);
+      const rRec = scrub(remoteRec);
+      if (!lRec) return Object.assign({}, rRec);
+      if (!rRec) return Object.assign({}, lRec);
+      const hasRealSelected = (rec) => Boolean(
+        rec && typeof rec.selected === 'string' && rec.selected.trim() && !/^rp_/i.test(rec.selected.trim())
+      );
+      const lHasSel = hasRealSelected(lRec);
+      const rHasSel = hasRealSelected(rRec);
+      const maxWrong = Math.max(lRec.wrongCount || 0, rRec.wrongCount || 0);
+      if (lHasSel && !rHasSel) {
+        return Object.assign({}, lRec, { wrongCount: maxWrong });
+      }
+      if (rHasSel && !lHasSel) {
+        return Object.assign({}, rRec, { wrongCount: maxWrong });
+      }
+
+      const ltAns = Number(lRec.updatedAt || 0);
+      const rtAns = Number(rRec.updatedAt || 0);
+      const ltEff = ltAns;
+      const rtEff = rtAns;
+      const preferRemote = (ltAns || rtAns)
+        ? (rtAns > ltAns || (rtAns === ltAns && ((!lRec.answered && rRec.answered) || (!lHasSel && rHasSel))))
+        : (rtEff > ltEff || (rtEff === ltEff && !lRec.answered && rRec.answered));
+
+      const tie = ltEff === rtEff && lRec.attemptId && rRec.attemptId;
+      const winner = (tie ? rRec.attemptId > lRec.attemptId : preferRemote) ? rRec : lRec;
+      return Object.assign({}, winner, { wrongCount: maxWrong });
+    }
+  });
+
+  const OBJECTIVE_QUESTION_TYPES = Object.freeze(['single', 'multiple', 'judge', 'indefinite']);
+
+  const examPaper = Object.freeze({
+    /**
+     * 判断题目是否为可自动判分的客观题。
+     *
+     * 参数:
+     *   q: 题目对象
+     *   canonicalAnswerKeys: 归一化后的标准答案键字符串（如 'A' 或 'AC'）
+     * 返回:
+     *   满足题型、选项数与答案映射要求时返回 true
+     */
+    isObjectiveQuestion(q, canonicalAnswerKeys) {
+      if (!q || !Array.isArray(q.options) || q.options.length < 2 ||
+        !OBJECTIVE_QUESTION_TYPES.includes(q.type || 'single')) {
+        return false;
+      }
+      return Boolean(canonicalAnswerKeys) && [...canonicalAnswerKeys].every(
+        (key) => q.options.some((o) => o && o.key === key && String(o.text || '').trim())
+      );
+    },
+
+    /**
+     * 清洗并校验组卷持久化元数据（防止异常字段与超界数值污染存档）。
+     *
+     * 参数:
+     *   raw: 原始 paper 对象
+     *   ids: 当前试卷合法题目 ID 列表
+     * 返回:
+     *   清洗后的 paper 对象；若输入非对象则返回 null
+     */
+    cleanPaper(raw, ids) {
+      if (!raw || typeof raw !== 'object') return null;
+      const text = (s, max = 120) => (typeof s === 'string' ? s.slice(0, max) : '');
+      const valid = new Set((ids || []).map(String));
+      const p = {
+        id: text(raw.id, 64),
+        shape: text(raw.shape, 10000),
+        revision: text(raw.revision),
+        source: text(raw.source),
+        shuffle: raw.shuffle === true,
+        estimate: Number.isFinite(raw.estimate) && raw.estimate >= 0 && raw.estimate <= 100 ? raw.estimate : null,
+        estimatedAt: Number.isSafeInteger(raw.estimatedAt) ? raw.estimatedAt : 0,
+        overlap: Math.min(100, Math.max(0, Number(raw.overlap) || 0)),
+        marks: [...new Set((Array.isArray(raw.marks) ? raw.marks : []).filter((id) => valid.has(id)))],
+        keys: Object.create(null),
+        times: Object.create(null),
+        changes: Object.create(null),
+        orders: Object.create(null)
+      };
+      for (const id of valid) {
+        const keys = (value) => (typeof value === 'string' && /^[A-Z]{1,26}$/.test(value) ? value : '');
+        if (keys(raw.keys?.[id])) p.keys[id] = raw.keys[id];
+        if (keys(raw.orders?.[id])) p.orders[id] = raw.orders[id];
+        if (Number.isFinite(raw.times?.[id])) p.times[id] = Math.min(86400000, Math.max(0, raw.times[id]));
+        if (Array.isArray(raw.changes?.[id])) p.changes[id] = raw.changes[id].slice(0, 500).map(keys);
+      }
+      return p;
+    }
+  });
+
+  const fsrsPlanner = Object.freeze({
+    /**
+     * 清洗备份/同步载荷中的 FSRS 卡片映射，钳位数值范围防止脏数据污染调度。
+     *
+     * 参数:
+     *   obj: 原始 FSRS 卡片字典
+     * 返回:
+     *   清洗后的新 FSRS 卡片字典
+     */
+    sanitizeBackupFsrs(obj) {
+      const out = {};
+      if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+      const fin = (v, min, max, def = 0) => {
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
+      };
+      Object.keys(obj).forEach((qid) => {
+        const c = obj[qid];
+        if (!c || typeof c !== 'object') return;
+        out[qid] = {
+          state: (c.state === 'learning' || c.state === 'review' || c.state === 'relearning') ? c.state : 'new',
+          stability: fin(c.stability, 0, 36500, 0),
+          difficulty: fin(c.difficulty, 0, 10, 0),
+          elapsedDays: fin(c.elapsedDays, 0, 36500, 0),
+          scheduledDays: fin(c.scheduledDays, 0, 36500, 0),
+          reps: Math.floor(fin(c.reps, 0, 1000000, 0)),
+          lapses: Math.floor(fin(c.lapses, 0, 1000000, 0)),
+          due: fin(c.due, 0, Number.MAX_SAFE_INTEGER, 0),
+          lastReview: fin(c.lastReview, 0, Number.MAX_SAFE_INTEGER, 0)
+        };
+      });
+      return out;
+    },
+
+    /**
+     * 汇总题库答题进度与 FSRS 卡片状态，生成传给 FSRSEngine.planExamStudy 的输入参数。
+     *
+     * 参数:
+     *   params: 包含 bank、totalQuestions、answers、fsrsMap、examDate、now 的对象
+     * 返回:
+     *   结构化的 FSRS 备考规划输入参数
+     */
+    buildFsrsPlanInput({ bank, totalQuestions, answers = {}, fsrsMap = {}, examDate = '', now = Date.now() }) {
+      let answered = 0;
+      let correct = 0;
+      let mastered = 0;
+      let due = 0;
+      let wrong = 0;
+      const cards = [];
+      // 题目修订可能删除旧题号；未水合的懒加载元数据桩跳过 ID 过滤
+      const validIds = (bank && bank._lazyStub) ? null : new Set(((bank && bank.questions) || []).map((q) => String(q.id)));
+      Object.keys(answers || {}).forEach((qid) => {
+        if (validIds && !validIds.has(qid)) return;
+        const r = answers[qid];
+        if (r && r.answered) {
+          answered++;
+          if (r.isCorrect) {
+            correct++;
+            mastered++;
+          } else {
+            wrong++;
+          }
+        }
+      });
+      Object.keys(fsrsMap || {}).forEach((qid) => {
+        if (validIds && !validIds.has(qid)) return;
+        const c = fsrsMap[qid];
+        if (c && c.lastReview > 0) {
+          cards.push(c);
+          if (c.due > 0 && c.due <= now) due++;
+        }
+      });
+      const recentAcc = answered > 0 ? (correct / answered) : 0.72;
+      return {
+        totalQuestions,
+        answeredCount: answered,
+        masteredCount: mastered,
+        dueCount: due,
+        wrongCount: wrong,
+        examDate,
+        recentAccuracy: recentAcc,
+        fsrsCards: cards,
+        now
+      };
+    },
+
+    /**
+     * 筛选“隐形考官”智能抽测候选题目（排除当前题，仅选取历史答对题）。
+     *
+     * 参数:
+     *   questions: 题库题目列表
+     *   answers: 当前题库作答字典
+     *   currentQuestionId: 当前正在浏览的题目 ID（可为空）
+     * 返回:
+     *   候选题目数组（题量不足 5 时返回空数组）
+     */
+    pickStealthExamCandidates(questions, answers = {}, currentQuestionId = null) {
+      if (!Array.isArray(questions) || questions.length < 5) return [];
+      const curId = currentQuestionId != null ? String(currentQuestionId) : null;
+      return questions.filter((q) => {
+        if (!q) return false;
+        if (curId !== null && String(q.id) === curId) return false;
+        const ans = answers[q.id];
+        return Boolean(ans && ans.answered && ans.isCorrect);
+      });
+    }
+  });
+
+  const review = Object.freeze({
+    difficulty(q) {
+      const strip = html => String(html || '').replace(/<[^>]+>/g, '').replace(/\s+/g, '');
+      const stem = strip(q.question);
+      const optionTexts = (q.options || []).map(o => strip(o.text));
+      let score = 30;
+      let calc = false;
+
+      // 数值/计算特征：题干多个数字，或选项全为数值
+      const numbers = stem.match(/\d+(?:\.\d+)?/g) || [];
+      const numericOption = optionTexts.length >= 3 && optionTexts.every(t => /^[-+]?[\d.,%∞±]*$/.test(t) && /\d/.test(t));
+      if (numbers.length >= 2 || numericOption) { score += 40; calc = true; }
+
+      // 长题干
+      if (stem.length > 60) score += 12;
+      if (stem.length > 120) score += 10;
+
+      // 选项干扰度：文字选项长度接近（都像）→ 难；判断式选项 → 易
+      const judgeWords = ['对', '错', '正确', '不正确', '是', '不是', '可以', '不可以', '以上'];
+      const isJudgeLike = optionTexts.length <= 4 && optionTexts.every(t => t.length <= 4 && judgeWords.some(w => t.includes(w)));
+      if (isJudgeLike) {
+        score -= 15;
+      } else if (!numericOption && optionTexts.every(t => t.length >= 4)) {
+        const lens = optionTexts.map(t => t.length);
+        const spread = Math.max(...lens) - Math.min(...lens);
+        if (spread <= 2) score += 14;
+      }
+
+      score = Math.max(0, Math.min(100, score));
+      const level = score < 45 ? 'easy' : (score < 68 ? 'mid' : 'hard');
+      return { level, score, calc };
+    },
+    stats(baseList, answers, causes, counts, filter = 'all') {
+      const wrongCount = id => typeof counts[id] === 'number' ? counts[id] : 0;
+      const allWrongList = baseList.filter(q => {
+        const wc = wrongCount(q.id);
+        const r = answers[q.id];
+        return wc > 0 || (r && r.answered && !r.isCorrect);
+      });
+
+      const countStats = { all: allWrongList.length, once: 0, twice: 0, multi: 0 };
+      allWrongList.forEach(q => {
+        const wc = wrongCount(q.id);
+        if (wc === 1) countStats.once++;
+        else if (wc === 2) countStats.twice++;
+        else if (wc >= 3) countStats.multi++;
+        else countStats.once++;
+      });
+
+
+
+      let filteredByCount = allWrongList;
+      if (filter === '1') {
+        filteredByCount = allWrongList.filter(q => {
+          const wc = wrongCount(q.id);
+          return wc === 1 || (wc === 0 && answers[q.id] && !answers[q.id].isCorrect);
+        });
+      } else if (filter === '2') {
+        filteredByCount = allWrongList.filter(q => wrongCount(q.id) === 2);
+      } else if (filter === '3+') {
+        filteredByCount = allWrongList.filter(q => wrongCount(q.id) >= 3);
+      }
+
+      const causeCounts = { all: filteredByCount.length, concept: 0, unmemorized: 0, careless: 0, unassigned: 0 };
+      filteredByCount.forEach(q => {
+        const c = causes[q.id] || (answers[q.id] && answers[q.id].cause);
+        if (c === 'concept') causeCounts.concept++;
+        else if (c === 'unmemorized') causeCounts.unmemorized++;
+        else if (c === 'careless') causeCounts.careless++;
+        else causeCounts.unassigned++;
+      });
+
+      return { allWrongList, filteredByCount, countStats, causeCounts };
+    }
+  });
+
+  return Object.freeze({ review, studyPlan, backupMerge, examPaper, fsrsPlanner });
+})();
+
+if (typeof window !== 'undefined') window.QuizDomainServices = QuizDomainServices;
+if (typeof globalThis !== 'undefined') globalThis.QuizDomainServices = QuizDomainServices;
+// [分片→app.js] 易混题匹配与按题库隔离的弱引用索引｜只改分片；改完 npm run build:app
+class TwinQuestionIndex extends Map {
+  constructor(opposites) {
+    super();
+    this.opposites = opposites;
+    this.clear();
   }
 
-  on(event, fn) { return QuizEventBus.on(event, fn); }
-  once(event, fn) { return QuizEventBus.once(event, fn); }
-  off(event, fn) { return QuizEventBus.off(event, fn); }
-  emit(event, payload) { return QuizEventBus.emit(event, payload, this); }
-  addHook(hookName, fn, priority = 10) { return QuizEventBus.addHook(hookName, fn, priority); }
-  runHook(hookName, value, ctx) { return QuizEventBus.runHook(hookName, value, ctx || { app: this }); }
-  constructor() {
-    // 1. 初始化题库数据
-    this.banks = this.initBanks();
+  clear() {
+    super.clear();
+    this.activeIndex = null;
+    this.indexes = new WeakMap();
+  }
 
-    // 2. 状态恢复
-    const lastState = this.loadLastState();
-    const matchedBank = this.banks.find(b => String(b.id) === String(lastState.bankId));
-    this.currentBankId = matchedBank ? matchedBank.id : (this.banks[0] ? this.banks[0].id : null);
-    this.restorePracticeRange(this.getCurrentBank(), matchedBank ? lastState : null);
-    this.multiTempSelection = [];
+  hasIndex(bank) {
+    const index = this.indexes.get(bank);
+    return !!index && index.questionsRef === bank.questions && index.len === bank.questions.length;
+  }
 
-    // 全真模考：组卷配置、记录筛选与考试会话 (交卷后保存完整模考快照与错题记录)
-    this.examConfig = this.loadExamConfig();
-    this.examSession = null;
-    this.examSetupActiveTab = 'setup';
-    this.examHistoryFilter = 'all';
-    this.examResultListFilter = 'wrong';
+  // 深度清洗题干噪声与《》等各类乱码，提炼高纯度比对文本
+  cleanStemForTwin(stem) {
+    if (!stem) return '';
+    let s = String(stem);
+    // 1. 去除 HTML 标签与实体
+    s = s.replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>');
+    // 2. 去除开头的书名号章节/科目标签（例如《第一章 柴油机基本原理》或《船舶动力装置》或空书名号《》）
+    s = s.replace(/^\s*《[^》]*》\s*/g, '');
+    // 3. 去除开头的题型方括号/圆括号标签（例如【单选题】、【多选题】、[单选]、（判断题））
+    s = s.replace(/^\s*[【\[\(（](?:单选|多选|判断|单项选择|不定项选择|填空|简答|题型|试题|考点)[^】\]\)）]*[】\]\)）]\s*/gi, '');
+    // 4. 去除开头的题号序号（例如 1. 12、 123. Q1. 等）
+    s = s.replace(/^\s*(?:Q\d+|\d+)[\.、\s\-\)]+\s*/i, '');
+    // 5. 替换题干中由于留空导入转换产生的空书名号《》或《  》为规范填空标记（_____）
+    s = s.replace(/《\s*》/g, '（_____）');
+    // 6. 去除孤立或残存的首尾书名号
+    s = s.replace(/^[《》]+|[《》]+$/g, '');
+    // 7. 去除开头残留的空括号
+    s = s.replace(/^\s*[【\[\(（]\s*[】\]\)）]\s*/g, '');
+    // 8. 规范化首尾空白与连接符
+    s = s.replace(/^[\s\t\r\n，。、；：？！_—\-]+/g, '').replace(/[\s\t\r\n]+$/g, '');
+    return s.trim();
+  }
 
-    // 随机乱序练习、选项乱序与答题卡搜索状态
-    this.practiceShuffle = safeStorage.get('quiz_practice_shuffle') === 'true';
-    this.optionShuffle = safeStorage.get('quiz_option_shuffle') === 'true';
-    const analysisMode = safeStorage.get('quiz_practice_analysis_mode_v1');
-    this.practiceAnalysisMode = ['always', 'manual'].includes(analysisMode) ? analysisMode : 'wrong';
-    this._practiceOptionOrderCache = new Map();
-    this._twinExpanded = false;
-    this._currentRenderedTwinQKey = null;
-    this._currentTwinPair = null;
-    this.sheetSearchQuery = '';
-    this.sheetSearchScope = 'current';
-    this._searchSeq = 0;
-    this._searchDebounceTimer = null;
-    this._searchIndex = null;
-    this._searchIndexBankId = null;
-
-    // 题目笔记
-    this.userNotesMap = {};
-    this.currentNoteQuestionId = null;
-
-    // 英语题库专属：题目汉译、答案翻译与生词本
-    this.showEnglishTranslation = safeStorage.get('quiz_show_english_trans') !== 'false';
-    this.hideReciteOptionTrans = safeStorage.get('quiz_hide_recite_opt_trans') === 'true';
-    this.userVocabList = this.loadUserVocab();
-    this.vocabReciteIndex = 0;
-    this.vocabCardRevealed = false;
-    this.vocabFilter = 'all';
-    this.vocabActiveTab = 'card';
-    // 生词本 SRS 记忆调度与队列：due 到期优先，其次新词，最后已安排未来复习的
-    this.vocabReciteQueue = [];
-    this.vocabRecitePos = 0;
-    // 生词本列表排序与标签筛选：'added' | 'alpha' | 'mastery' | 'due' | 'freq'；'' = 全部标签
-    this.vocabSort = 'added';
-    this.vocabTagFilter = '';
-    // 生词本自测（拼写/听音拼写/英译中/中译英）
-    this.vocabTest = null;
-    this.addWordAutoMeaning = '';   // 加词弹窗中上次词典自动带出的释义，用于判断能否覆盖输入框
-    this.addWordLookupTimer = null;
-
-    // 3. 用户作答、收藏与错题统计 (按题库隔离存储)
-    this.hideRecordsMode = safeStorage.get('quiz_hide_records_mode') === 'true';
-    this.isReciteMode = safeStorage.get('quiz_recite_mode') === 'true';
-    this.reciteClozeMode = false;
-    this.autoNextCorrect = safeStorage.get('quiz_ur_auto_next_correct') !== 'false';
-    this._practiceAdvanceTimer = null;
-    this.reciteRevealedKeys = {};
-    this.sessionRetriedMap = {};
-    this.revealedRecordsMap = {};
-    this.showAllWrongRecords = false; // 错题模式统一显示历史记录，翻题和切换范围时保持
-    this.wrongCountsMap = {};
-    this.userAnswersMap = {};
-    this._answerSummaries = new WeakMap();
-    this.userFavoritesMap = {};
-    // 阶段二：错题病因与孪生缓存
-    this.userCausesMap = {};
-    this.causeFilterMode = 'all'; // 错题模式二级病因筛选：'all' | 'concept' | 'unmemorized' | 'careless' | 'unassigned'
-    this._twinCache = new Map();
-    this._twinListCache = new Map();
-    this._pinnedImgState = {
-      open: false,
-      qKey: null,
-      isExam: false,
-      items: [],
-      index: 0,
-      scale: 1,
-      tx: 0,
-      ty: 0,
-      mode: 'dock',
-      sizeLevel: 1,
-      dockHeight: 0,
-      floatPos: null
-    };
-    this._wrongCauseCounts = { all: 0, concept: 0, unmemorized: 0, careless: 0, unassigned: 0 };
-    // 阶段三：自主题单、置信度三档自评与隐形考官
-    this.userPlaylistsMap = {}; // 按题库存储题单
-    this.currentPlaylistId = null; // 当前正在练习的题单 ID
-    this.userFsrsMap = {}; // T3: 按题库存储 FSRS-4.5 记忆状态卡片
-    this.examPlanConfig = this.loadExamPlanConfig();
-    this.stealthExamEnabled = safeStorage.get('quiz_stealth_exam_enabled') !== 'false';
-    this.stealthExamInterval = parseInt(safeStorage.get('quiz_stealth_exam_interval') || '10', 10);
-    this._stealthStreak = 0;
-    this._activeStealthQuestion = null;
-
-    // 📊 学习统计与每日打卡 (全局跨题库，按日聚合)
-    this.dailyStatsMap = this.loadDailyStats();
-    this.dailyGoal = this.loadDailyGoal();
-    this.loadAllData();
-
-    // 4. 当前题库题目衍生列表
-    this.currentList = [];
-
-    // 5. 初始化主题系统 (日间 / 夜间)
-    this.initTheme();
-    // 5.1 初始化屏幕方向锁定与防晃控制 (平板防晃)
-    this.initOrientation();
-
-    // 5.2 初始化电脑端自定义快捷键环境判定与键位映射（仅电脑端启用自定义）
-    this.isDesktopShortcuts = this.isDesktopShortcutEnv();
-    if (document.body) {
-      document.body.setAttribute('data-desktop-shortcuts', this.isDesktopShortcuts ? 'true' : 'false');
-    }
-    this.customShortcuts = this.loadCustomShortcuts();
-    this._recordingShortcutAction = null;
-
-    // 6. DOM 绑定与事件监听
-    this.initDOMElements();
-    if (typeof OverlayStack !== 'undefined' && typeof OverlayStack.installAutoObserver === 'function') {
-      OverlayStack.installAutoObserver();
-    }
-    this.bindEvents();
-    this.initPracticeTools();
-    this.initSwipeGestures();
-
-    // 🔊 朗读引擎状态：播放跟踪 + 三档语速 (原生 TTS / Web Speech 双引擎)
-    this.speechRate = this.loadSpeechRate();
-    this.speaking = false;
-    this.speakingKey = null;      // 正在朗读的清洗后文本，用于同一按钮「再次点击=停止」
-    this.speakingSource = null;   // 'stem' | 'exam' | 'vocab'，用于点亮对应按钮
-    this.speakingVia = '';        // 'native' | 'web' | 'queue-native' | 'queue-web'，回调归属判定
-    this.speechToken = 0;         // 递增令牌：让旧朗读的迟到回调全部失效
-    this.speechSafetyTimer = null;
-    this.cachedSpeechVoice = null;
-    this.vocabCardSpeakWord = null;
-    // 生词本勾选朗读模式
-    this.vocabSelectMode = false;
-    this.vocabSelected = new Set();
-    this.warmupSpeechVoices();
-    this.fontScales = this.loadFontScales();
-    this.contentFontScale = this.fontScales.question;
-    this.initSpeechRateUI();
-    this.initContentFontUI();
-    this.initCustomShortcutsUI();
-    this.initDesktopLayoutUI();
-    this.initSherpaVoiceUI();
-    this.initTextSelectSpeak();
-    this.updateReciteModeUI();
-    const savedImmersive = safeStorage.get('quiz_immersive_mode') === 'true';
-    if (savedImmersive) {
-      setTimeout(() => this.toggleImmersiveMode(true, false), 100);
-    }
-    // 安卓原生 TTS 朗读结束/出错的回调入口 (MainActivity 注入调用)
-    window.__nativeTtsDone = () => this.handleNativeTtsDone();
-    // 离线多音色 TTS (Sherpa-ONNX) 播放完毕/出错回调
-    window.__sherpaTtsDone = (ok) => this.handleSherpaTtsDone(ok);
-    // 调试：全局 JS 错误进 logcat（原生 onConsoleMessage 转发）
-    window.addEventListener('error', (e) => {
-      console.error('[js-error]', e.message, '@', e.filename + ':' + e.lineno);
-    });
-    // 页面退到后台立即停止朗读，避免回到桌面后声音仍在继续；切回前台即时校准考试计时
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.stopSpeaking();
-      } else if (this.examSession && this.examSession.view === 'running' && typeof this.syncExamTimerNow === 'function') {
-        this.syncExamTimerNow();
-      }
-    });
-    window.addEventListener('pagehide', () => this.stopSpeaking());
-
-    // 7. 一进入软件界面直接刷题
-    this.applyScopeAndRender(false, { restorePosition: true });
-
-    // 8. 平滑解散启动页动画，呈现极致丝滑过渡
-    this.dismissSplashScreen();
-
-    // 9. 词典按需预热：仅当当前题库包含英文题目内容时，才在首屏稳定后空闲预加载 1.6MB 词典
-    this.maybeWarmMarineDict();
-
-    // 9.5 模考断点续考检测：若存在未交卷草稿则友好提示一键恢复
-    if (typeof this.maybePromptResumeExamDraft === 'function') {
-      setTimeout(() => {
-        try { this.maybePromptResumeExamDraft(); } catch (_) {}
-      }, 450);
-    }
-
-    // 10. 启动 WebDAV 跨网无感同步调度与 iOS 数据备份守护提醒
-    if (typeof this.initWebdavAutoSync === 'function') {
-      try { this.initWebdavAutoSync(); } catch (_) {}
-    }
-    if (typeof this.renderIosBackupGuardBanner === 'function') {
-      try { this.renderIosBackupGuardBanner(); } catch (_) {}
-    }
-
-    // 11. 通知所有已挂载扩展插件：基座初始化就绪
-    this.emit('app:init', { app: this });
-    safeStorage.notifyQuota(this);
+  // 清洗选项文本噪声与《》乱码
+  cleanOptionText(text) {
+    if (!text) return '';
+    let s = String(text).replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ');
+    s = s.replace(/《\s*》/g, '');
+    s = s.replace(/^[《》]+|[《》]+$/g, '');
+    return s.trim();
   }
 
   /**
-   * 按需空闲预热轮机/英汉词典：仅当前题库前若干题含英文内容且尚未排期时加载，避免纯中文题库冷启动空耗。
+   * 清洗单个题目为孪生题比对索引条目（每题仅计算一次，后续全库比对零正则开销）。
+   * 英文题干改用实词级集合，避免因 26 个字母全库撞车导致剪枝失效与卡顿。
+   * @param {Object} q 题目对象
+   * @returns {Object} 预处理比对条目
    */
-  maybeWarmMarineDict() {
-    if (window.MARINE_DICT || this._dictWarmScheduled) return;
-    const list = Array.isArray(this.currentList) ? this.currentList : [];
-    const limit = Math.min(list.length, 5);
-    let hasEnglishSample = false;
-    for (let i = 0; i < limit; i++) {
-      const q = list[i];
-      if (!q) continue;
-      const txt = String(q.stem || q.question || '').replace(/<[^>]*>/g, ' ');
-      if (/[A-Za-z]{4,}/.test(txt)) {
-        hasEnglishSample = true;
-        break;
-      }
+  _buildTwinEntry(q) {
+    const cleanStem = (s) => this.cleanStemForTwin(s)
+      .replace(/[（(][^）)]*[）)]/g, '')
+      .replace(/[\s\t\r\n，。、；：？！_—]/g, '');
+    const rawPlain = this.cleanStemForTwin(q && q.question).replace(/[（(][^）)]*[）)]/g, ' ');
+    const latinCount = (rawPlain.match(/[A-Za-z]/g) || []).length;
+    const cjkCount = (rawPlain.match(/[\u4e00-\u9fa5]/g) || []).length;
+    const isEnglishStem = latinCount >= 12 && latinCount > cjkCount;
+    const stem = cleanStem(q && q.question);
+    let charSet = null;
+    if (isEnglishStem) {
+      const stopWords = this.stopWords || (this.stopWords = new Set([
+        'the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were',
+        'have', 'has', 'had', 'which', 'what', 'when', 'where', 'who', 'why', 'how',
+        'into', 'onto', 'upon', 'your', 'their', 'there', 'will', 'shall', 'must',
+        'can', 'not', 'should', 'would', 'could', 'about', 'been', 'being', 'does',
+        'did', 'all', 'any', 'but', 'its', 'than', 'then', 'they', 'them', 'only',
+        'also', 'very', 'more', 'most', 'some', 'such', 'each', 'other', 'following'
+      ]));
+      const words = rawPlain.toLowerCase().match(/[a-z]{3,}/g) || [];
+      const filtered = words.filter(w => !stopWords.has(w));
+      const tokens = filtered.length >= 3 ? filtered : (rawPlain.toLowerCase().match(/[a-z]{2,}/g) || []);
+      charSet = tokens.length >= 2 ? new Set(tokens) : null;
+    } else if (stem.length >= 4) {
+      charSet = new Set(stem);
     }
-    if (!hasEnglishSample) return;
-    this._dictWarmScheduled = true;
-    const warmDict = () => {
-      try { MarineDictLoader.ensure(); } catch (_) {}
+    const optTexts = Array.isArray(q && q.options)
+      ? q.options.map(o => cleanStem(o && o.text))
+      : null;
+    return {
+      q,
+      idStr: String(q && q.id),
+      stem,
+      charSet,
+      charSize: charSet ? charSet.size : 0,
+      optTexts,
+      chapterIdStr: String(q && q.chapterId),
+      answerTrim: String(q && q.answer).trim()
     };
-    const isMobileShell = Boolean(
-      window.AndroidBridge || window.__SecurityEngine ||
-      /Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent || '') ||
-      (document.body && document.body.classList.contains('is-tablet-edition'))
-    );
-    const delayMs = isMobileShell ? 9000 : 4000;
-    const scheduleIdle = () => {
-      if (window.MARINE_DICT) return;
-      if (typeof document !== 'undefined' && document.hidden) {
-        const onVisible = () => {
-          if (document.hidden) return;
-          document.removeEventListener('visibilitychange', onVisible);
-          scheduleIdle();
-        };
-        document.addEventListener('visibilitychange', onVisible);
-        return;
-      }
-      if (typeof window.requestIdleCallback === 'function') {
-        window.requestIdleCallback(warmDict, { timeout: 2500 });
-      } else {
-        warmDict();
-      }
-    };
-    setTimeout(scheduleIdle, delayMs);
   }
 
+  /**
+   * 按题库惰性构建并缓存孪生题倒排预处理索引，避免每次答题重复清洗全库数千题。
+   * @param {Object} bank 题库对象
+   * @returns {Array<Object>} 预处理条目数组
+   */
+  _getOrBuildTwinIndex(bank) {
+    const qs = bank && bank.questions;
+    if (!Array.isArray(qs)) return [];
+    const idx = this.indexes.get(bank);
+    if (idx && idx.questionsRef === qs && idx.len === qs.length) {
+      return idx.entries;
+    }
+    const entries = new Array(qs.length);
+    const byId = new Map();
+    for (let i = 0; i < qs.length; i++) {
+      const entry = this._buildTwinEntry(qs[i]);
+      entries[i] = entry;
+      byId.set(entry.idStr, entry);
+    }
+    this.indexes.set(bank, { questionsRef: qs, len: qs.length, entries, byId });
+    return entries;
+  }
+
+  /**
+   * 检索当前题目的多道孪生易混题（支持显式 twin_id/twins 与倒排预处理索引+上界剪枝，按混淆度降序返回）。
+   * @param {Object} currentQ 当前题目
+   * @param {Object} bank 所属题库
+   * @param {number} [limit=3] 返回上限
+   * @returns {Array<Object>} 孪生易混题列表
+   */
+  findTwinQuestions(currentQ, bank, limit = 3) {
+    if (!currentQ || !bank || !Array.isArray(bank.questions)) return [];
+    const maxCount = Math.max(1, Math.min(6, Number(limit) || 3));
+    const entries = this._getOrBuildTwinIndex(bank);
+    // Map 仅保存当前题库的匹配结果。切换题库时释放旧结果，弱索引仍可复用。
+    const index = this.indexes.get(bank);
+    if (this.activeIndex !== index) {
+      super.clear();
+      this.activeIndex = index;
+    }
+    const { byId } = index;
+    const listCacheKey = JSON.stringify([String(currentQ.id), maxCount]);
+    if (this.has(listCacheKey)) return this.get(listCacheKey);
+    const idA = String(currentQ.id);
+    const picked = [];
+    const pickedIds = new Set([idA]);
+
+    // 1. 显式指定优先 (twin_id / twinId / twins)
+    const explicitIds = [];
+    if (currentQ.twin_id) explicitIds.push(currentQ.twin_id);
+    if (currentQ.twinId) explicitIds.push(currentQ.twinId);
+    if (Array.isArray(currentQ.twins)) explicitIds.push(...currentQ.twins);
+    for (let i = 0; i < explicitIds.length && picked.length < maxCount; i++) {
+      const eid = String(explicitIds[i] || '');
+      if (!eid || pickedIds.has(eid)) continue;
+      const foundEntry = byId ? byId.get(eid) : null;
+      const foundQ = foundEntry ? foundEntry.q : bank.questions.find(item => String(item.id) === eid);
+      if (foundQ) {
+        picked.push(foundQ);
+        pickedIds.add(eid);
+      }
+    }
+    if (picked.length >= maxCount) {
+      this.set(listCacheKey, picked);
+      return picked;
+    }
+
+    // 2. 预处理全库索引 + 数学上界剪枝（与全量评分公式严格等价）
+    const entryA = (byId && byId.get(idA)) || this._buildTwinEntry(currentQ);
+    const stemA = entryA.stem;
+    if (stemA.length < 4 || !entryA.charSet) {
+      this.set(listCacheKey, picked);
+      return picked;
+    }
+
+    const setA = entryA.charSet;
+    const sizeA = entryA.charSize;
+    const optTextsA = entryA.optTexts;
+    const optMaxBonus = optTextsA ? (optTextsA.length * 10) : 0;
+    const chapterA = entryA.chapterIdStr;
+    const answerA = entryA.answerTrim;
+
+    // 预筛 stemA 实际包含的反义词目标列表，避免在 N 次循环中反复扫 64 对词
+    const activeTargets = [];
+    for (let j = 0; j < this.opposites.length; j++) {
+      const [w1, w2] = this.opposites[j];
+      const has1 = stemA.includes(w1);
+      const has2 = stemA.includes(w2);
+      if (has1 && has2) activeTargets.push([w2, w1]);
+      else if (has1) activeTargets.push(w2);
+      else if (has2) activeTargets.push(w1);
+    }
+    const activeLen = activeTargets.length;
+    const needAuto = maxCount - picked.length;
+    const topMatches = [];
+
+    for (let i = 0; i < entries.length; i++) {
+      const entryB = entries[i];
+      if (pickedIds.has(entryB.idStr)) continue;
+      if (entryB.stem.length < 4 || !entryB.charSet) continue;
+
+      let score = 0;
+      let hasOpposite = false;
+      const stemB = entryB.stem;
+
+      // 规则 A：包含对偶反义词（+35）
+      for (let j = 0; j < activeLen; j++) {
+        const tgt = activeTargets[j];
+        if (typeof tgt === 'string') {
+          if (stemB.includes(tgt)) {
+            hasOpposite = true;
+            score += 35;
+            break;
+          }
+        } else if (stemB.includes(tgt[0]) || stemB.includes(tgt[1])) {
+          hasOpposite = true;
+          score += 35;
+          break;
+        }
+      }
+
+      // 数学上界剪枝：若长度比例不可能达到 0.45 门槛，且即使加上选项/章节/答案满分仍无法达标或进入 Top-K，直接跳过 Set 交集
+      const sizeB = entryB.charSize;
+      const minSize = sizeA < sizeB ? sizeA : sizeB;
+      const maxSize = sizeA > sizeB ? sizeA : sizeB;
+      const canHitJaccard = (minSize / maxSize) >= 0.45;
+      const minThreshold = hasOpposite ? 60 : 75;
+      const maxRemaining = (canHitJaccard ? 50 : 0) + optMaxBonus + 25;
+      const floorScore = topMatches.length >= needAuto ? topMatches[topMatches.length - 1].score : 0;
+      if (score + maxRemaining < minThreshold || (topMatches.length >= needAuto && score + maxRemaining <= floorScore)) {
+        continue;
+      }
+
+      // 规则 B：公共字符交集度（遍历较小的 Set，减少迭代次数）
+      if (canHitJaccard) {
+        const setB = entryB.charSet;
+        const small = sizeA <= sizeB ? setA : setB;
+        const large = sizeA <= sizeB ? setB : setA;
+        let intersection = 0;
+        small.forEach(c => { if (large.has(c)) intersection++; });
+        const jaccard = intersection / maxSize;
+        if (jaccard >= 0.45) {
+          score += Math.round(jaccard * 50);
+        }
+      }
+
+      // 规则 C：选项文字重合度
+      if (optTextsA && optTextsA.length && entryB.optTexts) {
+        const optTextsB = entryB.optTexts;
+        let optOverlap = 0;
+        for (let k = 0; k < optTextsA.length; k++) {
+          const t = optTextsA[k];
+          if (t && optTextsB.includes(t)) optOverlap++;
+        }
+        if (optOverlap >= 2) {
+          score += optOverlap * 10;
+        }
+      }
+
+      // 规则 D：同章节加权
+      if (entryB.chapterIdStr === chapterA) {
+        score += 10;
+      }
+
+      // 如果答案不同，进一步强化对比价值
+      if (entryB.answerTrim !== answerA) {
+        score += 15;
+      }
+
+      if ((hasOpposite && score >= 60) || score >= 75) {
+        if (topMatches.length < needAuto || score > topMatches[topMatches.length - 1].score) {
+          topMatches.push({ q: entryB.q, score });
+          topMatches.sort((a, b) => b.score - a.score);
+          if (topMatches.length > needAuto) topMatches.length = needAuto;
+        }
+      }
+    }
+
+    for (let i = 0; i < topMatches.length; i++) {
+      picked.push(topMatches[i].q);
+    }
+    this.set(listCacheKey, picked);
+    return picked;
+  }
+}
+// [分片→app.js] 题库延迟读取与每日学习统计、跨设备累计合并｜只改分片；改完 npm run build:app
+// 加载回调可能替换整张表，因此读取时重新获取当前引用。
+function bankRecord(readMap, bankId, load) {
+  const has = () => Object.prototype.hasOwnProperty.call(readMap(), bankId);
+  if (!has() && bankId != null && bankId !== '') load(bankId);
+  const map = readMap();
+  if (!has()) Object.defineProperty(map, bankId, {
+    value: {}, enumerable: true, configurable: true, writable: true
+  });
+  return map[bankId];
+}
+
+const DailyLearningStats = Object.freeze({
+  record(map, key, source, isCorrect) {
+    let rec = map[key];
+    if (!rec?.sources) {
+      const legacy = this.sanitizeDailyStatCounts(rec);
+      rec = map[key] = { ...legacy, legacy, sources: Object.create(null) };
+    }
+    const counts = rec.sources[source] || (rec.sources[source] = { a: 0, c: 0 });
+    counts.a += 1;
+    rec.a += 1;
+    if (isCorrect) {
+      counts.c += 1;
+      rec.c += 1;
+    }
+  },
+
+  calcStreak(map, dailyGoal, today = new Date()) {
+    const goal = Number(dailyGoal) || 0;
+    const keyOf = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const has = (k) => {
+      const r = map[k];
+      if (!r || !(r.a > 0)) return false;
+      return goal > 0 ? r.a >= goal : true;
+    };
+    const cur = new Date(today);
+    if (!has(keyOf(cur))) cur.setDate(cur.getDate() - 1);
+    let streak = 0;
+    while (has(keyOf(cur)) && streak < 3650) {
+      streak++;
+      cur.setDate(cur.getDate() - 1);
+    }
+    return streak;
+  },
+
+  sanitizeDailyStatCounts(record, allowLegacyRemainder = false) {
+    const count = value => {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(number))) : 0;
+    };
+    const a = count(record?.a);
+    const c = count(record?.c);
+    return { a, c: allowLegacyRemainder ? c : Math.min(a, c) };
+  },
+
+  dailyStatWithSources(legacy, sources) {
+    const total = { ...legacy };
+    Object.values(sources).forEach(counts => {
+      total.a += counts.a;
+      total.c += counts.c;
+    });
+    return { ...this.sanitizeDailyStatCounts(total), legacy, sources };
+  },
+
+  sanitizeDailyStats(obj) {
+    const out = {};
+    Object.keys(obj || {}).forEach(k => {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+      const r = obj[k];
+      const sources = Object.create(null);
+      Object.keys(r?.sources || {}).forEach(id => {
+        if (!/^session-[a-z0-9-]{1,64}$/.test(id)) return;
+        const counts = this.sanitizeDailyStatCounts(r.sources[id]);
+        if (counts.a) sources[id] = counts;
+      });
+      const record = Object.keys(sources).length
+        ? this.dailyStatWithSources(this.sanitizeDailyStatCounts(r.legacy, true), sources)
+        : this.sanitizeDailyStatCounts(r);
+      if (record.a) out[k] = record;
+    });
+    return out;
+  },
+
+  mergeDailyStats(local, remote) {
+    const result = this.sanitizeDailyStats(local);
+    const maxCounts = (left, right) => ({ a: Math.max(left.a, right.a), c: Math.max(left.c, right.c) });
+    Object.entries(this.sanitizeDailyStats(remote)).forEach(([day, incoming]) => {
+      const current = result[day];
+      if (!current) {
+        result[day] = incoming;
+      } else if (current.sources && incoming.sources) {
+        const sources = current.sources;
+        Object.entries(incoming.sources).forEach(([id, counts]) => {
+          sources[id] = sources[id] ? maxCounts(sources[id], counts) : counts;
+        });
+        result[day] = this.dailyStatWithSources(maxCounts(current.legacy, incoming.legacy), sources);
+      } else if (current.sources || incoming.sources) {
+        const detail = current.sources ? current : incoming;
+        const aggregate = current.sources ? incoming : current;
+        // An old client may have received these answers already. Keep only
+        // the excess above the detailed total as unidentified history.
+        const legacy = {
+          a: detail.legacy.a + Math.max(0, aggregate.a - detail.a),
+          c: detail.legacy.c + Math.max(0, aggregate.c - detail.c)
+        };
+        result[day] = this.dailyStatWithSources(legacy, detail.sources);
+      } else {
+        result[day] = maxCounts(current, incoming);
+      }
+    });
+    return result;
+  }
+});
+// [分片→app.js] 练习、题库、模考、同步、生词、界面和统计的独立状态及旧插件访问入口｜只改分片；改完 npm run build:app
+const QuizStateStore = (() => {
+  const fields = {
+    search: [
+      'sheetSearchQuery', 'sheetSearchScope', '_searchSeq',
+      '_searchDebounceTimer', '_searchIndex', '_searchIndexBankId'
+    ],
+    speech: [
+      'speechRate', 'speaking', 'speakingKey',
+      'speakingSource', 'speakingVia', 'speechToken',
+      'speechSafetyTimer', 'cachedSpeechVoice', 'vocabCardSpeakWord'
+    ],
+    bank: [
+      '_answerSummaries', '_twinCache',
+      'banks', 'currentBankId', 'userAnswersMap', 'userFavoritesMap',
+      'userNotesMap', 'userCausesMap', 'wrongCountsMap', 'userFsrsMap',
+      'userPlaylistsMap', '_books'
+    ],
+    practice: [
+      '_practiceOptionOrderCache', '_practiceAdvanceTimer', '_twinExpanded',
+      '_currentRenderedTwinQKey', '_currentTwinPair', '_wrongCauseCounts',
+      'currentChapterId', 'currentSectionId', 'filterMode', 'wrongCountFilter',
+      'currentList', 'currentIndex', 'currentPlaylistId', 'multiTempSelection',
+      'practiceShuffle', 'optionShuffle', 'practiceAnalysisMode', 'isReciteMode',
+      'reciteClozeMode', 'autoNextCorrect', 'reciteRevealedKeys', 'sessionRetriedMap',
+      'revealedRecordsMap', 'showAllWrongRecords', 'causeFilterMode'
+    ],
+    exam: [
+      'examPlanConfig', 'stealthExamEnabled', 'stealthExamInterval',
+      '_stealthStreak', '_activeStealthQuestion',
+      'examConfig', 'examSession', 'examSetupActiveTab', 'examHistoryFilter',
+      'examResultListFilter'
+    ],
+    vocab: [
+      'addWordAutoMeaning', 'addWordLookupTimer',
+      'userVocabList', 'vocabReciteIndex', 'vocabCardRevealed', 'vocabFilter',
+      'vocabActiveTab', 'vocabReciteQueue', 'vocabRecitePos', 'vocabSort',
+      'vocabTagFilter', 'vocabTest', 'vocabSelectMode', 'vocabSelected'
+    ],
+    ui: [
+      '_pinnedImgState', 'isDesktopShortcuts', 'customShortcuts',
+      '_recordingShortcutAction',
+      'currentNoteQuestionId', 'showEnglishTranslation',
+      'hideReciteOptionTrans', 'hideRecordsMode', 'fontScales', 'contentFontScale'
+    ],
+    sync: [
+      '_bankSyncMeta'
+    ],
+    stats: [
+      'dailyStatsMap', 'dailyGoal', 'dailyGoalUpdatedAt'
+    ]
+  };
+
+  // 每个字段只有一份值。旧插件继续读写 app.xxx，新代码直接使用所属领域。
+  const aliases = Object.create(null);
+  const domains = new Map();
+  for (const [domain, keys] of Object.entries(fields)) {
+    for (const key of keys) {
+      if (aliases[key]) throw new Error('重复的状态字段 ' + key);
+      domains.set(key, domain);
+      aliases[key] = {
+        configurable: true,
+        enumerable: true,
+        get() { return this.stateStore[domain][key]; },
+        set(value) {
+          // 兼容 Object.create(app) 产生的预览实例，不能覆盖原实例的字段。
+          if (!Object.prototype.hasOwnProperty.call(this, 'stateStore')) attach(this, this.stateStore);
+          this.stateStore[domain][key] = value;
+        }
+      };
+    }
+  }
+
+  function attach(owner, source) {
+    const state = {};
+    for (const domain of Object.keys(fields)) {
+      // 预览只复制各领域的顶层字段。待写入的学习记录在 stageTransfer 中单独深拷贝。
+      state[domain] = { ...source?.[domain] };
+    }
+    Object.defineProperty(owner, 'stateStore', { value: Object.freeze(state) });
+    Object.defineProperties(owner, aliases);
+    return state;
+  }
+
+  return Object.freeze({ attach, domainOf: key => domains.get(key) });
+})();
+// [分片→app.js] 按模块装配实例方法，保留插件调用约定｜只改分片；改完 npm run build:app
+const QuizFeatures = (() => {
+  const modules = new Map();
+  const owners = new Map();
+  function define(feature, contract = {}) {
+    const name = feature.name;
+    if (!name || modules.has(name)) throw new Error('重复或缺失模块名 ' + name);
+    const methods = Object.getOwnPropertyDescriptors(feature.prototype);
+    delete methods.constructor;
+    for (const key of Object.keys(methods)) {
+      if (owners.has(key)) throw new Error(name + '.' + key + ' 与 ' + owners.get(key) + ' 冲突');
+    }
+    for (const key of Object.keys(methods)) owners.set(key, name);
+    const statics = Object.getOwnPropertyDescriptors(feature);
+    for (const key of ['name', 'length', 'prototype']) delete statics[key];
+    const keys = value => value ? value.trim().split(/\s+/) : [];
+    const ports = Object.freeze({
+      elements: Object.freeze(keys(contract.elements)),
+      inputs: Object.freeze(keys(contract.inputs)),
+      published: Object.freeze(keys(contract.published)),
+      state: Object.freeze([...keys(contract.inputs), ...keys(contract.state)]),
+      services: Object.freeze(keys(contract.services)),
+      statics: Object.freeze(keys(contract.statics))
+    });
+    for (const key of ports.published) {
+      if (!ports.state.includes(key)) throw new Error(name + ' 未声明要发布的字段 ' + key);
+    }
+    modules.set(name, { name, feature, methods, statics, ports });
+  }
+  function lookup(name) {
+    const record = modules.get(name);
+    if (!record) throw new Error('未知模块 ' + name);
+    return record;
+  }
+
+  // 模块只接收声明的字段。独立运行时默认使用自己的状态和静态成员。
+  function link(target, key, source) {
+    Object.defineProperty(target, key, {
+      configurable: true,
+      get() { return source[key]; },
+      set(value) { source[key] = value; }
+    });
+  }
+
+  function create(name, { state = {}, services = {}, statics } = {}) {
+    const { feature, ports } = lookup(name);
+    const unit = new feature();
+    for (const key of ports.state) {
+      if (key === 'dom' && ports.elements.length) {
+        // 节点本身仍属于文档。仅投影本模块声明的引用，兼容换题时替换节点。
+        const view = Object.create(null);
+        for (const id of ports.elements) {
+          Object.defineProperty(view, id, {
+            enumerable: true,
+            get() { return state.dom[id]; },
+            set(value) { state.dom[id] = value; }
+          });
+        }
+        Object.defineProperty(unit, 'dom', { get: () => state.dom ? view : state.dom });
+      } else {
+        if (ports.inputs.includes(key)) {
+          Object.defineProperty(unit, key, { get: () => state[key] });
+        } else {
+          link(unit, key, state);
+        }
+      }
+    }
+    for (const key of ports.services) link(unit, key, services);
+    if (ports.statics.length) {
+      const api = Object.create(null);
+      const provider = statics || feature;
+      for (const key of ports.statics) {
+        Object.defineProperty(api, key, {
+          get() {
+            const value = provider[key];
+            return typeof value === 'function' ? value.bind(provider) : value;
+          }
+        });
+      }
+      Object.defineProperty(unit, '$static', { value: api });
+    }
+    return unit;
+  }
+
+  // 每次启动分配独立存储。已有领域沿用原有分组，其他字段按使用模块划分。
+  const stores = new WeakMap();
+  function mount(host) {
+    if (stores.has(host)) return;
+    const fields = new Map();
+    const published = new Map();
+    for (const { name, ports } of modules.values()) {
+      for (const key of ports.published) {
+        if (published.has(key)) throw new Error('重复发布字段 ' + key);
+        published.set(key, name);
+      }
+    }
+    for (const { name, ports } of modules.values()) {
+      for (const key of ports.state) {
+        const group = published.get(key) || name;
+        if (fields.has(key) && fields.get(key) !== group && !QuizStateStore.domainOf(key)) {
+          throw new Error(name + ' 使用了未发布的跨模块字段 ' + key);
+        }
+        fields.set(key, group);
+      }
+    }
+    const records = new Map();
+    const sources = new Map();
+    for (const [key, group] of fields) {
+      const domain = QuizStateStore.domainOf(key);
+      if (domain) {
+        sources.set(key, host.stateStore[domain]);
+        continue;
+      }
+      if (!records.has(group)) records.set(group, Object.create(null));
+      const record = records.get(group);
+      sources.set(key, record);
+      // 旧插件可以继续在原实例上读写，预览子实例的赋值不回写主实例。
+      Object.defineProperty(host, key, {
+        configurable: true,
+        get() { return record[key]; },
+        set(value) {
+          if (this === host) record[key] = value;
+          else Object.defineProperty(this, key, { value, configurable: true, enumerable: true, writable: true });
+        }
+      });
+    }
+    stores.set(host, sources);
+  }
+
+  // 只有兼容层持有宿主。跨模块调用按需解析，插件启动后替换方法仍会生效。
+  function connect(entry, host, App, routes) {
+    const { name, ports, methods } = entry;
+    const state = Object.create(null);
+    const services = Object.create(null);
+    const sources = stores.get(host);
+    for (const key of ports.state) link(state, key, sources?.get(key) || host);
+    const adapters = {
+      $hasOverlay: opts => OverlayStack.hasOpen(host, opts),
+      $back: () => OverlayStack.handleBack(host),
+      $transition: (...args) => window.AbyssUI?.transitionTheme?.(host, ...args),
+      $preview: () => {
+        const shadow = Object.create(host);
+        if (host.stateStore) QuizStateStore.attach(shadow, host.stateStore);
+        return shadow;
+      }
+    };
+    const unit = create(name, { state, services, statics: App });
+    function addService(target, key) {
+      if (Object.prototype.hasOwnProperty.call(adapters, key)) {
+        target[key] = adapters[key];
+        return;
+      }
+      let previous, bound;
+      Object.defineProperty(target, key, {
+        configurable: true,
+        get() {
+          const fn = host[key];
+          // 同一模块的内部调用保留本模块接收者，仅在插件覆盖后经过兼容入口。
+          const route = routes.get(key);
+          if (route && fn === route.bridge) {
+            if (target === unit) return methods[key].value;
+            if (previous !== fn) {
+              previous = fn;
+              bound = (...args) => route.invoke(host, args);
+            }
+            return bound;
+          }
+          if (typeof fn !== 'function') return fn;
+          if (previous !== fn) {
+            previous = fn;
+            bound = (...args) => {
+              if (key === 'emit' || key === 'runHook' || key === 'finishPracticeAnswer') {
+                for (const arg of args) {
+                  if (arg && arg.app === unit) arg.app = host;
+                }
+              }
+              return fn.apply(host, args);
+            };
+          }
+          return bound;
+        },
+        set(value) { host[key] = value; }
+      });
+    }
+    for (const key of ports.services) addService(services, key);
+    for (const key of Object.keys(methods)) addService(unit, key);
+    return unit;
+  }
+
+  function install(App, names = modules.keys()) {
+    const routes = new Map();
+    const instance = Object.create(null);
+    const shared = Object.create(null);
+    function collect(target, pending, descriptors) {
+      for (const key of Object.keys(descriptors)) {
+        if (key in target || key in pending) throw new Error('禁止覆盖已有成员 ' + key);
+        pending[key] = descriptors[key];
+      }
+    }
+    for (const name of names) {
+      const entry = lookup(name);
+      const units = new WeakMap();
+      const bridges = Object.create(null);
+      for (const [key, descriptor] of Object.entries(entry.methods)) {
+        const original = descriptor.value;
+        function invoke(host, args) {
+          let unit = units.get(host);
+          if (!unit) {
+            unit = connect(entry, host, App, routes);
+            units.set(host, unit);
+          }
+          return original.apply(unit, args);
+        }
+        const bridge = { [key](...args) { return invoke(this, args); } }[key];
+        routes.set(key, { bridge, invoke });
+        Object.defineProperty(bridge, 'length', { value: original.length });
+        bridges[key] = { ...descriptor, value: bridge };
+      }
+      collect(App.prototype, instance, bridges);
+      collect(App, shared, entry.statics);
+    }
+    Object.defineProperties(App.prototype, instance);
+    Object.defineProperties(App, shared);
+  }
+  return Object.freeze({
+    define, create, install, mount, ownerOf: key => owners.get(key),
+    contract: name => lookup(name).ports, names: () => [...modules.keys()]
+  });
+})();
+// [分片→app.js] 独立答案判定与归一化规则｜只改分片；改完 npm run build:app
+class AnswerRules {
   /**
    * 统一判断题目是否为多选题（兼容缺失 q.type 但 answer 为多选数组/多字母的情形）
    */
@@ -1571,6 +2500,347 @@ class QuizApp {
     out.add(str.toUpperCase());
     return out;
   }
+}
+// [分片→app.js] 练习范围恢复、进度读取与持久化键，存储由调用方提供｜只改分片；改完 npm run build:app
+class PracticeProgress {
+  static restore(bank, state) {
+    const chapter = state && bank && (bank.chapters || []).find(ch => String(ch.id) === String(state.chapterId));
+    const section = chapter && state.sectionId != null && (chapter.sections || []).find(sec => String(sec.id) === String(state.sectionId));
+    const range = {};
+    range.currentChapterId = chapter ? chapter.id : 'all';
+    range.currentSectionId = section ? section.id : null;
+    range.currentIndex = state && Number.isInteger(state.index) && state.index >= 0 ? state.index : 0;
+    range.filterMode = state && ['wrong', 'favorite'].includes(state.filterMode) ? state.filterMode : 'all';
+    range.wrongCountFilter = range.filterMode === 'wrong' && ['1', '2', '3+'].includes(state.wrongCountFilter) ? state.wrongCountFilter : 'all';
+    return range;
+  }
+
+  static read(cache, storage, bankId) {
+    const id = String(bankId);
+    if (!cache.has(id)) {
+      const saved = storage.read(`progress:${id}`, `quiz_practice_progress_v1_${id}`, {}) || {};
+      cache.set(id, { last: saved.last || null, positions: saved.positions || {}, wrongFilters: saved.wrongFilters || {} });
+    }
+    return cache.get(id);
+  }
+
+  static key(scope) {
+    return JSON.stringify([String(scope.currentBankId), String(scope.currentChapterId ?? 'all'),
+      scope.currentSectionId == null ? null : String(scope.currentSectionId), scope.filterMode,
+      scope.filterMode === 'wrong' ? scope.wrongCountFilter || 'all' : null,
+      // 末位恒为 false：盲区练习已移除，保留这一位是为了不改变已保存练习位置的键
+      scope.currentPlaylistId || null, false]);
+  }
+
+  static chapterKey(scope) {
+    return JSON.stringify([String(scope.currentChapterId ?? 'all'), scope.currentSectionId == null ? null : String(scope.currentSectionId)]);
+  }
+}
+// [分片→app.js] 启动阶段依赖与顺序，状态写入所属领域｜只改分片；改完 npm run build:app
+class QuizStartup {
+  static restoreBank(app, state) {
+    // 1. 初始化题库数据
+    state.bank.banks = app.initBanks();
+
+    // 2. 状态恢复
+    const lastState = app.loadLastState();
+    const matchedBank = app.banks.find(b => String(b.id) === String(lastState.bankId));
+    state.bank.currentBankId = matchedBank ? matchedBank.id : (app.banks[0] ? app.banks[0].id : null);
+    app.restorePracticeRange(app.getCurrentBank(), matchedBank ? lastState : null);
+  }
+
+  static prepareSession(app, state, storage) {
+    // 全真模考：组卷配置、记录筛选与考试会话 (交卷后保存完整模考快照与错题记录)
+    state.exam.examConfig = app.loadExamConfig();
+    state.exam.examSession = null;
+    state.exam.examSetupActiveTab = 'setup';
+    state.exam.examHistoryFilter = 'all';
+    state.exam.examResultListFilter = 'wrong';
+
+    // 随机乱序练习、选项乱序与答题卡搜索状态
+    state.practice.practiceShuffle = storage.get('quiz_practice_shuffle') === 'true';
+    state.practice.optionShuffle = storage.get('quiz_option_shuffle') === 'true';
+    const analysisMode = storage.get('quiz_practice_analysis_mode_v1');
+    state.practice.practiceAnalysisMode = ['always', 'manual'].includes(analysisMode) ? analysisMode : 'wrong';
+    state.practice._practiceOptionOrderCache = new Map();
+    state.practice._twinExpanded = false;
+    state.practice._currentRenderedTwinQKey = null;
+    state.practice._currentTwinPair = null;
+    state.search.sheetSearchQuery = '';
+    state.search.sheetSearchScope = 'current';
+    state.search._searchSeq = 0;
+    state.search._searchDebounceTimer = null;
+    state.search._searchIndex = null;
+    state.search._searchIndexBankId = null;
+
+    // 题目笔记
+    state.bank.userNotesMap = {};
+    state.ui.currentNoteQuestionId = null;
+  }
+
+  static prepareVocabulary(app, state, storage) {
+    // 英语题库专属：题目汉译、答案翻译与生词本
+    state.ui.showEnglishTranslation = storage.get('quiz_show_english_trans') !== 'false';
+    state.ui.hideReciteOptionTrans = storage.get('quiz_hide_recite_opt_trans') === 'true';
+    state.vocab.userVocabList = app.loadUserVocab();
+    state.vocab.vocabReciteIndex = 0;
+    state.vocab.vocabCardRevealed = false;
+    state.vocab.vocabFilter = 'all';
+    state.vocab.vocabActiveTab = 'card';
+    // 生词本 SRS 记忆调度与队列：due 到期优先，其次新词，最后已安排未来复习的
+    state.vocab.vocabReciteQueue = [];
+    state.vocab.vocabRecitePos = 0;
+    // 生词本列表排序与标签筛选：'added' | 'alpha' | 'mastery' | 'due' | 'freq'；'' = 全部标签
+    state.vocab.vocabSort = 'added';
+    state.vocab.vocabTagFilter = '';
+    // 生词本自测（拼写/听音拼写/英译中/中译英）
+    state.vocab.vocabTest = null;
+    state.vocab.addWordAutoMeaning = '';   // 加词弹窗中上次词典自动带出的释义，用于判断能否覆盖输入框
+    state.vocab.addWordLookupTimer = null;
+  }
+
+  static preparePractice(app, state, storage) {
+    // 3. 用户作答、收藏与错题统计 (按题库隔离存储)
+    state.ui.hideRecordsMode = storage.get('quiz_hide_records_mode') === 'true';
+    state.practice.isReciteMode = storage.get('quiz_recite_mode') === 'true';
+    state.practice.reciteClozeMode = false;
+    state.practice.autoNextCorrect = storage.get('quiz_ur_auto_next_correct') !== 'false';
+    state.practice._practiceAdvanceTimer = null;
+    state.practice.reciteRevealedKeys = {};
+    state.practice.sessionRetriedMap = {};
+    state.practice.revealedRecordsMap = {};
+    state.practice.showAllWrongRecords = false; // 错题模式统一显示历史记录，翻题和切换范围时保持
+    state.bank.wrongCountsMap = {};
+    state.bank.userAnswersMap = {};
+    state.bank._answerSummaries = new WeakMap();
+    state.bank.userFavoritesMap = {};
+    // 阶段二：错题病因与孪生缓存
+    state.bank.userCausesMap = {};
+    state.practice.causeFilterMode = 'all'; // 错题模式二级病因筛选：'all' | 'concept' | 'unmemorized' | 'careless' | 'unassigned'
+    state.bank._twinCache = new TwinQuestionIndex(_TWIN_OPPOSITES);
+    state.ui._pinnedImgState = {
+      open: false,
+      qKey: null,
+      isExam: false,
+      items: [],
+      index: 0,
+      scale: 1,
+      tx: 0,
+      ty: 0,
+      mode: 'dock',
+      sizeLevel: 1,
+      dockHeight: 0,
+      floatPos: null
+    };
+    state.practice._wrongCauseCounts = { all: 0, concept: 0, unmemorized: 0, careless: 0, unassigned: 0 };
+    // 题单、记忆调度与隐形考官
+    state.bank.userPlaylistsMap = {}; // 按题库存储题单
+    state.practice.currentPlaylistId = null; // 当前正在练习的题单 ID
+    state.bank.userFsrsMap = {}; // T3: 按题库存储 FSRS-4.5 记忆状态卡片
+    state.exam.examPlanConfig = app.loadExamPlanConfig();
+    state.exam.stealthExamEnabled = storage.get('quiz_stealth_exam_enabled') !== 'false';
+    state.exam.stealthExamInterval = parseInt(storage.get('quiz_stealth_exam_interval') || '10', 10);
+    state.exam._stealthStreak = 0;
+    state.exam._activeStealthQuestion = null;
+  }
+
+  static loadRecords(app, state) {
+    // 📊 学习统计与每日打卡 (全局跨题库，按日聚合)
+    state.stats.dailyStatsMap = app.loadDailyStats();
+    state.stats.dailyGoal = app.loadDailyGoal();
+    const goalTime = Number(safeStorage.get('quiz_daily_goal_updated_at_v1'));
+    state.stats.dailyGoalUpdatedAt = Number.isSafeInteger(goalTime) && goalTime > 0 ? goalTime : 0;
+    app.loadAllData();
+
+    // 4. 当前题库题目衍生列表
+    state.practice.currentList = [];
+  }
+
+  static mountControls(app, state) {
+    // 5. 初始化主题系统 (日间 / 夜间)
+    app.initTheme();
+    // 5.1 初始化屏幕方向锁定与防晃控制 (平板防晃)
+    app.initOrientation();
+
+    // 5.2 初始化电脑端自定义快捷键环境判定与键位映射（仅电脑端启用自定义）
+    state.ui.isDesktopShortcuts = app.isDesktopShortcutEnv();
+    if (document.body) {
+      document.body.setAttribute('data-desktop-shortcuts', app.isDesktopShortcuts ? 'true' : 'false');
+    }
+    state.ui.customShortcuts = app.loadCustomShortcuts();
+    state.ui._recordingShortcutAction = null;
+
+    // 6. DOM 绑定与事件监听
+    app.initDOMElements();
+    if (typeof OverlayStack !== 'undefined' && typeof OverlayStack.installAutoObserver === 'function') {
+      OverlayStack.installAutoObserver();
+    }
+    app.bindEvents();
+    app.initPracticeTools();
+    app.initSwipeGestures();
+  }
+
+  static connectSpeech(app, state, storage) {
+    // 🔊 朗读引擎状态：播放跟踪 + 三档语速 (原生 TTS / Web Speech 双引擎)
+    state.speech.speechRate = app.loadSpeechRate();
+    state.speech.speaking = false;
+    state.speech.speakingKey = null;      // 正在朗读的清洗后文本，用于同一按钮「再次点击=停止」
+    state.speech.speakingSource = null;   // 'stem' | 'exam' | 'vocab'，用于点亮对应按钮
+    state.speech.speakingVia = '';        // 'native' | 'web' | 'queue-native' | 'queue-web'，回调归属判定
+    state.speech.speechToken = 0;         // 递增令牌：让旧朗读的迟到回调全部失效
+    state.speech.speechSafetyTimer = null;
+    state.speech.cachedSpeechVoice = null;
+    state.speech.vocabCardSpeakWord = null;
+    // 生词本勾选朗读模式
+    app.vocabSelectMode = false;
+    app.vocabSelected = new Set();
+    app.warmupSpeechVoices();
+    app.fontScales = app.loadFontScales();
+    app.contentFontScale = app.fontScales.question;
+    app.initSpeechRateUI();
+    app.initContentFontUI();
+    app.initCustomShortcutsUI();
+    app.initDesktopLayoutUI();
+    app.initSherpaVoiceUI();
+    app.initTextSelectSpeak();
+    app.updateReciteModeUI();
+    const savedImmersive = storage.get('quiz_immersive_mode') === 'true';
+    if (savedImmersive) {
+      setTimeout(() => app.toggleImmersiveMode(true, false), 100);
+    }
+    // 安卓原生 TTS 朗读结束/出错的回调入口 (MainActivity 注入调用)
+    window.__nativeTtsDone = () => app.handleNativeTtsDone();
+    // 离线多音色 TTS (Sherpa-ONNX) 播放完毕/出错回调
+    window.__sherpaTtsDone = (ok) => app.handleSherpaTtsDone(ok);
+    // 调试：全局 JS 错误进 logcat（原生 onConsoleMessage 转发）
+    window.addEventListener('error', (e) => {
+      console.error('[js-error]', e.message, '@', e.filename + ':' + e.lineno);
+    });
+    // 页面退到后台立即停止朗读，避免回到桌面后声音仍在继续；切回前台即时校准考试计时
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        app.stopSpeaking();
+      } else if (app.examSession && app.examSession.view === 'running' && typeof app.syncExamTimerNow === 'function') {
+        app.syncExamTimerNow();
+      }
+    });
+    window.addEventListener('pagehide', () => app.stopSpeaking());
+  }
+
+  static renderAndResume(app) {
+    // 7. 一进入软件界面直接刷题
+    app.applyScopeAndRender(false, { restorePosition: true });
+
+    // 8. 平滑解散启动页动画，呈现极致丝滑过渡
+    app.dismissSplashScreen();
+
+    // 9. 词典按需预热：仅当当前题库包含英文题目内容时，才在首屏稳定后空闲预加载 1.6MB 词典
+    app.maybeWarmMarineDict();
+
+    // 9.5 模考断点续考检测：若存在未交卷草稿则友好提示一键恢复
+    if (typeof app.maybePromptResumeExamDraft === 'function') {
+      setTimeout(() => {
+        try { app.maybePromptResumeExamDraft(); } catch (_) {}
+      }, 450);
+    }
+
+    // 10. 启动 WebDAV 跨网无感同步调度与 iOS 数据备份守护提醒
+    if (typeof app.initWebdavAutoSync === 'function') {
+      try { app.initWebdavAutoSync(); } catch (_) {}
+    }
+    if (typeof app.renderIosBackupGuardBanner === 'function') {
+      try { app.renderIosBackupGuardBanner(); } catch (_) {}
+    }
+  }
+}
+// [分片→app.js] QuizApp 兼容接口、事件总线与启动顺序｜只改分片；改完 npm run build:app
+class QuizApp {
+  /** 静态代理至全局事件总线，便于插件在实例创建前注册 */
+  static on(event, fn) { return QuizEventBus.on(event, fn); }
+  static once(event, fn) { return QuizEventBus.once(event, fn); }
+  static off(event, fn) { return QuizEventBus.off(event, fn); }
+  static addHook(hookName, fn, priority = 10) { return QuizEventBus.addHook(hookName, fn, priority); }
+  static removeHook(hookName, fn) { return QuizEventBus.removeHook(hookName, fn); }
+  static use(pluginFn, options) {
+    if (typeof pluginFn === 'function') {
+      try { return pluginFn(QuizApp, QuizEventBus, options); } catch (e) { Diag.push('plugin.use', e); }
+    }
+    return null;
+  }
+
+  on(event, fn) { return QuizEventBus.on(event, fn); }
+  once(event, fn) { return QuizEventBus.once(event, fn); }
+  off(event, fn) { return QuizEventBus.off(event, fn); }
+  emit(event, payload) { return QuizEventBus.emit(event, payload, this); }
+  addHook(hookName, fn, priority = 10) { return QuizEventBus.addHook(hookName, fn, priority); }
+  runHook(hookName, value, ctx) { return QuizEventBus.runHook(hookName, value, ctx || { app: this }); }
+  constructor() {
+    const state = QuizStateStore.attach(this);
+    QuizFeatures.mount(this);
+    QuizStartup.restoreBank(this, state);
+    QuizStartup.prepareSession(this, state, safeStorage);
+    QuizStartup.prepareVocabulary(this, state, safeStorage);
+    QuizStartup.preparePractice(this, state, safeStorage);
+    QuizStartup.loadRecords(this, state);
+    QuizStartup.mountControls(this, state);
+    QuizStartup.connectSpeech(this, state, safeStorage);
+    QuizStartup.renderAndResume(this);
+    // 11. 通知所有已挂载扩展插件：基座初始化就绪
+    this.emit('app:init', { app: this });
+    safeStorage.notifyQuota(this);
+  }
+}
+
+// [分片→app.js] 主题、方向、首屏、题库加载和练习位置恢复｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StartupAndPreferences {
+
+  /**
+   * 按需空闲预热轮机/英汉词典：仅当前题库前若干题含英文内容且尚未排期时加载，避免纯中文题库冷启动空耗。
+   */
+  maybeWarmMarineDict() {
+    if (window.MARINE_DICT || this._dictWarmScheduled) return;
+    const list = Array.isArray(this.currentList) ? this.currentList : [];
+    const limit = Math.min(list.length, 5);
+    let hasEnglishSample = false;
+    for (let i = 0; i < limit; i++) {
+      const q = list[i];
+      if (!q) continue;
+      const txt = String(q.stem || q.question || '').replace(/<[^>]*>/g, ' ');
+      if (/[A-Za-z]{4,}/.test(txt)) {
+        hasEnglishSample = true;
+        break;
+      }
+    }
+    if (!hasEnglishSample) return;
+    this._dictWarmScheduled = true;
+    const warmDict = () => {
+      try { MarineDictLoader.ensure(); } catch (_) {}
+    };
+    const isMobileShell = Boolean(
+      window.AndroidBridge || window.__SecurityEngine ||
+      /Android|HarmonyOS|OpenHarmony/i.test(navigator.userAgent || '') ||
+      (document.body && document.body.classList.contains('is-tablet-edition'))
+    );
+    const delayMs = isMobileShell ? 9000 : 4000;
+    const scheduleIdle = () => {
+      if (window.MARINE_DICT) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        const onVisible = () => {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', onVisible);
+          scheduleIdle();
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return;
+      }
+      if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(warmDict, { timeout: 2500 });
+      } else {
+        warmDict();
+      }
+    };
+    setTimeout(scheduleIdle, delayMs);
+  }
 
   /**
    * 解析题目标准答案键（兼容未走导入器归一化的文字型判断题答案如 "False"/"True"/"正确"/"错误" 映射到 A/B 选项键）。
@@ -1628,7 +2898,7 @@ class QuizApp {
    * 支持可选配置对象 `{ ignoreHome: true }`：用于在大厅内部唤起全局搜索面板时豁免 `#abyss-home-view` 本身。
    */
   isAnyModalOrDrawerOpen(opts) {
-    return OverlayStack.hasOpen(this, opts);
+    return this.$hasOverlay(opts);
   }
 
 
@@ -1636,7 +2906,7 @@ class QuizApp {
   dismissSplashScreen() {
     const splash = document.getElementById('app-splash-screen');
     const noticeScreen = document.getElementById('app-notice-screen');
-    
+
     // 永久免提示权限仅在弹满 2 遍之后且用户主动勾选记住时才生效
     const isPermanentAgreed = safeStorage.get('quiz_notice_permanent_agreed') === 'true';
 
@@ -1816,7 +3086,7 @@ class QuizApp {
   toggleTheme(origin) {
     const nextIdx = (this.themes.indexOf(this._uiRequestedTheme || this.currentTheme) + 1) % this.themes.length;
     const theme = this.themes[nextIdx];
-    if (!window.AbyssUI?.transitionTheme?.(this, theme, origin?.currentTarget || origin)) this.setTheme(theme);
+    if (!this.$transition?.(theme, origin?.currentTarget || origin)) this.setTheme(theme);
   }
 
   updateThemeButton() {
@@ -1949,36 +3219,16 @@ class QuizApp {
   }
 
   restorePracticeRange(bank, state) {
-    const chapter = state && bank && (bank.chapters || []).find(ch => String(ch.id) === String(state.chapterId));
-    const section = chapter && state.sectionId != null && (chapter.sections || []).find(sec => String(sec.id) === String(state.sectionId));
-    this.currentChapterId = chapter ? chapter.id : 'all';
-    this.currentSectionId = section ? section.id : null;
-    this.currentIndex = state && Number.isInteger(state.index) && state.index >= 0 ? state.index : 0;
-    this.filterMode = state && ['wrong', 'favorite'].includes(state.filterMode) ? state.filterMode : 'all';
-    this.wrongCountFilter = this.filterMode === 'wrong' && ['1', '2', '3+'].includes(state.wrongCountFilter) ? state.wrongCountFilter : 'all';
+    Object.assign(this, PracticeProgress.restore(bank, state));
   }
 
   getPracticeProgress(bankId) {
-    const id = String(bankId);
     if (!this._practiceProgress) this._practiceProgress = new Map();
-    if (!this._practiceProgress.has(id)) {
-      const saved = userStoreBridge.read(`progress:${id}`, `quiz_practice_progress_v1_${id}`, {}) || {};
-      this._practiceProgress.set(id, { last: saved.last || null, positions: saved.positions || {}, wrongFilters: saved.wrongFilters || {} });
-    }
-    return this._practiceProgress.get(id);
+    return PracticeProgress.read(this._practiceProgress, userStoreBridge, bankId);
   }
 
-  getPracticeRangeKey() {
-    return JSON.stringify([String(this.currentBankId), String(this.currentChapterId ?? 'all'),
-      this.currentSectionId == null ? null : String(this.currentSectionId), this.filterMode,
-      this.filterMode === 'wrong' ? this.wrongCountFilter || 'all' : null,
-      // 末位恒为 false：盲区练习已移除，保留这一位是为了不改变已保存练习位置的键
-      this.currentPlaylistId || null, false]);
-  }
-
-  getPracticeChapterKey() {
-    return JSON.stringify([String(this.currentChapterId ?? 'all'), this.currentSectionId == null ? null : String(this.currentSectionId)]);
-  }
+  getPracticeRangeKey() { return PracticeProgress.key(this); }
+  getPracticeChapterKey() { return PracticeProgress.chapterKey(this); }
 
   rememberPracticePosition() {
     if (this._practiceTrail?.length) return;
@@ -2042,7 +3292,7 @@ class QuizApp {
   }
 
   /**
-   * 按需懒加载指定题库的全部学习状态（答题/收藏/错题频次/笔记/病因/题单/置信度/FSRS），
+   * 按需懒加载指定题库的全部学习状态（答题/收藏/错题频次/笔记/病因/题单/FSRS），
    * 避免运行期新导题库或重装题库未初始化内存 Map 时被持久化刷新误覆写为空对象。
    */
   loadBankData(bankId, opts = {}) {
@@ -2105,8 +3355,22 @@ class QuizApp {
     }
     return true;
   }
-
+}, {
+  published: '_practiceProgress currentOrientation currentTheme',
+  inputs: '_practiceTrail _renderedPracticeRangeKey _uiRequestedTheme currentBankId currentList' + ' ' +
+    'currentPlaylistId dom',
+  state: '_activeStealthQuestion _dictWarmScheduled _practiceProgress _saveLastStateTimer' + ' ' +
+    '_viewingStealthQuestion currentChapterId currentIndex currentOrientation currentSectionId' + ' ' +
+    'currentTheme filterMode orientationLabels orientations themeLabels themes userAnswersMap' + ' ' +
+    'userCausesMap userFavoritesMap userFsrsMap userNotesMap userPlaylistsMap wrongCountFilter' + ' ' +
+    'wrongCountsMap',
+  elements: 'appNoticeScreen noticeCountBadge noticeRememberCheckbox noticeRememberText noticeRememberWrapper' + ' ' +
+    'themeIcon themeText themeToggleBtn',
+  services: '$hasOverlay $transition applyBankSyncDeletions cleanOptionText flushSaveBankWrongCounts' + ' ' +
+    'maybePromptResumeExamDraft normalizeAnswerKeys recoverStudyCards showToast'
+});
 // [分片→app.js] 作答/收藏/错题次数/错因的读写与延迟落盘、同步元数据与删除记录、错题筛选统计｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BankAnswersPersistence {
   /**
    * 后台延迟预加载完成回调：将 IndexedDB 中的历史记录无损合并进内存（保留启动窗口内新写入作答）并刷新视图。
    */
@@ -2544,15 +3808,8 @@ class QuizApp {
   }
 
   getCurrentBankWrongCounts() {
-    const bid = this.currentBankId;
     if (!this.wrongCountsMap) this.wrongCountsMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.wrongCountsMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.wrongCountsMap, bid)) {
-        this.wrongCountsMap[bid] = {};
-      }
-    }
-    return this.wrongCountsMap[bid];
+    return bankRecord(() => this.wrongCountsMap, this.currentBankId, id => this.loadBankData(id));
   }
 
   // ================= 📊 题目难易度估算（题库无难度字段，按题面特征启发式打分） =================
@@ -2563,35 +3820,7 @@ class QuizApp {
     const cacheKey = `${this.currentBankId || ''}_${q.id}`;
     if (this._difficultyCache.has(cacheKey)) return this._difficultyCache.get(cacheKey);
 
-    const strip = html => String(html || '').replace(/<[^>]+>/g, '').replace(/\s+/g, '');
-    const stem = strip(q.question);
-    const optionTexts = (q.options || []).map(o => strip(o.text));
-    let score = 30;
-    let calc = false;
-
-    // 数值/计算特征：题干多个数字，或选项全为数值
-    const numbers = stem.match(/\d+(?:\.\d+)?/g) || [];
-    const numericOption = optionTexts.length >= 3 && optionTexts.every(t => /^[-+]?[\d.,%∞±]*$/.test(t) && /\d/.test(t));
-    if (numbers.length >= 2 || numericOption) { score += 40; calc = true; }
-
-    // 长题干
-    if (stem.length > 60) score += 12;
-    if (stem.length > 120) score += 10;
-
-    // 选项干扰度：文字选项长度接近（都像）→ 难；判断式选项 → 易
-    const judgeWords = ['对', '错', '正确', '不正确', '是', '不是', '可以', '不可以', '以上'];
-    const isJudgeLike = optionTexts.length <= 4 && optionTexts.every(t => t.length <= 4 && judgeWords.some(w => t.includes(w)));
-    if (isJudgeLike) {
-      score -= 15;
-    } else if (!numericOption && optionTexts.every(t => t.length >= 4)) {
-      const lens = optionTexts.map(t => t.length);
-      const spread = Math.max(...lens) - Math.min(...lens);
-      if (spread <= 2) score += 14;
-    }
-
-    score = Math.max(0, Math.min(100, score));
-    const level = score < 45 ? 'easy' : (score < 68 ? 'mid' : 'hard');
-    const result = { level, score, calc };
+    const result = QuizDomainServices.review.difficulty(q);
     this._difficultyCache.set(cacheKey, result);
     return result;
   }
@@ -2627,15 +3856,8 @@ class QuizApp {
   }
 
   getCurrentBankCauses() {
-    const bid = this.currentBankId;
     if (!this.userCausesMap) this.userCausesMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.userCausesMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.userCausesMap, bid)) {
-        this.userCausesMap[bid] = {};
-      }
-    }
-    return this.userCausesMap[bid];
+    return bankRecord(() => this.userCausesMap, this.currentBankId, id => this.loadBankData(id));
   }
 
   getQuestionCause(qId) {
@@ -2698,45 +3920,13 @@ class QuizApp {
     const baseList = this.getScopeBaseQuestions(bank);
     const answers = this.getCurrentBankAnswers();
     const causes = this.getCurrentBankCauses();
-    const allWrongList = baseList.filter(q => {
-      const wc = this.getQuestionWrongCount(q.id);
-      const r = answers[q.id];
-      return wc > 0 || (r && r.answered && !r.isCorrect);
-    });
-
-    const countStats = { all: allWrongList.length, once: 0, twice: 0, multi: 0 };
-    allWrongList.forEach(q => {
-      const wc = this.getQuestionWrongCount(q.id);
-      if (wc === 1) countStats.once++;
-      else if (wc === 2) countStats.twice++;
-      else if (wc >= 3) countStats.multi++;
-      else countStats.once++;
-    });
-    this._wrongCountStats = countStats;
-
-    this.wrongCountFilter = this.wrongCountFilter || 'all';
-    let filteredByCount = allWrongList;
-    if (this.wrongCountFilter === '1') {
-      filteredByCount = allWrongList.filter(q => {
-        const wc = this.getQuestionWrongCount(q.id);
-        return wc === 1 || (wc === 0 && answers[q.id] && !answers[q.id].isCorrect);
-      });
-    } else if (this.wrongCountFilter === '2') {
-      filteredByCount = allWrongList.filter(q => this.getQuestionWrongCount(q.id) === 2);
-    } else if (this.wrongCountFilter === '3+') {
-      filteredByCount = allWrongList.filter(q => this.getQuestionWrongCount(q.id) >= 3);
-    }
-
-    const causeCounts = { all: filteredByCount.length, concept: 0, unmemorized: 0, careless: 0, unassigned: 0 };
-    filteredByCount.forEach(q => {
-      const c = causes[q.id] || (answers[q.id] && answers[q.id].cause);
-      if (c === 'concept') causeCounts.concept++;
-      else if (c === 'unmemorized') causeCounts.unmemorized++;
-      else if (c === 'careless') causeCounts.careless++;
-      else causeCounts.unassigned++;
-    });
-    this._wrongCauseCounts = causeCounts;
-    return { allWrongList, filteredByCount, countStats, causeCounts };
+    this.wrongCountFilter || (this.wrongCountFilter = 'all');
+    const result = QuizDomainServices.review.stats(
+      baseList, answers, causes, this.getCurrentBankWrongCounts(), this.wrongCountFilter
+    );
+    this._wrongCountStats = result.countStats;
+    this._wrongCauseCounts = result.causeCounts;
+    return result;
   }
 
   renderWrongCauseFilterBar() {
@@ -2761,282 +3951,41 @@ class QuizApp {
       button.querySelector('.wrong-count-badge').textContent = counts[filter] ?? 0;
     }
   }
-
+}, {
+  published: '_saveFsrsTimers _savePlaylistsTimers',
+  inputs: '_answerSummaries _books banks currentBankId currentChapterId currentSectionId currentTheme' + ' ' +
+    'examSession filterMode userAnswersMap userFavoritesMap userFsrsMap userNotesMap userPlaylistsMap',
+  state: '_bankSyncMeta _difficultyCache _saveAnswersTimer _saveAnswersTimers _saveCausesTimer' + ' ' +
+    '_saveCausesTimers _saveDailyStatsTimer _saveFavTimer _saveFavTimers _saveFsrsTimer _saveFsrsTimers' + ' ' +
+    '_saveLearningTimers _saveNotesTimer _saveNotesTimers _savePlaylistsTimer _savePlaylistsTimers' + ' ' +
+    '_saveWrongTimer _saveWrongTimers _userStorePreloadBound _wrongCauseCounts _wrongCountStats' + ' ' +
+    'dailyStatsMap userCausesMap userVocabList wrongCountFilter wrongCountsMap',
+  services: 'applyScopeAndRender clearWrongEntries emit flushInlineNoteDraft flushLastState flushSaveBankFsrs' + ' ' +
+    'flushSaveBankNotes flushSaveBankPlaylists flushSaveDailyStats flushSaveLearningBook getCurrentBank' + ' ' +
+    'getCurrentBankAnswers learningBook loadBankData loadUserVocab markSyncDirty' + ' ' +
+    'maybePromptResumeExamDraft mergeDailyStats mergeLearningBook newStudyId noteSignature' + ' ' +
+    'recoverStudyCards sanitizeBankSyncMeta saveExamDraft saveUserVocab setWrongFrequencyOpen showToast'
+});
 // [分片→app.js] 易混淆孪生题索引与对比卡片（答后对比面板、存入笔记、跳转）｜只改分片；改完 npm run build:app
-  // ================= 👯 阶段二：易混淆题孪生对比引擎 =================
-  // 深度清洗题干噪声与《》等各类乱码，提炼高纯度比对文本
-  cleanStemForTwin(stem) {
-    if (!stem) return '';
-    let s = String(stem);
-    // 1. 去除 HTML 标签与实体
-    s = s.replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ').replace(/&lt;/gi, '<').replace(/&gt;/gi, '>');
-    // 2. 去除开头的书名号章节/科目标签（例如《第一章 柴油机基本原理》或《船舶动力装置》或空书名号《》）
-    s = s.replace(/^\s*《[^》]*》\s*/g, '');
-    // 3. 去除开头的题型方括号/圆括号标签（例如【单选题】、【多选题】、[单选]、（判断题））
-    s = s.replace(/^\s*[【\[\(（](?:单选|多选|判断|单项选择|不定项选择|填空|简答|题型|试题|考点)[^】\]\)）]*[】\]\)）]\s*/gi, '');
-    // 4. 去除开头的题号序号（例如 1. 12、 123. Q1. 等）
-    s = s.replace(/^\s*(?:Q\d+|\d+)[\.、\s\-\)]+\s*/i, '');
-    // 5. 替换题干中由于留空导入转换产生的空书名号《》或《  》为规范填空标记（_____）
-    s = s.replace(/《\s*》/g, '（_____）');
-    // 6. 去除孤立或残存的首尾书名号
-    s = s.replace(/^[《》]+|[《》]+$/g, '');
-    // 7. 去除开头残留的空括号
-    s = s.replace(/^\s*[【\[\(（]\s*[】\]\)）]\s*/g, '');
-    // 8. 规范化首尾空白与连接符
-    s = s.replace(/^[\s\t\r\n，。、；：？！_—\-]+/g, '').replace(/[\s\t\r\n]+$/g, '');
-    return s.trim();
-  }
-
-  // 清洗选项文本噪声与《》乱码
-  cleanOptionText(text) {
-    if (!text) return '';
-    let s = String(text).replace(/<[^>]+>/g, '').replace(/&nbsp;/gi, ' ');
-    s = s.replace(/《\s*》/g, '');
-    s = s.replace(/^[《》]+|[《》]+$/g, '');
-    return s.trim();
-  }
-
-  /**
-   * 清洗单个题目为孪生题比对索引条目（每题仅计算一次，后续全库比对零正则开销）。
-   * 英文题干改用实词级集合，避免因 26 个字母全库撞车导致剪枝失效与卡顿。
-   * @param {Object} q 题目对象
-   * @returns {Object} 预处理比对条目
-   */
-  _buildTwinEntry(q) {
-    const cleanStem = (s) => this.cleanStemForTwin(s)
-      .replace(/[（(][^）)]*[）)]/g, '')
-      .replace(/[\s\t\r\n，。、；：？！_—]/g, '');
-    const rawPlain = this.cleanStemForTwin(q && q.question).replace(/[（(][^）)]*[）)]/g, ' ');
-    const latinCount = (rawPlain.match(/[A-Za-z]/g) || []).length;
-    const cjkCount = (rawPlain.match(/[\u4e00-\u9fa5]/g) || []).length;
-    const isEnglishStem = latinCount >= 12 && latinCount > cjkCount;
-    const stem = cleanStem(q && q.question);
-    let charSet = null;
-    if (isEnglishStem) {
-      const stopWords = QuizApp._EN_TWIN_STOPWORDS || (QuizApp._EN_TWIN_STOPWORDS = new Set([
-        'the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'were',
-        'have', 'has', 'had', 'which', 'what', 'when', 'where', 'who', 'why', 'how',
-        'into', 'onto', 'upon', 'your', 'their', 'there', 'will', 'shall', 'must',
-        'can', 'not', 'should', 'would', 'could', 'about', 'been', 'being', 'does',
-        'did', 'all', 'any', 'but', 'its', 'than', 'then', 'they', 'them', 'only',
-        'also', 'very', 'more', 'most', 'some', 'such', 'each', 'other', 'following'
-      ]));
-      const words = rawPlain.toLowerCase().match(/[a-z]{3,}/g) || [];
-      const filtered = words.filter(w => !stopWords.has(w));
-      const tokens = filtered.length >= 3 ? filtered : (rawPlain.toLowerCase().match(/[a-z]{2,}/g) || []);
-      charSet = tokens.length >= 2 ? new Set(tokens) : null;
-    } else if (stem.length >= 4) {
-      charSet = new Set(stem);
+QuizFeatures.define(class TwinQuestions {
+  twinIndex() {
+    if (!(this._twinCache instanceof TwinQuestionIndex)) {
+      this._twinCache = new TwinQuestionIndex(_TWIN_OPPOSITES);
     }
-    const optTexts = Array.isArray(q && q.options)
-      ? q.options.map(o => cleanStem(o && o.text))
-      : null;
-    return {
-      q,
-      idStr: String(q && q.id),
-      stem,
-      charSet,
-      charSize: charSet ? charSet.size : 0,
-      optTexts,
-      chapterIdStr: String(q && q.chapterId),
-      answerTrim: String(q && q.answer).trim()
-    };
+    return this._twinCache;
   }
 
-  /**
-   * 按题库惰性构建并缓存孪生题倒排预处理索引，避免每次答题重复清洗全库数千题。
-   * @param {Object} bank 题库对象
-   * @returns {Array<Object>} 预处理条目数组
-   */
-  _getOrBuildTwinIndex(bank) {
-    const qs = bank && bank.questions;
-    if (!Array.isArray(qs)) return [];
-    const idx = bank._twinIndex;
-    if (idx && idx.questionsRef === qs && idx.len === qs.length) {
-      return idx.entries;
-    }
-    const entries = new Array(qs.length);
-    const byId = new Map();
-    for (let i = 0; i < qs.length; i++) {
-      const entry = this._buildTwinEntry(qs[i]);
-      entries[i] = entry;
-      byId.set(entry.idStr, entry);
-    }
-    bank._twinIndex = { questionsRef: qs, len: qs.length, entries, byId };
-    return entries;
-  }
+  cleanStemForTwin(stem) { return this.twinIndex().cleanStemForTwin(stem); }
+  cleanOptionText(text) { return this.twinIndex().cleanOptionText(text); }
+  _buildTwinEntry(q) { return this.twinIndex()._buildTwinEntry(q); }
+  _getOrBuildTwinIndex(bank) { return this.twinIndex()._getOrBuildTwinIndex(bank); }
 
-  /**
-   * 检索当前题目的多道孪生易混题（支持显式 twin_id/twins 与倒排预处理索引+上界剪枝，按混淆度降序返回）。
-   * @param {Object} currentQ 当前题目
-   * @param {Object} bank 所属题库
-   * @param {number} [limit=3] 返回上限
-   * @returns {Array<Object>} 孪生易混题列表
-   */
   findTwinQuestions(currentQ, bank, limit = 3) {
-    if (!currentQ || !bank || !Array.isArray(bank.questions)) return [];
-    const maxCount = Math.max(1, Math.min(6, Number(limit) || 3));
-    if (!this._twinListCache) this._twinListCache = new Map();
-    const listCacheKey = `${bank.id}_${currentQ.id}_${maxCount}`;
-    if (this._twinListCache.has(listCacheKey)) {
-      return this._twinListCache.get(listCacheKey);
-    }
-
-    const entries = this._getOrBuildTwinIndex(bank);
-    const byId = bank._twinIndex && bank._twinIndex.byId;
-    const idA = String(currentQ.id);
-    const picked = [];
-    const pickedIds = new Set([idA]);
-
-    // 1. 显式指定优先 (twin_id / twinId / twins)
-    const explicitIds = [];
-    if (currentQ.twin_id) explicitIds.push(currentQ.twin_id);
-    if (currentQ.twinId) explicitIds.push(currentQ.twinId);
-    if (Array.isArray(currentQ.twins)) explicitIds.push(...currentQ.twins);
-    for (let i = 0; i < explicitIds.length && picked.length < maxCount; i++) {
-      const eid = String(explicitIds[i] || '');
-      if (!eid || pickedIds.has(eid)) continue;
-      const foundEntry = byId ? byId.get(eid) : null;
-      const foundQ = foundEntry ? foundEntry.q : bank.questions.find(item => String(item.id) === eid);
-      if (foundQ) {
-        picked.push(foundQ);
-        pickedIds.add(eid);
-      }
-    }
-    if (picked.length >= maxCount) {
-      this._twinListCache.set(listCacheKey, picked);
-      return picked;
-    }
-
-    // 2. 预处理全库索引 + 数学上界剪枝（与全量评分公式严格等价）
-    const entryA = (byId && byId.get(idA)) || this._buildTwinEntry(currentQ);
-    const stemA = entryA.stem;
-    if (stemA.length < 4 || !entryA.charSet) {
-      this._twinListCache.set(listCacheKey, picked);
-      return picked;
-    }
-
-    const setA = entryA.charSet;
-    const sizeA = entryA.charSize;
-    const optTextsA = entryA.optTexts;
-    const optMaxBonus = optTextsA ? (optTextsA.length * 10) : 0;
-    const chapterA = entryA.chapterIdStr;
-    const answerA = entryA.answerTrim;
-
-    // 预筛 stemA 实际包含的反义词目标列表，避免在 N 次循环中反复扫 64 对词
-    const activeTargets = [];
-    for (let j = 0; j < _TWIN_OPPOSITES.length; j++) {
-      const [w1, w2] = _TWIN_OPPOSITES[j];
-      const has1 = stemA.includes(w1);
-      const has2 = stemA.includes(w2);
-      if (has1 && has2) activeTargets.push([w2, w1]);
-      else if (has1) activeTargets.push(w2);
-      else if (has2) activeTargets.push(w1);
-    }
-    const activeLen = activeTargets.length;
-    const needAuto = maxCount - picked.length;
-    const topMatches = [];
-
-    for (let i = 0; i < entries.length; i++) {
-      const entryB = entries[i];
-      if (pickedIds.has(entryB.idStr)) continue;
-      if (entryB.stem.length < 4 || !entryB.charSet) continue;
-
-      let score = 0;
-      let hasOpposite = false;
-      const stemB = entryB.stem;
-
-      // 规则 A：包含对偶反义词（+35）
-      for (let j = 0; j < activeLen; j++) {
-        const tgt = activeTargets[j];
-        if (typeof tgt === 'string') {
-          if (stemB.includes(tgt)) {
-            hasOpposite = true;
-            score += 35;
-            break;
-          }
-        } else if (stemB.includes(tgt[0]) || stemB.includes(tgt[1])) {
-          hasOpposite = true;
-          score += 35;
-          break;
-        }
-      }
-
-      // 数学上界剪枝：若长度比例不可能达到 0.45 门槛，且即使加上选项/章节/答案满分仍无法达标或进入 Top-K，直接跳过 Set 交集
-      const sizeB = entryB.charSize;
-      const minSize = sizeA < sizeB ? sizeA : sizeB;
-      const maxSize = sizeA > sizeB ? sizeA : sizeB;
-      const canHitJaccard = (minSize / maxSize) >= 0.45;
-      const minThreshold = hasOpposite ? 60 : 75;
-      const maxRemaining = (canHitJaccard ? 50 : 0) + optMaxBonus + 25;
-      const floorScore = topMatches.length >= needAuto ? topMatches[topMatches.length - 1].score : 0;
-      if (score + maxRemaining < minThreshold || (topMatches.length >= needAuto && score + maxRemaining <= floorScore)) {
-        continue;
-      }
-
-      // 规则 B：公共字符交集度（遍历较小的 Set，减少迭代次数）
-      if (canHitJaccard) {
-        const setB = entryB.charSet;
-        const small = sizeA <= sizeB ? setA : setB;
-        const large = sizeA <= sizeB ? setB : setA;
-        let intersection = 0;
-        small.forEach(c => { if (large.has(c)) intersection++; });
-        const jaccard = intersection / maxSize;
-        if (jaccard >= 0.45) {
-          score += Math.round(jaccard * 50);
-        }
-      }
-
-      // 规则 C：选项文字重合度
-      if (optTextsA && optTextsA.length && entryB.optTexts) {
-        const optTextsB = entryB.optTexts;
-        let optOverlap = 0;
-        for (let k = 0; k < optTextsA.length; k++) {
-          const t = optTextsA[k];
-          if (t && optTextsB.includes(t)) optOverlap++;
-        }
-        if (optOverlap >= 2) {
-          score += optOverlap * 10;
-        }
-      }
-
-      // 规则 D：同章节加权
-      if (entryB.chapterIdStr === chapterA) {
-        score += 10;
-      }
-
-      // 如果答案不同，进一步强化对比价值
-      if (entryB.answerTrim !== answerA) {
-        score += 15;
-      }
-
-      if ((hasOpposite && score >= 60) || score >= 75) {
-        if (topMatches.length < needAuto || score > topMatches[topMatches.length - 1].score) {
-          topMatches.push({ q: entryB.q, score });
-          topMatches.sort((a, b) => b.score - a.score);
-          if (topMatches.length > needAuto) topMatches.length = needAuto;
-        }
-      }
-    }
-
-    for (let i = 0; i < topMatches.length; i++) {
-      picked.push(topMatches[i].q);
-    }
-    this._twinListCache.set(listCacheKey, picked);
-    return picked;
+    return this.twinIndex().findTwinQuestions(currentQ, bank, limit);
   }
 
   findTwinQuestion(currentQ, bank) {
-    if (!currentQ || !bank || !Array.isArray(bank.questions)) return null;
-    if (!this._twinCache) this._twinCache = new Map();
-    const cacheKey = `${bank.id}_${currentQ.id}`;
-    if (this._twinCache.has(cacheKey)) {
-      return this._twinCache.get(cacheKey);
-    }
-    const list = this.findTwinQuestions(currentQ, bank, 1);
-    const bestMatch = list.length ? list[0] : null;
-    this._twinCache.set(cacheKey, bestMatch);
-    return bestMatch;
+    return this.findTwinQuestions(currentQ, bank, 1)[0] || null;
   }
 
   diffStemTexts(s1, s2) {
@@ -3482,7 +4431,7 @@ class QuizApp {
     // 大题库首次未建孪生索引时，将 O(N) 建索引延后到反馈帧绘制之后，避免点击答题瞬间卡顿
     if (
       q && bank && Array.isArray(bank.questions) && bank.questions.length > 300 &&
-      !(bank._twinIndex && bank._twinIndex.questionsRef === bank.questions && bank._twinIndex.len === bank.questions.length) &&
+      !this.twinIndex().hasIndex(bank) &&
       !(opts && opts.syncIndex) &&
       typeof requestAnimationFrame === 'function' && typeof document !== 'undefined' && !document.hidden
     ) {
@@ -3572,8 +4521,19 @@ class QuizApp {
       this.resetCardScroll();
     }
   }
-
+}, {
+  inputs: 'currentBankId currentList dom examSession',
+  state: '_currentRenderedTwinQKey _currentTwinPair _twinAsyncSeq _twinCache _twinExpanded currentChapterId' + ' ' +
+    'currentIndex currentPlaylistId currentSectionId filterMode multiTempSelection',
+  elements: 'resultTwinWrap toggleTwinBtn',
+  services: 'applyScopeAndRender clearStealthState closeBankDrawer closeSheetFullscreen escapeHtml' + ' ' +
+    'extractAnswerKeySet getCurrentBank getCurrentBankAnswers getCurrentQuestion getQuestionDisplayView' + ' ' +
+    'getQuestionNote normalizeAnswerKeys pushPracticeVisit renderCurrentQuestion resetCardScroll' + ' ' +
+    'resolveCanonicalAnswerKeys saveLastState saveNoteFromInline showToast syncPracticeReadingDesk' + ' ' +
+    'updateCompactProgress'
+});
 // [分片→app.js] 章节盲区统计、每日打卡与连续天数、笔记存取、题库显示名、initDOMElements｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StatsAndDom {
   // ================= 章节盲区统计：未作答比例，用于章节列表的盲区徽标 =================
 
   calcChapterBlindspotStats(bank, chId) {
@@ -3611,40 +4571,19 @@ class QuizApp {
   }
 
   getCurrentBankAnswers() {
-    const bid = this.currentBankId;
     if (!this.userAnswersMap) this.userAnswersMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.userAnswersMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.userAnswersMap, bid)) {
-        this.userAnswersMap[bid] = {};
-      }
-    }
-    return this.userAnswersMap[bid];
+    return bankRecord(() => this.userAnswersMap, this.currentBankId, id => this.loadBankData(id));
   }
 
   getCurrentBankFavorites() {
-    const bid = this.currentBankId;
     if (!this.userFavoritesMap) this.userFavoritesMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.userFavoritesMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.userFavoritesMap, bid)) {
-        this.userFavoritesMap[bid] = {};
-      }
-    }
-    return this.userFavoritesMap[bid];
+    return bankRecord(() => this.userFavoritesMap, this.currentBankId, id => this.loadBankData(id));
   }
 
   // ================= 📝 题目笔记数据 =================
   getCurrentBankNotes(bankId = this.currentBankId) {
-    const bid = bankId;
     if (!this.userNotesMap) this.userNotesMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.userNotesMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.userNotesMap, bid)) {
-        this.userNotesMap[bid] = {};
-      }
-    }
-    return this.userNotesMap[bid];
+    return bankRecord(() => this.userNotesMap, bankId, id => this.loadBankData(id));
   }
 
   getQuestionNote(qId) {
@@ -3689,8 +4628,11 @@ class QuizApp {
     return 30;
   }
 
-  saveDailyGoal() {
+  saveDailyGoal(updatedAt = Math.max(Date.now(), (this.dailyGoalUpdatedAt || 0) + 1)) {
+    this.dailyGoalUpdatedAt = updatedAt;
     safeStorage.set('quiz_daily_goal_v1', String(this.dailyGoal));
+    safeStorage.set('quiz_daily_goal_updated_at_v1', String(updatedAt));
+    this.markSyncDirty?.(null, 'dailyGoal');
   }
 
   // 每次平时作答判分后调用（模考作答不走此处，避免与模考成绩重复计量）
@@ -3702,19 +4644,7 @@ class QuizApp {
         Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
       this._dailyStatsSource = 'session-' + uuid;
     }
-    let rec = this.dailyStatsMap[key];
-    if (!rec?.sources) {
-      const legacy = this.sanitizeDailyStatCounts(rec);
-      rec = this.dailyStatsMap[key] = { ...legacy, legacy, sources: Object.create(null) };
-    }
-    const source = this._dailyStatsSource;
-    const counts = rec.sources[source] || (rec.sources[source] = { a: 0, c: 0 });
-    counts.a += 1;
-    rec.a += 1;
-    if (isCorrect) {
-      counts.c += 1;
-      rec.c += 1;
-    }
+    DailyLearningStats.record(this.dailyStatsMap, key, this._dailyStatsSource, isCorrect);
     this.saveDailyStats();
     if (typeof this.noteAnswerForBackupGuard === 'function') this.noteAnswerForBackupGuard();
   }
@@ -3737,91 +4667,19 @@ class QuizApp {
 
   // 连续打卡天数：口径 A —— 设为目标时当日达标(a >= goal)计入，关闭目标时当日有做题(a > 0)计入；今天未达标则从昨天起算
   calcStreak() {
-    const map = this.dailyStatsMap || {};
-    const goal = Number(this.dailyGoal) || 0;
-    const keyOf = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-    const has = (k) => {
-      const r = map[k];
-      if (!r || !(r.a > 0)) return false;
-      return goal > 0 ? r.a >= goal : true;
-    };
-    const cur = new Date();
-    if (!has(keyOf(cur))) cur.setDate(cur.getDate() - 1);
-    let streak = 0;
-    while (has(keyOf(cur)) && streak < 3650) {
-      streak++;
-      cur.setDate(cur.getDate() - 1);
-    }
-    return streak;
+    return DailyLearningStats.calcStreak(this.dailyStatsMap || {}, this.dailyGoal);
   }
 
   sanitizeDailyStatCounts(record, allowLegacyRemainder = false) {
-    const count = value => {
-      const number = Number(value);
-      return Number.isFinite(number) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(number))) : 0;
-    };
-    const a = count(record?.a);
-    const c = count(record?.c);
-    return { a, c: allowLegacyRemainder ? c : Math.min(a, c) };
+    return DailyLearningStats.sanitizeDailyStatCounts(record, allowLegacyRemainder);
   }
 
   dailyStatWithSources(legacy, sources) {
-    const total = { ...legacy };
-    Object.values(sources).forEach(counts => {
-      total.a += counts.a;
-      total.c += counts.c;
-    });
-    return { ...this.sanitizeDailyStatCounts(total), legacy, sources };
+    return DailyLearningStats.dailyStatWithSources(legacy, sources);
   }
 
-  sanitizeDailyStats(obj) {
-    const out = {};
-    Object.keys(obj || {}).forEach(k => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
-      const r = obj[k];
-      const sources = Object.create(null);
-      Object.keys(r?.sources || {}).forEach(id => {
-        if (!/^session-[a-z0-9-]{1,64}$/.test(id)) return;
-        const counts = this.sanitizeDailyStatCounts(r.sources[id]);
-        if (counts.a) sources[id] = counts;
-      });
-      const record = Object.keys(sources).length
-        ? this.dailyStatWithSources(this.sanitizeDailyStatCounts(r.legacy, true), sources)
-        : this.sanitizeDailyStatCounts(r);
-      if (record.a) out[k] = record;
-    });
-    return out;
-  }
-
-  mergeDailyStats(local, remote) {
-    const result = this.sanitizeDailyStats(local);
-    const maxCounts = (left, right) => ({ a: Math.max(left.a, right.a), c: Math.max(left.c, right.c) });
-    Object.entries(this.sanitizeDailyStats(remote)).forEach(([day, incoming]) => {
-      const current = result[day];
-      if (!current) {
-        result[day] = incoming;
-      } else if (current.sources && incoming.sources) {
-        const sources = current.sources;
-        Object.entries(incoming.sources).forEach(([id, counts]) => {
-          sources[id] = sources[id] ? maxCounts(sources[id], counts) : counts;
-        });
-        result[day] = this.dailyStatWithSources(maxCounts(current.legacy, incoming.legacy), sources);
-      } else if (current.sources || incoming.sources) {
-        const detail = current.sources ? current : incoming;
-        const aggregate = current.sources ? incoming : current;
-        // An old client may have received these answers already. Keep only
-        // the excess above the detailed total as unidentified history.
-        const legacy = {
-          a: detail.legacy.a + Math.max(0, aggregate.a - detail.a),
-          c: detail.legacy.c + Math.max(0, aggregate.c - detail.c)
-        };
-        result[day] = this.dailyStatWithSources(legacy, detail.sources);
-      } else {
-        result[day] = maxCounts(current, incoming);
-      }
-    });
-    return result;
-  }
+  sanitizeDailyStats(obj) { return DailyLearningStats.sanitizeDailyStats(obj); }
+  mergeDailyStats(local, remote) { return DailyLearningStats.mergeDailyStats(local, remote); }
 
   // 仅用于显示。保留来源中的版本、年度和教师名，未知结构不截断。
   getBankDisplayName(bank) {
@@ -3926,7 +4784,7 @@ class QuizApp {
       idxTag: document.getElementById('idx-tag'),
       practiceShortNumber: document.getElementById('practice-short-number'),
       compactProgressText: document.getElementById('compact-progress-text'),
-      // 阶段三：置信度、隐形考官、错题卡导出 DOM 节点
+      // 错题卡导出 DOM 节点
       questionCardExportBtn: document.getElementById('question-card-export-btn'),
       exportMistakeCardBtn: document.getElementById('export-mistake-card-btn'),
       wrongCardModal: document.getElementById('wrong-card-modal'),
@@ -4200,7 +5058,17 @@ class QuizApp {
   }
 
   // 事件绑定
+}, {
+  published: 'dom _saveDailyStatsTimer _dailyStatsSource',
+  inputs: 'banks dailyGoal dailyStatsMap',
+  state: 'dailyGoalUpdatedAt _dailyStatsSource _saveDailyStatsTimer currentBankId dom userAnswersMap userFavoritesMap' + ' ' +
+    'userNotesMap',
+  services: '_clearBankSaveTimer _scheduleBankSaveTimer initImageLightbox initPinnedImageDock loadBankData' + ' ' +
+    'markSyncDirty noteAnswerForBackupGuard updateOptionShuffleUI updateOrientationButton' + ' ' +
+    'updatePracticeShuffleUI updateReciteModeUI updateThemeButton'
+});
 // [分片→app.js] 事件绑定：顶栏按钮、题库/设置抽屉、模考界面｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindShellExamEvents {
   bindHeaderDrawerEvents() {
     // 1. 题库选择按钮 -> 打开题库抽屉
     const paper = document.getElementById('diagram-paper');
@@ -4243,7 +5111,7 @@ class QuizApp {
       if (this.dom.settingsThemeSeg) {
         this.dom.settingsThemeSeg.querySelectorAll('[data-theme-opt]').forEach(btn => {
           btn.addEventListener('click', () => {
-            if (!window.AbyssUI?.transitionTheme?.(this, btn.dataset.themeOpt, btn)) this.setTheme(btn.dataset.themeOpt);
+            if (!this.$transition?.(btn.dataset.themeOpt, btn)) this.setTheme(btn.dataset.themeOpt);
           });
         });
       }
@@ -4563,8 +5431,542 @@ class QuizApp {
       });
     }
   }
+}, {
+  inputs: '_syncToastLayout dom examConfig examSession practiceAnalysisMode',
+  state: '_toastResizeFrame currentChapterId currentSectionId examHistoryFilter examResultListFilter' + ' ' +
+    'stealthExamEnabled stealthExamInterval',
+  elements: 'bankDrawerOverlay bankSelectorBtn closeBankDrawerBtn closeSettingsDrawerBtn examAutoNext' + ' ' +
+    'examChapterClear examChapterSelectAll examCountChips examDiscardDraftBtn examDurationChips' + ' ' +
+    'examExitBtn examHistoryCloseBtn examHistoryFilters examHistoryList examHistoryNewBtn' + ' ' +
+    'examHistorySummary examInstantFeedback examLastResultLine examMultiSubmitBtn examNextBtn examPrevBtn' + ' ' +
+    'examQuitBtn examResultHistoryBtn examResultListTabs examResultQList examResumeDraftBtn' + ' ' +
+    'examReviewAllBtn examReviewModeSwitch examReviewWrongBtn examScopeChips examSetupCancel' + ' ' +
+    'examSetupCloseBtn examSetupModal examSetupStart examSetupTabs examSheetBtn examSheetCloseBtn' + ' ' +
+    'examSheetOverlay examSheetTiles examSpeakBtn examSubmitBtn exportMistakeCardBtn' + ' ' +
+    'questionCardExportBtn quickAllBtn quickExamBtn scopeChangeBtn settingStealthExamToggle' + ' ' +
+    'settingStealthIntervalSelect settingsActClearWrong settingsActDiag settingsActExport' + ' ' +
+    'settingsActImport settingsActNotice settingsActOnboarding settingsActRedo settingsActReset' + ' ' +
+    'settingsActStats settingsBtn settingsDrawerOverlay settingsThemeSeg wrongCardCloseBtn' + ' ' +
+    'wrongCardCopyBtn wrongCardDownloadBtn wrongCardModal',
+  services: '$transition applyOrientation applyOrientationWithLayout clearExamChapters closeBankDrawer' + ' ' +
+    'closeExamSetup closeExamSheet closeSettingsDrawer confirmDeleteExamRecord confirmQuitExam' + ' ' +
+    'confirmSubmitExam copyWrongCardImage discardExamDraftWithFeedback downloadWrongCardImage' + ' ' +
+    'enterExamReview examNavigate exitExam exitExamToHistory exportDiagnostics getCurrentQuestion' + ' ' +
+    'getExamActiveIndex getExamActiveList jumpToExamReviewQuestion openAllHistoryWrongReview' + ' ' +
+    'openBackupExport openBackupImport openBankDrawer openExamRecord openExamSetup openExamSheet' + ' ' +
+    'openNoticeScreen openOnboarding openResetModal openSettingsDrawer openStatsScreen openWrongCardModal' + ' ' +
+    'positionTextTransCard readingText redoCurrentQuestion renderExamHistoryList renderExamQuestion' + ' ' +
+    'renderExamResultQuestionList resetCurrentBankWrongQuestions resumeExamFromDraft saveExamConfig' + ' ' +
+    'selectAllExamChapters setExamActiveIndex setFilter setPracticeAnalysisMode setTheme' + ' ' +
+    'showExamResultScreen showToast speakEnglish startExam submitExamMultipleChoice switchExamSetupTab' + ' ' +
+    'syncExamSetupChips toggleExamReviewFilter'
+});
 // [分片→app.js] 事件绑定：备份导出导入、局域网/云端/WebDAV 同步界面｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindSyncEvents {
+  bindAccountSyncEvents() {
+    const app = this;
+    const box = document.getElementById('qs-account');
+    if (!box?.querySelector?.('form') || box.dataset?.bound) return;
+    const base = String(globalThis.__BRAND_CONFIG__?.supabaseUrl || '').trim().replace(/\/+$/, '');
+    const apikey = String(globalThis.__BRAND_CONFIG__?.supabasePublishableKey || '').trim();
+    if (!base || !apikey) {
+      box.hidden = true;
+      const hideAccountButtons = () => document.querySelectorAll?.('[data-open-account]')?.forEach?.(el => { el.hidden = true; });
+      hideAccountButtons();
+      if (typeof MutationObserver === 'function' && document.body) {
+        new MutationObserver(hideAccountButtons).observe(document.body, { childList: true, subtree: true });
+      }
+      return;
+    }
+    let session, pending, foreground = false, inFlight, pausing, timer, dueAt = Infinity, presentationFocus;
+    const deltaCapability = {};
+    let lastLocal, remote, unmatchedBankKeys = [], appliedBankSet, failures = 0, editVersion = 0;
+    const accountStorageKey = 'quizshell_startup_sync_account_v1';
+    const ownerKey = 'quizshell_learning_owner_v1';
+    const interval = 20000;
+    const form = box.querySelector('[data-account-credentials]');
+    const codeForm = box.querySelector('[data-account-code]');
+    const logged = box.querySelector('[data-account-session]') || box.querySelector('div');
+    if (!form?.elements || !codeForm?.elements || !logged) return;
+    const recipient = codeForm.querySelector('[data-account-recipient]');
+    const resend = codeForm.querySelector('[data-account-resend]');
+    const back = codeForm.querySelector('[data-account-back]');
+    if (!recipient || !resend || !back) return;
+    const [sync, logout] = logged.querySelectorAll('button');
+    if (!sync || !logout || !form.elements) return;
+    box.dataset.bound = '1';
+    const status = box.querySelector('[role=status]');
+    const auto = box.querySelector('[data-account-auto]');
+    const intro = box.querySelector('[data-account-intro]') || box.querySelector('summary')?.nextElementSibling;
+    if (intro) intro.textContent = box.querySelector('[data-account-intro]')
+      ? '答题、笔记与生词，跨设备自动接续。'
+      : '登录后自动同步答题、笔记、生词等学习记录。请在各设备导入相同题库。退出后本机记录仍保留，共用电脑请使用独立浏览器配置文件。';
+    const brand = box.querySelector('[data-account-brand]');
+    if (brand) brand.textContent = globalThis.__BRAND_CONFIG__?.appFullTitle || '刷题壳';
+    const title = box.querySelector('[data-account-title]');
+    const description = box.querySelector('[data-account-description]');
+    const modal = document.getElementById('lan-sync-modal');
+    box.querySelector('summary')?.addEventListener('click', event => {
+      if (modal?.classList.contains('account-focus')) event.preventDefault();
+    });
+    box.querySelector('[data-account-more]')?.addEventListener('click', () => {
+      modal?.classList.remove('account-focus');
+      modal?.setAttribute('aria-labelledby','qs-sync-title');
+      box.querySelector('summary')?.removeAttribute('tabindex');
+      box.open = false;
+      const other = document.getElementById('sync-card-lan');
+      other?.scrollIntoView({block:'start'});
+      other?.focus({preventScroll:true});
+    });
+    box.addEventListener('invalid', event => {
+      event.target.setAttribute('aria-invalid','true');
+      const firstInvalid = event.target.form?.querySelector(':invalid');
+      if (firstInvalid && firstInvalid !== event.target) return;
+      box.dataset.state = 'error';
+      status.textContent = event.target.validationMessage;
+    }, true);
+    box.addEventListener('input', event => {
+      if (event.target.validity?.valid) event.target.removeAttribute('aria-invalid');
+      if (box.dataset.state === 'error') { delete box.dataset.state; status.textContent = ''; }
+    });
+    sync.textContent = '立即同步';
+    if (auto?.nextSibling) auto.nextSibling.textContent = ' 记住此账号，下次打开时继续同步';
+    function rememberedAccount() {
+      try {
+        const data = JSON.parse(localStorage.getItem(accountStorageKey));
+        return data?.id && data?.refreshToken ? data : null;
+      } catch (_) { return null; }
+    }
+    function remember(auth) {
+      try {
+        if (auth) {
+          if (!auth.refresh_token) return false;
+          localStorage.setItem(accountStorageKey, JSON.stringify({id:auth.user.id,refreshToken:auth.refresh_token}));
+        } else localStorage.removeItem(accountStorageKey);
+        return true;
+      } catch (_) { return false; }
+    }
+    document.addEventListener('click', event => {
+      const entry = event.target.closest?.('[data-open-account]');
+      if (!entry) return;
+      this.openLanSyncModal();
+      modal?.classList.add('account-focus');
+      modal?.setAttribute('aria-labelledby','qs-account-heading');
+      if (modal) modal._accountReturnFocus = entry;
+      box.open = true;
+      const scrollBody = modal?.querySelector('.lan-sync-full-body');
+      if (scrollBody) scrollBody.scrollTop = 0;
+      box.querySelector('summary')?.setAttribute('tabindex','-1');
+      (session ? sync : pending ? codeForm.elements.token : form.elements.email).focus({preventScroll:true});
+    });
+    function renderCode(challenge) {
+      pending = challenge;
+      codeForm.reset();
+      for (const field of codeForm.querySelectorAll?.('[aria-invalid]') || []) field.removeAttribute('aria-invalid');
+      codeForm.hidden = !pending;
+      if (title) title.textContent = session ? '已连接账号' : pending ? '查收邮箱验证码' : '欢迎回来';
+      if (description) description.textContent = session ? '学习记录将在此账号下自动同步。' : pending ? (pending.action === 'signup' ? '验证邮箱，完成新账号注册。' : '免输密码，使用邮箱完成登录。') : '登录账号，继续你的学习。';
+      form.hidden = !!pending || !!session;
+      recipient.textContent = pending ? '验证码已发往 ' + pending.email + '，请检查收件箱和垃圾邮件。' : '';
+      if (pending) codeForm.elements.token.focus();
+    }
+    function show(user) {
+      const switched = logged.hidden === Boolean(user);
+      session = user;
+      if (auto) auto.checked = !!user && rememberedAccount()?.id === user.user.id;
+      renderCode(null);
+      logged.hidden = !user;
+      logged.querySelector('p').textContent = user?.user.email || '';
+      form.reset();
+      for (const field of form.querySelectorAll?.('[aria-invalid]') || []) field.removeAttribute('aria-invalid');
+      if (switched && modal?.classList.contains('account-focus') && modal.classList.contains('open')) {
+        const target = user ? sync : form.elements.email;
+        if (foreground) presentationFocus = target;
+        else target.focus({preventScroll:true});
+      }
+    }
+    async function request(path, method, body, allowRefresh = true) {
+      const headers = {apikey, 'Content-Type':'application/json'};
+      if (session && !path.startsWith('/auth/v1/token')) headers.Authorization = 'Bearer ' + session.access_token;
+      if (path.startsWith('/rest') && method !== 'GET') headers.Prefer = 'return=representation';
+      const json = JSON.stringify(body);
+      const keepalive = path.startsWith('/rest') && json && json.length < 64000 &&
+        new TextEncoder().encode(json).length < 64000;
+      const result = await fetch(base + path, {method, headers, body:json,
+        cache:'no-store', keepalive: !!keepalive, signal:globalThis.AbortSignal?.timeout?.(45000)});
+      const data = await result.json().catch(() => null);
+      if (!result.ok) {
+        if (result.status === 401 && session && allowRefresh && !path.startsWith('/auth/v1/token')) {
+          await restoreLogin();
+          return request(path, method, body, false);
+        }
+        throw Error(({409:'云端记录已更新，请再次同步',429:'操作过于频繁，请稍后重试',
+          413:'学习记录过大，请使用文件备份'})[result.status] ||
+          ({invalid_credentials:'邮箱或密码错误',email_not_confirmed:'请先在邮箱确认注册',
+            weak_password:'请使用更强的密码',user_already_exists:'该邮箱已注册，请选择验证码登录',otp_expired:'验证码无效或已过期，请重发',over_email_send_rate_limit:'发信太频繁，请稍后重试',signup_disabled:'此邮箱未注册，请先注册'})[data?.error_code] ||
+          (data?.code==='23514'?'学习记录超过 16 MiB，请使用文件备份':'请求失败，请检查输入或稍后重试'),
+          {cause:{status:result.status,code:data?.error_code || data?.code}});
+      }
+      return data;
+    }
+    async function restoreLogin() {
+      const restore = async () => {
+        const stored = rememberedAccount();
+        const currentId = session?.user?.id;
+        if (stored && currentId && stored.id !== currentId) {
+          endSession();
+          throw Error('账号已变化，请重新登录');
+        }
+        const refreshToken = stored?.refreshToken || session?.refresh_token;
+        if (!refreshToken) { endSession(); throw Error('登录已过期，请重新登录'); }
+        let auth;
+        try {
+          auth = await request('/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:refreshToken},false);
+        } catch (e) {
+          if (['refresh_token_not_found','refresh_token_already_used','session_not_found','invalid_grant'].includes(e.cause?.code) ||
+              [400,401,403].includes(e.cause?.status)) {
+            endSession();
+            if (stored?.refreshToken === rememberedAccount()?.refreshToken) remember(null);
+            throw Error('登录已过期，请重新登录');
+          }
+          throw e;
+        }
+        if (!auth?.user?.id || auth.user.id !== (stored?.id || session?.user?.id)) {
+          throw Error('账号已变化，请重新登录');
+        }
+        if (stored && rememberedAccount()?.id !== stored.id) {
+          endSession();
+          throw Error('登录状态已变化，请重新登录');
+        }
+        // Persist the rotated token before allowing another tab to refresh.
+        if (stored && rememberedAccount()?.id === stored.id && !remember(auth)) {
+          throw Error('无法保存登录状态，请检查本机存储');
+        }
+        show(auth);
+      };
+      return navigator.locks?.request ? navigator.locks.request(accountStorageKey,restore) : restore();
+    }
+    async function run(action) {
+      const buttons = [...box.querySelectorAll('button'), ...(auto ? [auto] : [])];
+      if (foreground) return;
+      foreground = true;
+      for (const field of box.querySelectorAll('[aria-invalid]')) {
+        if (field.validity?.valid) field.removeAttribute('aria-invalid');
+      }
+      box.dataset.state = 'loading';
+      box.setAttribute('aria-busy','true');
+      buttons.forEach(b => b.disabled=true);
+      status.textContent = '处理中…';
+      try { status.textContent = await action(); box.dataset.state = 'success'; }
+      catch(e) { box.dataset.state = 'error'; status.textContent = e instanceof TypeError ? '操作失败，请检查网络或刷新后重试' : e.message; }
+      finally {
+        foreground = false;
+        box.setAttribute('aria-busy','false');
+        buttons.forEach(b => b.disabled=false);
+        if (presentationFocus) {
+          const target = presentationFocus;
+          presentationFocus = undefined;
+          if (modal?.classList.contains('account-focus') && modal.classList.contains('open')) target.focus({preventScroll:true});
+        }
+        if ((session || rememberedAccount()) && !timer) schedule(failures ? retryDelay() : interval);
+      }
+    }
+    function endSession() {
+      clearTimeout(timer);
+      timer = undefined;
+      dueAt = Infinity;
+      failures = 0;
+      lastLocal = remote = appliedBankSet = undefined;
+      delete deltaCapability.delta;
+      unmatchedBankKeys = [];
+      show(null);
+    }
+    function assertOwner(uid, allowUnclaimed = false) {
+      const owner = localStorage.getItem(ownerKey);
+      if (owner !== uid && (owner || !allowUnclaimed)) {
+        throw Error('此浏览器的学习记录已绑定另一账号。请使用独立浏览器配置文件登录。');
+      }
+    }
+    function hasLearning(payload) {
+      const filled = value => value && Object.keys(value).length > 0;
+      return payload.settings?.dailyGoalUpdatedAt > 0 || filled(payload.dailyStats) || filled(payload.lessonArchive) ||
+        filled(payload.vocab) || Object.values(payload.vocabByBank || {}).some(filled) ||
+        Object.values(payload.banks).some(bank =>
+          ['answers','favorites','notes','wrongCounts','wrongCauses','wrongStreaks',
+            'playlists','fsrs','examHistory'].some(key => filled(bank[key])) ||
+          Object.values(bank.learning || {}).some(value => typeof value === 'object' && filled(value)) ||
+          Object.values(bank.syncMeta || {}).some(value => typeof value === 'object' && filled(value)));
+    }
+    const readPayload = async () => this.compactAccountPayload(JSON.parse(await this.prepareLanSyncPayloadJson()));
+    async function claimRecords(auth, previouslyApproved = false) {
+      const uid = auth.user.id;
+      assertOwner(uid, true);
+      if (localStorage.getItem(ownerKey) === uid) return;
+      if (!previouslyApproved && hasLearning(await readPayload()) && !await app.showConfirm({
+        title:'确认本机学习记录归属',
+        message:'此浏览器已有学习记录。继续后会将这些记录与 ' + auth.user.email +
+          ' 自动同步，并将此浏览器的学习记录绑定到该账号。共享电脑请为其他人使用独立浏览器配置文件。',
+        confirmText:'绑定并开启自动同步',confirmClass:''
+      })) throw Error('已取消登录，学习记录未上传');
+      assertOwner(uid, true);
+      localStorage.setItem(ownerKey, uid);
+      assertOwner(uid);
+    }
+    async function signedIn(auth) {
+      if (!auth?.access_token || !auth.user?.id) throw Error('登录失败，请重试');
+      await claimRecords(auth, rememberedAccount()?.id === auth.user.id);
+      endSession();
+      remember(auth);
+      show(auth);
+      schedule(0);
+      return '已登录，正在自动同步…';
+    }
+    form.onsubmit = event => {
+      event.preventDefault();
+      const action = event.submitter?.value || 'password';
+      if (!form.elements.email.reportValidity()) return;
+      const email = form.elements.email.value.trim().toLowerCase();
+      const password = form.elements.password.value;
+      run(async () => {
+        if (action === 'password') {
+          return signedIn(await request('/auth/v1/token?grant_type=password','POST',{email,password}));
+        }
+        if (action === 'signup') {
+          const result = await request('/auth/v1/signup','POST',{email,password});
+          form.elements.password.value = '';
+          if (result.access_token) return signedIn(result);
+          if (Array.isArray(result.identities) && !result.identities.length) {
+            throw Error('该邮箱已注册，请选择验证码登录');
+          }
+        } else {
+          await request('/auth/v1/otp','POST',{email,create_user:false});
+          form.elements.password.value = '';
+        }
+        renderCode({email, action});
+        return '请输入邮件中的 6 位验证码';
+      });
+    };
+    codeForm.onsubmit = event => {
+      event.preventDefault();
+      if (!pending) return;
+      const token = codeForm.elements.token.value.trim();
+      if (!/^[0-9]{6}$/.test(token)) return;
+      run(async () => signedIn(await request('/auth/v1/verify','POST',{email:pending.email,token,type:'email'})));
+    };
+    resend.onclick = () => {
+      if (!pending) return;
+      run(async () => {
+        const {email,action} = pending;
+        if (action === 'signup') await request('/auth/v1/resend','POST',{email,type:'signup'});
+        else await request('/auth/v1/otp','POST',{email,create_user:false});
+        renderCode(pending);
+        return '验证码已重发，请使用最新一封邮件里的验证码';
+      });
+    };
+    back.onclick = () => {
+      renderCode(null);
+      form.elements.email.focus();
+      status.textContent = '';
+    };
+    logout.onclick = () => run(async () => {
+      let synced = true;
+      try {
+        await inFlight?.catch(() => {});
+        if (session && this.banks.length) await syncNow(true);
+      } catch (_) { synced = false; }
+      let revoked = true;
+      try {
+        if (session && navigator.onLine !== false) await request('/auth/v1/logout?scope=local','POST',{},false);
+      } catch (_) {
+        revoked = false;
+      } finally {
+        remember(null);
+        endSession();
+      }
+      if (!synced) return '已退出，记录仍保存在本机；下次登录同一账号会重试同步';
+      return revoked ? '已退出账号' : '已退出本机账号，云端会话暂未注销';
+    });
+    const snapshot = payload => JSON.stringify({...payload, exportedAt:0});
+    const comparable = payload => this._webdavStableStringify({...this.compactAccountPayload(payload), exportedAt:0, transfer:null});
+    const bankSignature = () => JSON.stringify(app.banks.map(bank => [bank.id, bank.contentStamp]).sort());
+    const mergeCloud = async (flushFirst) => {
+      if (!session) throw Error('请先登录');
+      const uid = session.user.id;
+      const guard = () => {
+        if (session?.user.id !== uid) throw Error('账号已变化，请重新登录');
+        assertOwner(uid);
+      };
+      guard();
+      if (!app.banks.length) return '等待同步 · 请先导入对应题库';
+      if (navigator.onLine === false) throw Error('设备离线');
+      const table = '/rest/v1/study_records';
+      const filter = '?user_id=eq.' + uid;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const store = window.ShellUserStore;
+        // When leaving, start the conditional write before the browser can freeze the page.
+        const fast = flushFirst && attempt === 0 && lastLocal !== undefined &&
+          appliedBankSet === bankSignature() && !store?.isBroken?.() &&
+          (!store?.isAvailable?.() || store.isPreloaded?.());
+        let old = remote;
+        let changed = false;
+        if (!fast) {
+          const [head] = await request(table + filter + '&select=revision','GET');
+          changed = head?.revision !== remote?.revision;
+          [old] = changed && head
+            ? await request(table + filter + '&select=payload,revision','GET')
+            : [head ? remote : null];
+        }
+        guard();
+        let payload = fast ? app.compactAccountPayload(JSON.parse(app.buildLanSyncPayloadJsonSync())) : await readPayload();
+        const capturedEdit = editVersion;
+        const before = snapshot(payload);
+        const localChanged = lastLocal === undefined ? hasLearning(payload) : before !== lastLocal;
+        const bankSet = bankSignature();
+        const pull = old && (changed || bankSet !== appliedBankSet);
+        let waiting = old ? unmatchedBankKeys : [];
+        if (pull) {
+          const result = await app.receiveTransfer(old.payload,{channel:'cloud',mode:'merge',silent:true,guard});
+          if (result.storageFailed) throw Error('本地保存失败，未上传');
+          waiting = result.unmatchedBankKeys || [];
+          if (result.summary?.waiting?.length && !waiting.length) throw Error('部分题库待匹配，请先导入对应题库');
+          payload = app.compactAccountPayload(JSON.parse(app.buildLanSyncPayloadJsonSync()));
+        }
+        const localSnapshot = snapshot(payload);
+        let savedRow = old;
+        if (localChanged) {
+          for (const key of waiting) {
+            for (const field of ['banks','vocabByBank','bankRefs']) {
+              const remoteField = old.payload[field];
+              if (remoteField && Object.prototype.hasOwnProperty.call(remoteField,key)) {
+                if (!payload[field]) payload[field] = {};
+                payload[field][key] = remoteField[key];
+              } else if (payload[field]) {
+                delete payload[field][key];
+              }
+            }
+          }
+          const needsWrite = !old || comparable(payload) !== comparable(old.payload);
+          if (needsWrite) {
+            app.inspectTransfer(payload);
+            const revision = crypto.randomUUID?.() || 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+              const n = crypto.getRandomValues(new Uint8Array(1))[0] & 15;
+              return (c === 'x' ? n : (n & 3) | 8).toString(16);
+            });
+            guard();
+            let saved;
+            try {
+              saved = await app.writeAccountSnapshot({request,table,filter,old,payload,revision,userId:uid,capability:deltaCapability,guard});
+            } catch (error) {
+              if (error.cause?.status === 409) continue;
+              throw error;
+            }
+            if (saved?.[0]?.revision !== revision) continue;
+            savedRow = {revision,payload};
+          }
+        }
+        guard();
+        lastLocal = capturedEdit === editVersion || !pull || localChanged ? localSnapshot : before;
+        remote = savedRow;
+        appliedBankSet = bankSet;
+        unmatchedBankKeys = waiting;
+        if (!pull && !localChanged && status.textContent.startsWith('同步完成')) return status.textContent;
+        const note = waiting.length ? ' · ' + waiting.length + ' 个题库待匹配（云端已保留）' : '';
+        return '同步完成 · ' + new Date().toLocaleTimeString() + note;
+      }
+      throw Error('云端记录正在更新');
+    };
+    function syncNow(flushFirst = false) {
+      if (!inFlight) {
+        inFlight = (async () => {
+          if (!session) {
+            const stored = rememberedAccount();
+            if (!stored) throw Error('请先登录');
+            assertOwner(stored.id,true);
+            if (navigator.onLine === false) throw Error('设备离线');
+            await restoreLogin();
+            await claimRecords(session,true);
+          }
+          return mergeCloud(flushFirst);
+        })().then(result => {
+          failures = 0;
+          return result;
+        }, error => {
+          failures++;
+          throw error;
+        }).finally(() => { inFlight = undefined; });
+      }
+      return inFlight;
+    }
+    sync.onclick = () => run(syncNow);
+    const retryDelay = () => Math.min(120000, 4000 * 2 ** Math.min(failures,5));
+    function schedule(delay) {
+      if ((!session && !rememberedAccount()) || document.hidden) return;
+      const at = Date.now() + delay;
+      if (at >= dueAt) return;
+      clearTimeout(timer);
+      dueAt = at;
+      timer = setTimeout(() => {
+        timer = undefined;
+        dueAt = Infinity;
+        if (!foreground && !document.hidden) void autoSync();
+      }, delay);
+    }
+    async function autoSync(allowHidden = false) {
+      if (foreground || (!session && !rememberedAccount()) || (document.hidden && !allowHidden)) return;
+      try {
+        const result = await syncNow(allowHidden);
+        if (!foreground) { box.dataset.state = 'success'; status.textContent = result; }
+      } catch (error) {
+        const reason = error instanceof TypeError ? '网络不可用' : error.message;
+        if (!foreground) { box.dataset.state = 'error'; status.textContent = (session || rememberedAccount())
+          ? '等待同步 · ' + reason : reason; }
+      } finally {
+        if (!foreground) schedule(failures ? retryDelay() : interval);
+      }
+    }
+    if (auto) auto.onchange = () => run(async () => {
+      await inFlight?.catch(() => {});
+      if (!session) throw Error('请先登录');
+      if (!auto.checked) {
+        if (!remember(null)) { auto.checked = true; throw Error('无法更改本机设置'); }
+        return '当前会话继续自动同步，下次打开需重新登录';
+      }
+      if (!remember(session)) { auto.checked = false; throw Error('无法保存登录状态，请检查本机存储'); }
+      return '已记住账号，下次打开会继续自动同步';
+    });
+    const edited = event => {
+      if (!session || box.contains(event.target)) return;
+      editVersion++;
+      if (!failures) schedule(1500);
+    };
+    for (const event of ['click','input','keyup']) document.addEventListener(event,edited,true);
+    const onPause = () => {
+      clearTimeout(timer);
+      timer = undefined;
+      dueAt = Infinity;
+      if (session && !foreground && !pausing) {
+        pausing = (async () => {
+          if (inFlight) await inFlight.catch(() => {});
+          await autoSync(true);
+        })().finally(() => { pausing = undefined; });
+      }
+    };
+    document.addEventListener('visibilitychange', () => document.hidden ? onPause() : schedule(0));
+    window.addEventListener('pagehide', onPause);
+    window.addEventListener('pageshow', () => schedule(0));
+    window.addEventListener('online', () => schedule(0));
+    window.addEventListener('quizshell:app-ready', () => schedule(0), {once:true});
+    window.addEventListener('storage', event => {
+      if (event.key === ownerKey && session && event.newValue !== session.user.id) endSession();
+      if (event.key === accountStorageKey && event.oldValue && !event.newValue && session && auto?.checked) {
+        endSession();
+        status.textContent = '登录状态已在另一个页面结束';
+      }
+    });
+  }
+
   bindBackupSyncEvents() {
+    this.bindAccountSyncEvents();
     // 💾 学习记录备份与恢复
     const recoveryButton = document.getElementById('settings-act-recovery');
     if (recoveryButton) {
@@ -4793,7 +6195,23 @@ class QuizApp {
       });
     }
   }
+}, {
+  inputs: 'banks dom',
+  elements: 'backupExportClose backupExportCopy backupExportDownload backupExportModal backupExportQsbak' + ' ' +
+    'backupFileInput backupImportClear backupImportClose backupImportConfirm backupImportCopy' + ' ' +
+    'backupImportModal backupImportPaste backupImportSelectAll backupImportText backupSelectFileBtn',
+  services: 'compactAccountPayload writeAccountSnapshot showConfirm inspectTransfer prepareLanSyncPayloadJson buildLanSyncPayloadJsonSync receiveTransfer _webdavStableStringify ' +
+    'applyWebdavPreset clearBackupImport closeBackupExport closeBackupImport closeLanSyncModal' + ' ' +
+    'closeSettingsDrawer confirmImportBackup copyBackupImport copyBackupJson dismissIosBackupGuard' + ' ' +
+    'downloadBackupJson downloadBackupQsbak generateCloudSyncKey handleBackupFileSelect' + ' ' +
+    'handleCloudSyncAction handleWebdavManualSync initWebdavAutoSync joinLanSyncPeer' + ' ' +
+    'openBackupExportModal openLanSyncModal openRecoveryHub pasteBackupImport renderIosBackupGuardBanner' + ' ' +
+    'respondLanQuickConfirm saveWebdavConfig saveWebdavFormConfig selectAllBackupImport' + ' ' +
+    'setBackupImportMode setLanSyncStatus showToast startLanSyncHost stopLanSyncHost switchLanSyncTab' + ' ' +
+    'testWebdavConnection toggleLanQuickSync updateBackupImportButton'
+});
 // [分片→app.js] 事件绑定：刷题工具条（乱序/背题/沉浸/极速）、答题卡格子、笔记与顶栏下拉｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindPracticeEvents {
   bindPracticeToolbarEvents() {
     // 🎲 随机乱序与选项乱序开关
     if (this.dom.practiceShuffleToggle) {
@@ -4812,15 +6230,7 @@ class QuizApp {
       this.dom.sheetSearchInput.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
-        const raw = this.dom.sheetSearchInput.value.trim();
-        if (/^\d+$/.test(raw) && this.sheetSearchScope !== 'all') {
-          this.visitScopeIndex(parseInt(raw, 10) - 1);
-          return;
-        }
-        const first = this.dom.sheetSearchResults
-          ? this.dom.sheetSearchResults.querySelector('.sheet-search-result')
-          : null;
-        if (first) first.click();
+        this.submitSheetSearch();
       });
     }
     if (this.dom.sheetSearchClearBtn) {
@@ -4895,6 +6305,7 @@ class QuizApp {
       if (!tile) return;
       const idx = parseInt(tile.dataset.idx, 10);
       if (isNaN(idx)) return;
+      clearTimeout(this._tileHoverTimer);
       this.syncSheetTileFocus(tile);
       if (this.sheetViewMode === 'heatmap') {
         this.showTilePreview(idx);
@@ -4909,27 +6320,38 @@ class QuizApp {
       if (!tile) return;
       const tiles = Array.from(this.dom.sheetTileGrid.querySelectorAll('.sheet-tile:not(details:not([open]) *)'));
       const position = tiles.indexOf(tile);
-      const columns = getComputedStyle(tile.parentElement).gridTemplateColumns.split(' ').length;
-      const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
-      const next = e.key === 'Home' ? 0 : e.key === 'End' ? tiles.length - 1 : position + offsets[e.key];
       e.preventDefault();
+      let next;
+      if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tiles.length - 1;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        next = position + (e.key === 'ArrowLeft' ? -1 : 1);
+      } else {
+        // 每个分块和章节独立排版，末行可能不足一行。
+        const columns = grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+        const grid = tile.parentElement;
+        const width = columns(grid);
+        const local = Array.prototype.indexOf.call(grid.children, tile);
+        const col = local % width;
+        const start = position - local;
+        const end = start + grid.children.length;
+        if (e.key === 'ArrowDown') {
+          const row = Math.min(position - col + width, end);
+          if (row >= tiles.length) return;
+          const limit = row < end ? end : row + tiles[row].parentElement.children.length;
+          next = Math.min(row + col, limit - 1);
+        } else if (local >= width) {
+          next = position - width;
+        } else {
+          if (!start) return;
+          const previous = tiles[start - 1].parentElement;
+          const count = (previous.children.length - 1) % columns(previous) + 1;
+          next = start - count + Math.min(col, count - 1);
+        }
+      }
       if (!tiles[next]) return;
       this.syncSheetTileFocus(tiles[next]);
       tiles[next].focus();
-    });
-
-    // 平板与PC端 hover 即时预览题目（标准模式与热力图模式全覆盖）
-    this._tileHoverTimer = null;
-    this.dom.sheetTileGrid.addEventListener('mouseover', (e) => {
-      const tile = e.target.closest('.sheet-tile');
-      if (!tile) return;
-      const idx = parseInt(tile.dataset.idx, 10);
-      if (!isNaN(idx)) {
-        if (this._tileHoverTimer) clearTimeout(this._tileHoverTimer);
-        this._tileHoverTimer = setTimeout(() => {
-          this.showTilePreview(idx);
-        }, 50);
-      }
     });
   }
 
@@ -5320,7 +6742,37 @@ class QuizApp {
       orientBtn.addEventListener('click', () => this.toggleOrientation());
     }
   }
+}, {
+  published: '_immersiveBrowserFullscreen _pendingSearchHighlight _practiceToolbarHover' + ' ' +
+    '_practiceToolbarPointerActive _practiceToolbarTouchOpened sheetFilter',
+  inputs: '_tileHoverTimer _immersiveTransition _practiceToolbarHideTimer _practiceToolbarPinned _previewIdx currentBankId dom' + ' ' +
+    'filterMode sheetSearchQuery sheetViewMode',
+  state: '_immersiveBrowserFullscreen _pendingSearchHighlight _practiceToolbarHover' + ' ' +
+    '_practiceToolbarJustOpenedAt _practiceToolbarLastPointerType _practiceToolbarPointerActive' + ' ' +
+    '_practiceToolbarTouchOpened sheetFilter wrongCountFilter',
+  elements: 'analysisCollapseToggle analysisContent clearWrongBtn closeSheetFullscreenBtn dockActionFirstBtn' + ' ' +
+    'dockActionSecondBtn filterAllBtn filterFavBtn filterWrongBtn globalSearchBtn hideRecordsRestoreBtn' + ' ' +
+    'multiSubmitBtn nextBtn noteCancelBtn noteDeleteBtn noteHeaderDeleteBtn noteModal noteSaveBtn' + ' ' +
+    'noteTextarea openSheetViewBtn optionShuffleToggle practiceShuffleToggle prevBtn questionFavBtn' + ' ' +
+    'questionNoteBtn questionSearchBtn redoSingleBtn sheetFilterPills sheetFullscreenOverlay' + ' ' +
+    'sheetModeHeatmapBtn sheetModeStandardBtn sheetSearchClearBtn sheetSearchInput sheetSearchResults' + ' ' +
+    'sheetTileGrid sheetTilePreviewPopover speakStemBtn themeToggleBtn tilePreviewClose' + ' ' +
+    'tilePreviewJumpBtn toggleHideRecordsBtn toggleImmersiveBtn toggleImmersiveDropdownBtn' + ' ' +
+    'toggleReciteBtn toggleReciteClozeBtn toggleTwinBtn',
+  services: 'applyScopeAndRender bindSheetDragHandle clearCurrentWrongQuestion clearSheetSearch closeNoteModal' + ' ' +
+    'closeSheetFullscreen deleteNoteFromModal getCurrentBank getCurrentQuestion handleDockAction1' + ' ' +
+    'handleDockAction2 handleSheetSearchInput submitSheetSearch jumpToBankQuestion jumpToScopeIndex navigate openNoteModal' + ' ' +
+    'openSheetFullscreen playLesson redoCurrentQuestion renderSheetTiles restoreHiddenRecords retryMistap' + ' ' +
+    'saveNoteFromModal schedulePracticeToolbarHide setAnalysisCollapsed setFilter setPracticeToolbarOpen' + ' ' +
+    'setPracticeToolbarPinned setSheetSearchScope setSheetViewMode setWrongFrequencyOpen showTilePreview' + ' ' +
+    'startInlineNoteEdit submitMultipleChoice syncImmersiveMode syncPracticeToolChoices' + ' ' +
+    'syncSheetTileFocus toggleAnalysisCollapsed toggleCurrentFavorite toggleHideRecords' + ' ' +
+    'toggleImmersiveMode toggleOptionShuffle toggleOrientation togglePracticeShuffle' + ' ' +
+    'toggleReciteClozeMode toggleReciteMode toggleResultTwinPanel toggleTheme updateNoteCharCount' + ' ' +
+    'visitBankQuestion visitScopeIndex'
+});
 // [分片→app.js] V2 交互事件：长按交卷、Toast、答题卡悬停、导入拖放、键帽与抽屉遮罩｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindInteractionDetailEvents {
   bindInteractionDetailEvents() {
     if (this._v2DetailEventsBound) return;
     this._v2DetailEventsBound=true;
@@ -5364,17 +6816,32 @@ class QuizApp {
     }
     const grid=this.dom.sheetTileGrid;
     if (grid?.addEventListener) {
-      let hide;
-      grid.addEventListener('pointerover',event=>{
-        if(event.pointerType==='touch')return;
-        const tile=event.target.closest('.sheet-tile');if(!tile)return;
-        clearTimeout(hide);this.showSheetHoverPreview(tile);
+      // 悬停只显示轻量浮窗，完整预览由热力图点击打开。
+      const dismiss = () => {
+        clearTimeout(this._tileHoverTimer);
+        this._tileHoverTimer = null;
+        const pop = this.dom.sheetTilePreviewPopover;
+        if (pop?.classList.contains('is-hover-preview')) pop.style.display = 'none';
+      };
+      grid.addEventListener('pointerover', event => {
+        if (event.pointerType === 'touch') return;
+        const tile = event.target.closest('.sheet-tile');
+        if (!tile || tile.contains(event.relatedTarget)) return;
+        dismiss();
+        this._tileHoverTimer = setTimeout(() => {
+          this._tileHoverTimer = null;
+          if (grid.contains(tile) && grid.style.display !== 'none') this.showSheetHoverPreview(tile);
+        }, 50);
       });
-      grid.addEventListener('focusin',event=>{const tile=event.target.closest('.sheet-tile');if(tile)this.showSheetHoverPreview(tile);});
-      const dismiss=()=>{hide=setTimeout(()=>{const pop=this.dom.sheetTilePreviewPopover;if(pop?.classList.contains('is-hover-preview'))pop.style.display='none';},180);};
-      grid.addEventListener('pointerleave',dismiss);
-      this.dom.sheetTilePreviewPopover?.addEventListener('pointerenter',()=>clearTimeout(hide));
-      this.dom.sheetTilePreviewPopover?.addEventListener('pointerleave',dismiss);
+      grid.addEventListener('pointerout', event => {
+        const tile = event.target.closest('.sheet-tile');
+        if (tile && !tile.contains(event.relatedTarget)) dismiss();
+      });
+      grid.addEventListener('focusin', event => {
+        const tile = event.target.closest('.sheet-tile');
+        if (tile) this.showSheetHoverPreview(tile);
+      });
+      grid.addEventListener('focusout', dismiss);
     }
     document.querySelectorAll('#bank-drawer-overlay .drawer-body, #settings-drawer-overlay .drawer-body').forEach(body=>{
       body.addEventListener('scroll',()=>this.updateDrawerFades(body),{passive:true});
@@ -5553,7 +7020,18 @@ class QuizApp {
       this.toggleResultTwinPanel();
     });
   }
+}, {
+  published: '_tileHoverTimer cancelExamHold',
+  inputs: '_practiceTrail dom examSession',
+  state: '_tileHoverTimer _dropImportBusy _toastFocused _toastHovered _toastPointerHeld _v2DetailEventsBound cancelExamHold',
+  elements: 'appToast examSubmitBtn noteModal questionFavBtn sheetTileGrid sheetTilePreviewPopover',
+  services: 'bindStatsChartEvents clearAutoAdvanceTimers confirmSubmitExam importDroppedFile' + ' ' +
+    'isAnyModalOrDrawerOpen loadNoteVersion normalizeShortcutEvent openNoteModal refreshToastMotion' + ' ' +
+    'returnToPractice setToastExpanded setUiEdition setUiSkin showSheetHoverPreview showToast' + ' ' +
+    'toggleAiTrace toggleAnalysisSection toggleCurrentFavorite toggleResultTwinPanel updateDrawerFades'
+});
 // [分片→app.js] 事件绑定：重置弹窗与各类浮层遮罩、生词本界面｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindOverlayVocabEvents {
   bindResetAndOverlayEvents() {
     // 9. 重置弹窗 (唯一入口在设置中心；仅清除类动作)
     this.dom.resetModalCancel.addEventListener('click', () => this.closeResetModal());
@@ -5865,7 +7343,29 @@ class QuizApp {
       });
     }
   }
+}, {
+  published: 'onboardingPage',
+  inputs: '_confirmCallback dom vocabSelected',
+  state: 'addWordLookupTimer onboardingPage vocabFilter vocabSort vocabTagFilter',
+  elements: 'addCustomVocabBtn addWordDialog cancelAddWordBtn closeVocabModalBtn confirmAddWordBtn' + ' ' +
+    'confirmBtnCancel confirmBtnOk confirmModal drawerStatsCard drawerVocabBtn drawerVocabCard' + ' ' +
+    'examStemTransBox examStemTransHideBtn filterVocabBtn inputMeaning inputWord noticeConfirmBtn' + ' ' +
+    'noticeExitBtn onboardingDoneBtn onboardingTrack resetModal resetModalCancel resetOptAll resetOptBank' + ' ' +
+    'resetOptClearWrong resetOptScope resetOptSingle statsCloseBtn statsScreen stemTransHideBtn' + ' ' +
+    'toggleReciteOptTransBtn toggleStemTransBtn vocabModalOverlay vocabSearchInput vocabSortSelect' + ' ' +
+    'vocabTabCardBtn vocabTabListBtn vocabTabTestBtn vocabTagCancelBtn vocabTagChipRow vocabTagConfirmBtn' + ' ' +
+    'vocabTagDialog vocabTagInput vocabTagList vocabViewList',
+  services: 'adjustDailyGoal applyVocabTagPicker autoFillWordMeaning batchMarkVocabMastered batchRemoveVocab' + ' ' +
+    'closeAddWordDialog closeBankDrawer closeConfirmModal closeResetModal closeStatsScreen' + ' ' +
+    'closeVocabModal closeVocabTagPicker dismissNoticeScreen exitApp finishOnboarding maybeShowOnboarding' + ' ' +
+    'openAddWordDialog openExamSetup openStatsScreen openVocabModal openVocabTagPicker' + ' ' +
+    'redoCurrentQuestion renderVocabListView resetAllBanks resetCurrentBank' + ' ' +
+    'resetCurrentBankWrongQuestions resetCurrentScope setExamPlanDate showToast speakSelectedVocab' + ' ' +
+    'submitAddCustomWord switchVocabTab toggleEnglishTranslation toggleReciteOptionTrans' + ' ' +
+    'toggleVocabSelectMode updateOnboardingUI'
+});
 // [分片→app.js] 事件绑定：全局键盘快捷键、自定义快捷键录制弹窗、窗口事件｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindGlobalEvents {
   bindKeyboardGlobalEvents() {
     // 9.5 电脑端专属：自定义键盘快捷键弹窗（打开 / 关闭 / 点击遮罩关闭 / 录制绑定 / 恢复默认）
     const keyboardHelpBtn = document.getElementById('keyboard-help-btn');
@@ -6299,7 +7799,22 @@ class QuizApp {
       }
     });
   }
+}, {
+  published: '_shortcutLiveKey _shortcutPreview',
+  inputs: '_visitBusy dom examSession isDesktopShortcuts isReciteMode multiTempSelection',
+  state: '_recordingShortcutAction _shortcutLiveKey _shortcutPreview',
+  elements: 'appNoticeScreen examSheetOverlay settingsDrawerOverlay',
+  services: 'closeSettingsDrawer examNavigate formatShortcutKey getCurrentBankAnswers getCurrentQuestion' + ' ' +
+    'getEffectiveShortcutKey getExamActiveIndex getExamActiveList getQuestionDisplayView handleBackAction' + ' ' +
+    'handleExamOptionClick handleOptionClick isAnyModalOrDrawerOpen isForbiddenShortcutKey' + ' ' +
+    'isMultipleQuestion isQuestionRecordHidden jumpToNextUnanswered jumpToNextWrong matchShortcut' + ' ' +
+    'navigate normalizeShortcutEvent openExamSheet openSheetFullscreen previewShortcutBinding' + ' ' +
+    'redoCurrentQuestion renderKeyboardShortcutsModal resetCustomShortcuts setCustomShortcut' + ' ' +
+    'showPracticeKeys showToast submitExamMultipleChoice submitMultipleChoice toggleAnalysisCollapsed' + ' ' +
+    'toggleCurrentFavorite toggleImmersiveMode toggleReciteMode toggleReciteOptionTrans'
+});
 // [分片→app.js] bindEvents() 总入口：按顺序调用 20_10~20_50 的绑定子方法；另有自定义快捷键弹窗与角标同步｜只改分片；改完 npm run build:app
+QuizFeatures.define(class EventsNavigation {
   bindEvents() {
     // 事件绑定按界面区域拆成多个子方法，按原注册顺序依次调用；this 指向与闭包行为保持不变
     this.bindHeaderDrawerEvents();
@@ -6381,7 +7896,7 @@ class QuizApp {
   }
 
   /**
-   * 同步更新主界面上的快捷键提示角标（置信度按钮、大屏右侧伴侣卡、解析折叠与沉浸模式提示）。
+   * 同步更新主界面上的快捷键提示角标（大屏右侧伴侣卡、解析折叠与沉浸模式提示）。
    */
   syncShortcutBadgesUI() {
     if (!this.isDesktopShortcuts) return;
@@ -6413,8 +7928,16 @@ class QuizApp {
     const reciteOptTransBtn = document.getElementById('toggle-recite-opt-trans-btn');
     if (reciteOptTransBtn) reciteOptTransBtn.title = `背题模式下隐藏/显示选项汉译 (快捷键 ${fmt('toggle_recite_opt_trans')})`;
   }
-
+}, {
+  inputs: '_recordingShortcutAction _shortcutLiveKey _shortcutPreview',
+  state: 'isDesktopShortcuts',
+  services: 'bindBackupSyncEvents bindExamEvents bindHeaderDrawerEvents bindInteractionDetailEvents' + ' ' +
+    'bindKeyboardGlobalEvents bindPracticeToolbarEvents bindResetAndOverlayEvents bindSheetTileEvents' + ' ' +
+    'bindToolbarNotesHeaderEvents bindVocabEvents canShortcutsCoexist escapeHtml formatShortcutKey' + ' ' +
+    'getEffectiveShortcutKey getShortcutSchema isDesktopShortcutEnv'
+});
 // [分片→app.js] 物理跟手左右滑动切题（边缘橡皮筋回弹、跟手指示胶囊）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Swipe {
   // 12. ⭐ 物理跟手阻尼滑屏切题引擎 (实时手指跟随 + 边缘橡皮筋回弹 + 跟手指示胶囊)
   initSwipeGestures() {
     const getSwipePill = () => {
@@ -6665,8 +8188,16 @@ class QuizApp {
       });
     }
   }
-
+}, {
+  published: '_swipeNavOrigin',
+  inputs: '_practiceDisplay currentIndex currentList dom examSession swipeEnabled',
+  state: '_swipeNavOrigin',
+  elements: 'cardContainer confirmModal examCard examSheetOverlay imageModal onboardingScreen',
+  services: 'examNavigate getExamActiveIndex getExamActiveList hasActiveTextSelection isAnyModalOrDrawerOpen' + ' ' +
+    'navigate'
+});
 // [分片→app.js] 练习范围应用与渲染、隐藏记录、背题/沉浸模式、解析折叠、跳下一未答/错题、底栏与极速模式｜只改分片；改完 npm run build:app
+QuizFeatures.define(class PracticeNavigation {
   // ================= 应用当前练习范围并渲染 =================
   clearAutoAdvanceTimers() {
     if (this._confidenceAdvanceTimer) {
@@ -7526,8 +9057,37 @@ class QuizApp {
     }
     return this.currentList[this.currentIndex];
   }
-
+}, {
+  published: '_renderedPracticeRangeKey _viewingStealthQuestion _immersiveTransition _previewIdx sheetViewMode' + ' ' +
+    '_analysisCollapsed',
+  inputs: '_customPracticeDock _practiceRound _retryMistap _roundPrefs currentBankId currentChapterId' + ' ' +
+    'currentSectionId dom isDesktopShortcuts practiceShuffle sheetSearchQuery',
+  state: '_activeStealthQuestion _analysisCollapsed _cardAnimTimer _cardSlideAnim _confidenceAdvanceTimer' + ' ' +
+    '_dockAction1 _dockAction2 _immersiveBrowserFullscreen _immersiveTransition _previewIdx' + ' ' +
+    '_renderedPracticeRangeKey _rpAdvanceTimer _searchIndex _searchIndexBankId _swipeNavOrigin' + ' ' +
+    '_twinExpanded _viewingStealthQuestion causeFilterMode currentIndex currentList currentPlaylistId' + ' ' +
+    'filterMode hideReciteOptionTrans hideRecordsMode isReciteMode multiTempSelection' + ' ' +
+    'practiceAnalysisMode reciteClozeMode revealedRecordsMap sessionRetriedMap sheetViewMode' + ' ' +
+    'showAllWrongRecords wrongCountFilter',
+  elements: 'analysisCollapseToggle analysisContent analysisPanel cardContainer currentBankNameTag' + ' ' +
+    'dockActionFirstBtn dockActionFirstIcon dockActionFirstLabel dockActionSecondBtn dockActionSecondIcon' + ' ' +
+    'dockActionSecondLabel drawerVocabCard filterAllBtn filterFavBtn filterVocabBtn filterWrongBtn' + ' ' +
+    'immersiveModeText practiceQuestionMeta reciteClozeText reciteIcon reciteOptTransIcon' + ' ' +
+    'reciteOptTransText reciteText scopeBadge scopeTitle sheetFullscreenOverlay sheetTilePreviewPopover' + ' ' +
+    'tilePreviewAnswer tilePreviewTag tilePreviewTitle toggleImmersiveBtn toggleImmersiveDropdownBtn' + ' ' +
+    'toggleReciteBtn toggleReciteClozeBtn toggleReciteOptTransBtn',
+  services: 'activePracticeRound cancelPracticeAdvance clearStealthState emit endPracticeRound escapeHtml' + ' ' +
+    'formatShortcutKey getBankPlaylists getBankShortName getCurrentBank getCurrentBankAnswers' + ' ' +
+    'getCurrentBankCauses getCurrentBankFavorites getEffectiveShortcutKey getPracticeChapterKey' + ' ' +
+    'getPracticeProgress getPracticeRangeKey getQuestionDisplayView getQuestionWrongCount' + ' ' +
+    'getScopeBaseQuestions isDesktopShortcutEnv jumpToScopeIndex recomputeWrongFilterStats' + ' ' +
+    'redoCurrentQuestion renderCurrentQuestion renderSheetSearch renderSheetTiles' + ' ' +
+    'renderWrongCauseFilterBar restoreVisitList retryMistap saveLastState scheduleSaveLastState showToast' + ' ' +
+    'shuffleArray stopSpeaking toggleCurrentFavorite triggerStealthExamIfDue updateCompactProgress' + ' ' +
+    'updateSheetTileInPlace updateVocabBadge'
+});
 // [分片→app.js] 富文本白名单 XSS 消毒与图片自动 HTTPS 升级（formatRichText / formatQuestionStem）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class RichText {
   // 富文本白名单 XSS 消毒与图片自动 HTTPS 协议升级
   formatRichText(html) {
     if (!html) return '';
@@ -7787,8 +9347,9 @@ class QuizApp {
       return `<span class="cloze-blank">${blank}</span>`;
     });
   }
-
+});
 // [分片→app.js] 图片灯箱放大查看、识图题「钉住附图」浮动面板｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ImagePreview {
   // 为容器内的图片添加防破图、点击重试与【点击全屏放大查看】机制
   setupImageFallbacks(container) {
     if (!container) return;
@@ -8630,8 +10191,21 @@ class QuizApp {
       }
     }
   }
-
+}, {
+  inputs: '_practiceDisplay currentBankId dom examSession',
+  state: '_lightboxDragged _lightboxMeta _lightboxTapTimer _pinnedImgState lightboxDragStartX' + ' ' +
+    'lightboxDragStartY lightboxInitialPinchDistance lightboxInitialPinchScale lightboxInitialTranslateX' + ' ' +
+    'lightboxInitialTranslateY lightboxIsDragging lightboxLastTapTime lightboxScale lightboxTranslateX' + ' ' +
+    'lightboxTranslateY',
+  elements: 'analysisContentInner examOptionsList examQuestionTitle examScreen imageLightboxImg imageModal' + ' ' +
+    'imageViewport imageZoomBadge optionsList pinnedImageDock pinnedImageHeader pinnedImageImg' + ' ' +
+    'pinnedImageViewport pinnedImgCounter pinnedImgModeBtn pinnedImgNavGroup pinnedImgSizeBtn' + ' ' +
+    'pinnedImgZoomBadge questionTitle',
+  services: 'cancelPracticeAdvance getCurrentQuestion getExamActiveQuestion openRevisionHub stopSpeaking' + ' ' +
+    'studyElement'
+});
 // [分片→app.js] 临时访问题目（从统计/检索跳入）不改动已保存的练习位置，可返回原位置｜只改分片；改完 npm run build:app
+QuizFeatures.define(class PracticeVisits {
   // Temporary visits never move the saved practice cursor. Store IDs only for
   // the ordered list, since an inactive bank may be unloaded from memory.
   practiceReadingPositions() {
@@ -8662,7 +10236,7 @@ class QuizApp {
     state.multiTempSelection = [...(this.multiTempSelection || [])];
     state.sessionRetriedMap = { ...this.sessionRetriedMap };
     state.revealedRecordsMap = { ...this.revealedRecordsMap };
-    const trail = this._practiceTrail ||= [];
+    const trail = this._practiceTrail || (this._practiceTrail = []);
     trail.push({
       bankId: this.currentBankId, state, id: String(q.id), signature: this.practiceQuestionSignature(q),
       order: this.currentList.map(item => String(item.id)), scroll: this.practiceReadingPositions(),
@@ -8800,8 +10374,22 @@ class QuizApp {
       this.showToast('目标题目已不存在');
     }
   }
-
+}, {
+  published: '_practiceTrail _visitBusy _returningVisit',
+  inputs: '_currentTwinPair _practiceDisplay _practiceOptionOrderCache _practiceScratch banks currentBankId dom' + ' ' +
+    'examSession',
+  state: '_activeStealthQuestion _analysisCollapsed _practiceContext _practiceRound _practiceTrail' + ' ' +
+    '_retryMistap _returningVisit _roundPrefs _stealthStreak _stopReadingRestore _twinExpanded' + ' ' +
+    '_viewingStealthQuestion _visitBusy causeFilterMode currentChapterId currentIndex currentList' + ' ' +
+    'currentPlaylistId currentSectionId filterMode multiTempSelection revealedRecordsMap' + ' ' +
+    'sessionRetriedMap showAllWrongRecords wrongCountFilter',
+  elements: 'cardContainer',
+  services: 'applyScopeAndRender clearAutoAdvanceTimers clearStealthState closeSheetFullscreen' + ' ' +
+    'flushInlineNoteDraft getCurrentBank getCurrentQuestion jumpToBankQuestion jumpToScopeIndex' + ' ' +
+    'saveLastState setAnalysisCollapsed showToast switchBank syncPracticeTools toggleResultTwinPanel'
+});
 // [分片→app.js] 刷题工具条、顶栏自动隐藏、显示设置、选项手势、多选小结与键盘答题提示｜只改分片；改完 npm run build:app
+QuizFeatures.define(class PracticeTools {
   initPracticeTools() {
     const byId = id => document.getElementById(id);
     const scratch = byId('practice-scratch')?.querySelector('textarea');
@@ -8881,7 +10469,7 @@ class QuizApp {
     const observer = new MutationObserver(entries => {
       for (const {target} of entries) {
         if (target.classList.contains('open')) {
-          target._opener ||= opener || document.activeElement;
+          target._opener || (target._opener = opener || document.activeElement);
           this.cancelPracticeAdvance();
           byId('practice-keys').hidden = true;
         } else if (target._opener) {
@@ -9331,7 +10919,7 @@ class QuizApp {
     const record = this.getCurrentBankAnswers()[q.id];
     if (!record?.answered || !record.selected) return false;
     this.clearAutoAdvanceTimers();
-    record.firstMistap ||= { selected: record.selected, isCorrect: record.isCorrect, updatedAt: record.updatedAt || Date.now() };
+    record.firstMistap || (record.firstMistap = { selected: record.selected, isCorrect: record.isCorrect, updatedAt: record.updatedAt || Date.now() });
     this._retryMistap = record;
     this.flushSaveBankAnswers();
     this.multiTempSelection = [];
@@ -9377,8 +10965,28 @@ class QuizApp {
     }
     box.hidden = false;
   }
-
+}, {
+  published: '_practiceToolbarHideTimer _practiceToolbarPinned _practiceDisplay swipeEnabled _customPracticeDock' + ' ' +
+    '_practiceRound _retryMistap _roundPrefs _practiceScratch _advanceBar _advanceButtons _advanceFrame' + ' ' +
+    '_tool',
+  inputs: '_practiceAdvanceTimer _practiceToolbarHover _practiceToolbarPointerActive _renderedPracticeRangeKey' + ' ' +
+    '_returningVisit _visitBusy currentBankId dom examSession isReciteMode',
+  state: '_advanceBar _advanceButtons _advanceFrame _customPracticeDock _hiddenPracticeTools _practiceContext' + ' ' +
+    '_practiceDisplay _practiceRound _practiceScratch _practiceToolbarHideTimer _practiceToolbarPinned' + ' ' +
+    '_practiceToolbarTouchOpened _practiceTrail _retryMistap _roundPrefs _tool autoNextCorrect' + ' ' +
+    'multiTempSelection practiceShuffle readEnglish swipeEnabled',
+  elements: 'examOptionsList multiSubmitBtn nextBtn optionsList',
+  services: 'applyScopeAndRender beginPracticeContext cancelPracticeAdvance clearAutoAdvanceTimers' + ' ' +
+    'endLessonSession englishItem flushInlineNoteDraft flushSaveBankAnswers formatShortcutKey' + ' ' +
+    'getCurrentBank getCurrentBankAnswers getCurrentQuestion getEffectiveShortcutKey getExamActiveIndex' + ' ' +
+    'getExamActiveList getQuestionDisplayView getShortcutSchema hasActiveTextSelection initStudyTools' + ' ' +
+    'isAnyModalOrDrawerOpen isMultipleQuestion isQuestionRecordHidden lessonModes lessonState' + ' ' +
+    'objectiveQuestion openNoteModal openSheetFullscreen playLesson redoCurrentQuestion' + ' ' +
+    'renderCurrentQuestion renderLesson returnToPractice setLessonMode showToast syncPracticeReturnPill' + ' ' +
+    'syncStudyFeedback toggleCurrentFavorite toggleReciteMode updateDynamicDock updatePracticeShuffleUI'
+});
 // [分片→app.js] V2 交互辅助：反馈、知识点阵、答题卡进度、浮层与滚动边界；不改判分或同步算法｜只改分片；改完 npm run build:app
+QuizFeatures.define(class UiInteractionDetails {
   uiMotionAllowed() {
     return document.documentElement?.dataset?.motion !== 'off' && document.documentElement?.dataset?.motion !== 'reduced' &&
       !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
@@ -9462,6 +11070,7 @@ class QuizApp {
     if (!q) return;
     const pop=this.dom.sheetTilePreviewPopover;
     if (!pop) return;
+    if (pop.style.display === 'block' && !pop.classList.contains('is-hover-preview')) return;
     this._previewIdx=index;
     const record=this.getCurrentBankAnswers()[q.id];
     const state=record?.answered ? (record.isCorrect ? '已答对' : '已答错') : '未答';
@@ -9470,9 +11079,14 @@ class QuizApp {
     if (this.dom.tilePreviewTitle) this.dom.tilePreviewTitle.textContent=Array.from(text).slice(0,28).join('')+(Array.from(text).length>28?'…':'');
     if (this.dom.tilePreviewAnswer) this.dom.tilePreviewAnswer.textContent='';
     pop.classList.add('is-hover-preview');pop.style.display='block';
-    const bounds=tile.getBoundingClientRect(), box=pop.getBoundingClientRect();
-    pop.style.left=Math.max(12,Math.min(innerWidth-box.width-12,bounds.left+bounds.width/2-box.width/2))+'px';
-    pop.style.top=Math.max(12,Math.min(innerHeight-box.height-12,bounds.bottom+10))+'px';
+    // 以浮窗实际定位原点换算坐标，兼容带 transform 的答题卡容器。
+    pop.style.left = pop.style.top = '0px';
+    const bounds = tile.getBoundingClientRect(), box = pop.getBoundingClientRect();
+    const left = bounds.left + (bounds.width - box.width) / 2;
+    const below = bounds.bottom + 10;
+    const top = below + box.height <= innerHeight - 12 ? below : bounds.top - box.height - 10;
+    pop.style.left = Math.max(12, Math.min(innerWidth - box.width - 12, left)) - box.left + 'px';
+    pop.style.top = Math.max(12, top) - box.top + 'px';
   }
 
   updateDrawerFades(body) {
@@ -9583,7 +11197,17 @@ class QuizApp {
       node.scrollLeft = left;
     }
   }
+}, {
+  published: '_toastExpanded',
+  inputs: '_currentTwinPair _syncToastLayout _toastStack _twinExpanded currentList dom examSession',
+  state: '_previewIdx _sheetStatus _toastExpanded',
+  elements: 'appToast sheetFullscreenOverlay sheetTilePreviewPopover tilePreviewAnswer tilePreviewTag' + ' ' +
+    'tilePreviewTitle',
+  services: 'escapeHtml getCurrentBankAnswers getCurrentBankFavorites getCurrentQuestion handleBackupFileSelect' + ' ' +
+    'openBackupImport showToast'
+});
 // [分片→app.js] V3 配对码显示与临时访题返回胶囊；沿用原配对和练习游标流程｜只改分片；改完 npm run build:app
+QuizFeatures.define(class V3DisplayDetails {
   renderLanPairCode(box, pin) {
     const value = String(pin || '----').slice(0, 4).padEnd(4, '-');
     if (typeof box.replaceChildren !== 'function') { box.textContent = value; return; }
@@ -9609,7 +11233,12 @@ class QuizApp {
     const prefix = String(visit.bankId) !== String(this.currentBankId) && bank ? this.getBankShortName(bank) + ' · ' : '';
     pill.textContent = `↩ 返回${prefix}第 ${(visit.state?.currentIndex || 0) + 1} 题`;
   }
+}, {
+  inputs: '_practiceTrail banks currentBankId examSession',
+  services: 'getBankShortName'
+});
 // [分片→app.js] V4 双样式偏好、离线容量可视化、英语磁带与快捷键冲突预览｜只改分片；改完 npm run build:app
+QuizFeatures.define(class V4SpatialDetails {
   setUiEdition(edition) {
     edition=edition==='classic'?'classic':'spatial';
     document.documentElement.dataset.uiEdition=edition;
@@ -9722,11 +11351,19 @@ class QuizApp {
     content.style.maxHeight=opening?content.scrollHeight+'px':'0px';
     details._v4TraceTimer=setTimeout(finish,300);
   }
+}, {
+  inputs: '_edgeAudio _lessonSpeech _lessonSpeechProgress _lessonSpeechToken _recordingShortcutAction speaking' + ' ' +
+    'speakingVia speechToken',
+  state: '_shortcutPreview',
+  services: 'getCurrentQuestion lessonTranslation listenAvailable playLesson renderKeyboardShortcutsModal' + ' ' +
+    'renderLesson setLessonMode spaceLabel stopSpeaking studyElement uiMotionAllowed'
+});
 // [分片→app.js] handleBackAction：返回键与全面屏返回手势按浮层栈统一分发｜只改分片；改完 npm run build:app
+QuizFeatures.define(class OverlayBack {
   // 返回键 / 全面屏返回手势统一处理分发中心（由 OverlayStack 按视觉 z-index 与 LIFO 顺序消费顶层浮层）
   handleBackAction() {
     this.clearAutoAdvanceTimers();
-    const stackResult = OverlayStack.handleBack(this);
+    const stackResult = this.$back();
     if (stackResult === 'blocked') return false;
     if (stackResult === 'handled') return true;
     if (document.body.classList.contains('is-immersive-mode')) {
@@ -9756,8 +11393,14 @@ class QuizApp {
     // 没有可消费的弹窗或子模式，返回 false 让原生层处理双击退出提示
     return false;
   }
-
+}, {
+  inputs: '_practiceTrail _renderedPracticeRangeKey _visitBusy examSession filterMode',
+  state: 'currentSectionId',
+  services: '$back applyScopeAndRender clearAutoAdvanceTimers clearStealthState getPracticeRangeKey' + ' ' +
+    'returnToPractice setFilter showToast toggleImmersiveMode'
+});
 // [分片→app.js] 渲染当前题目、选项点击与多选提交、判分反馈、收藏、自动切题（答题主流程）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class QuestionRenderAnswer {
   // ================= 渲染题目卡片 =================
   // 英语题干自适应字号：按题目长度分档微调，短题用大字更饱满、长题略缩小，
   // 减少换行行数与贴屏边的单词，让文本块和屏幕宽度协调（档差收敛，观感不夸张）。
@@ -9901,7 +11544,7 @@ class QuizApp {
     if (!preserveScroll) this.resetCardScroll();
     this.reciteRevealedKeys = {};
     // 无朗读时不调用原生语音桥，仍允许停止在线语音等待中的请求。
-    if (this.speaking || this.speechSafetyTimer || QuizApp.USE_EDGE_TTS) this.stopSpeaking();
+    if (this.speaking || this.speechSafetyTimer || this.$static.USE_EDGE_TTS) this.stopSpeaking();
     // 重渲染前无条件清空文本选区与汉译卡，消灭任何残留的僵尸选区
     this.clearTextSelection();
     this.hideTextTransCard();
@@ -10650,8 +12293,42 @@ class QuizApp {
     // 更新一键隐藏记录按钮与醒目提示横幅（保留全局 hideRecordsMode 激活态）
     this.updateHideRecordsUI(true, this.isQuestionRecordHidden(q.id));
   }
-
+}, {
+  published: '_textSelDismissAt _textSelEverActive',
+  inputs: '_activeStealthQuestion _advanceBar _lastTouchAt _listenCovered _practiceDisplay _recallHidden' + ' ' +
+    '_roundPrefs _tool _viewingStealthQuestion _visitBusy _wrongRound autoNextCorrect currentBankId' + ' ' +
+    'currentIndex currentList currentPlaylistId dom examSession filterMode hideReciteOptionTrans' + ' ' +
+    'hideRecordsMode isReciteMode reciteClozeMode revealedRecordsMap sessionRetriedMap' + ' ' +
+    'showAllWrongRecords showEnglishTranslation speaking speechSafetyTimer',
+  state: '_advanceButtons _advanceFrame _currentRenderedTwinQKey _currentTwinPair _pendingSearchHighlight' + ' ' +
+    '_practiceAdvanceTimer _preloadedQIds _submittingPractice _textSelDismissAt _textSelEverActive' + ' ' +
+    '_twinExpanded multiTempSelection reciteRevealedKeys',
+  elements: 'analysisContent analysisContentInner analysisPanel cardContainer cardMainCol clearWrongBtn' + ' ' +
+    'correctAnswerText emptyState favIcon favText hideRecordsBanner hideRecordsBannerMsg hideRecordsIcon' + ' ' +
+    'hideRecordsText idxTag multiSubmitBtn nextBtn noteText openSheetViewBtn optionsList practiceMore' + ' ' +
+    'practiceOriginalNumber practiceQuestionMeta practiceShortNumber practiceStealthTag prevBtn' + ' ' +
+    'questionCard questionFavBtn questionMoreBtn questionNoteBtn questionTitle reciteOptTransIcon' + ' ' +
+    'reciteOptTransText redoSingleBtn resultBanner resultTwinWrap sheetFullscreenOverlay speakStemBtn' + ' ' +
+    'stemTransBadge stemTransBox stemTransText submitBtnWrap toggleHideRecordsBtn toggleReciteOptTransBtn' + ' ' +
+    'toggleStemTransBtn typeTag userAnswerText userAnswerWrap',
+  services: 'activePracticeRound applyPracticeAnalysisDefault applySearchHighlightToElement beginPracticeDisplay' + ' ' +
+    'capturePracticeScroll clearTextSelection emit escapeHtml evaluateStealthTest extractAnswerKeySet' + ' ' +
+    'flushInlineNoteDraft formatAnswerTranslation formatQuestionStem formatRichText getBankPlaylists' + ' ' +
+    'getCurrentBank getCurrentBankAnswers getCurrentBankFavorites getCurrentQuestion' + ' ' +
+    'getQuestionDisplayView getQuestionNote getQuestionWrongCount hideTextTransCard' + ' ' +
+    'incrementQuestionWrongCount isAnyModalOrDrawerOpen isMultipleQuestion isQuestionRecordHidden' + ' ' +
+    'navigate normalizeAnswerKeys openBankDrawer pulseFavoriteFeedback readingText' + ' ' +
+    'recomputeWrongFilterStats recordDailyStat recordSyncMutation renderAnalysisDetails' + ' ' +
+    'renderRevisionBadge renderWrongCauseFilterBar resetCardScroll resolveCanonicalAnswerKeys' + ' ' +
+    'restorePracticeScroll runHook saveBankAnswers saveBankFavorites setAnalysisCollapsed setFilter' + ' ' +
+    'setupImageFallbacks showAdvanceProgress showToast stopSpeaking submitStudyAttempt' + ' ' +
+    'syncPinnedImageForQuestion syncPracticeReadingDesk syncPracticeTools syncStudyFeedback' + ' ' +
+    'syncTwinToggleButton unpinQuestionImage updateCompactProgress updateDynamicDock updateMultiSummary' + ' ' +
+    'updateSheetTileInPlace',
+  statics: 'USE_EDGE_TTS'
+});
 // [分片→app.js] 全屏答题卡速览、题库/设置抽屉开关、重做本题、清除错题与重置弹窗｜只改分片；改完 npm run build:app
+QuizFeatures.define(class SheetDrawersReset {
   // 更新范围进度。仅翻题且范围未变时复用上次统计。
   updateCompactProgress(opts = null) {
     if (!this.dom) return;
@@ -10745,6 +12422,7 @@ class QuizApp {
       clearTimeout(this._tileHoverTimer);
       this._tileHoverTimer = null;
     }
+    this.resetSheetSearch();
     const overlay = this.dom.sheetFullscreenOverlay;
     overlay.classList.remove('open');
     overlay.style?.removeProperty?.('--sheet-drag');
@@ -10971,6 +12649,7 @@ class QuizApp {
   }
 
   renderSheetTiles() {
+    if (this.dom.sheetTilePreviewPopover) this.dom.sheetTilePreviewPopover.style.display = 'none';
     const total = this.currentList.length;
     this.dom.sheetFullscreenScopeTip.textContent = `(共 ${total} 题)`;
     this.dom.sheetFilterPills?.forEach(pill => {
@@ -11477,8 +13156,28 @@ class QuizApp {
   closeResetModal() {
     this.dom.resetModal.classList.remove('open');
   }
-
+}, {
+  inputs: '_pendingLessons _practiceContext _practiceOptionOrderCache banks currentBankId currentList dom' + ' ' +
+    'examSession isDesktopShortcuts sheetFilter',
+  state: '_compactProgressCache _retryMistap _settingsOrigin _sheetRenderMeta _tileHoverTimer _twinExpanded' + ' ' +
+    'currentChapterId currentIndex currentPlaylistId currentSectionId filterMode multiTempSelection' + ' ' +
+    'revealedRecordsMap sessionRetriedMap sheetGroupByChapter sheetViewMode',
+  elements: 'bankDrawerOverlay banksTabList closeSettingsDrawerBtn closeSheetFullscreenBtn compactProgressBar' + ' ' +
+    'compactProgressText quickAllBtn resetModal settingsDrawerOverlay sheetFilterPills' + ' ' +
+    'sheetFullscreenOverlay sheetFullscreenScopeTip sheetModeHeatmapBtn sheetModeStandardBtn' + ' ' +
+    'sheetSearchInput sheetTileGrid sheetTilePreviewPopover statsCorrectNum statsStarNum' + ' ' +
+    'statsUnansweredNum statsWrongNum treeChaptersList',
+  services: '_clearBankSaveTimer applyScopeAndRender calcChapterBlindspotStats cancelPracticeAdvance' + ' ' +
+    'clearAutoAdvanceTimers clearQuestionWrongRecord clearStealthState clearWrongEntries emit' + ' ' +
+    'endLessonSession endPracticeRound escapeHtml flushSaveBankAnswers getBankQuestionCount' + ' ' +
+    'getBankShortName getCurrentBank getCurrentBankAnswers getCurrentBankCauses getCurrentBankFavorites' + ' ' +
+    'getCurrentBankWrongCounts getCurrentQuestion getQuestionWrongCount guardBulkReset initSherpaVoiceUI' + ' ' +
+    'renderCurrentQuestion resetSheetSearch saveLastState showConfirm showToast switchBank' + ' ' +
+    'syncContentFontButtons syncSheetStatusBar syncSpeechRateButtons updateDrawerFades updateDynamicDock' + ' ' +
+    'updateOrientationButton updateThemeButton'
+});
 // [分片→app.js] Toast、确认框、当前范围题集、切库与重置、题目/选项乱序、题面显示视图｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ScopeShuffleTranslation {
   // 按场景自适应 Toast 默认停留时长（显式传入正数 duration 时严格尊重调用方）
   resolveToastDuration(message, duration, hasAction = false) {
     if (duration !== undefined && duration !== null && Number.isFinite(Number(duration)) && Number(duration) > 0) {
@@ -11510,19 +13209,26 @@ class QuizApp {
       else if(Array.isArray(container.children)){const i=container.children.indexOf(el);if(i>=0)container.children.splice(i,1);}
     };
     const sync=()=>{
-      const expanded=Boolean(this._toastExpanded);let y=0;
+      const expanded=Boolean(this._toastExpanded);let y=0,extent=0;
       this._toastStack.forEach((item,i)=>{
         item.el.dataset.stack=String(i);
-        item.el.style.setProperty('--toast-y',(expanded?y:i*12)+'px');
+        const offset=expanded?y:i*12;
+        item.el.style.setProperty('--toast-y',offset+'px');
         item.el.style.setProperty('--toast-scale',expanded?'1':String(1-i*.06));
         item.el.style.setProperty('--toast-opacity',expanded?'1':String(1-i*.16));
         item.el.style.setProperty('--toast-z',String(3-i));
-        y+=Math.max(56,(item.el.offsetHeight||48)+8);
+        const height=Math.max(48,item.el.offsetHeight||48);
+        extent=Math.max(extent,offset+height);
+        y+=height+8;
       });
       container.classList.toggle('show',this._toastStack.length>0);
       container.classList.remove('above-dock');
       container.classList.toggle('is-expanded',expanded);
-      container.style.setProperty('height',this._toastStack.length?(expanded?y:Math.max(48,this._toastStack[0].el.offsetHeight||48))+'px':'0px');
+      container.style.setProperty('height',extent+'px');
+      const visibleHeight=container.clientHeight||extent;
+      container.classList.toggle('is-scrollable',extent>visibleHeight);
+      // Keep the question below the entire stack, including wrapped messages.
+      document.body?.style?.setProperty?.('--question-toast-space',extent ? (visibleHeight+12)+'px' : '0px');
       if(!this._toastStack.length){this._syncToastLayout=null;this._toastExpanded=false;}
     };
     const remove=(item,immediate=false)=>{
@@ -12122,8 +13828,30 @@ class QuizApp {
       displayAnswer: mapKeysString(rawAns)
     };
   }
-
+}, {
+  published: '_syncToastLayout _confirmCallback _toastStack vocabQuiz vocabUndo',
+  inputs: '_practiceProgress _practiceTrail _roundPrefs _twinCache banks dom examSession userAnswersMap' + ' ' +
+    'userCausesMap userFsrsMap vocabSelected wrongCountsMap',
+  state: '_confirmCallback _confirmResolve _dailyStatsSource _practiceOptionOrderCache _searchIndex' + ' ' +
+    '_searchIndexBankId _stealthStreak _switchBankSeq _syncToastLayout _toastAction _toastExpanded' + ' ' +
+    '_toastStack _toastTimer _twinExpanded causeFilterMode currentBankId currentChapterId currentIndex' + ' ' +
+    'currentPlaylistId currentSectionId dailyStatsMap filterMode multiTempSelection optionShuffle' + ' ' +
+    'practiceShuffle revealedRecordsMap sessionRetriedMap sheetFilter showAllWrongRecords userVocabList' + ' ' +
+    'vocabQuiz vocabReciteQueue vocabTest vocabUndo wrongCountFilter',
+  elements: 'appToast confirmBtnCancel confirmBtnOk confirmIcon confirmMessage confirmModal confirmTitle' + ' ' +
+    'optionShuffleToggle practiceShuffleToggle sheetFilterPills',
+  services: '_clearBankSaveTimer activePracticeRound applyScopeAndRender bindToastItemInteractions' + ' ' +
+    'cancelPracticeAdvance clearAutoAdvanceTimers clearLearning clearPendingSaveTimers clearStealthState' + ' ' +
+    'closeBankDrawer emit endLessonSession endPracticeRound escapeHtml flushAllPendingSaves' + ' ' +
+    'flushLastState flushSaveBankAnswers flushSaveBankCauses flushSaveBankFsrs flushSaveBankNotes' + ' ' +
+    'flushSaveBankWrongCounts getBankFsrsMap getBankQuestionCount getBankShortName getCurrentBank' + ' ' +
+    'getCurrentBankAnswers getCurrentBankCauses getCurrentBankWrongCounts getPracticeProgress' + ' ' +
+    'getScopeBaseQuestions guardBulkReset loadUserVocab maybeWarmMarineDict renderBankDrawerContent' + ' ' +
+    'renderCurrentQuestion renderExamQuestion resetSheetSearch resolveCanonicalAnswerKeys' + ' ' +
+    'restorePracticeRange saveLastState stopSpeaking stripHtml uiMotionAllowed'
+});
 // [分片→app.js] 答题卡搜索（倒排索引 + 本地回退）、片段高亮、按题号/范围序号跳题｜只改分片；改完 npm run build:app
+QuizFeatures.define(class SearchNotesTts {
   // ================= 🔍 答题卡搜索与题号直达 =================
   resetSheetSearch() {
     this.sheetSearchQuery = '';
@@ -12153,6 +13881,10 @@ class QuizApp {
 
   handleSheetSearchInput() {
     this.sheetSearchQuery = this.dom.sheetSearchInput ? this.dom.sheetSearchInput.value : '';
+    // 输入立即作废旧结果，防止防抖期间点到上次搜索的题目。
+    this._searchSeq = (this._searchSeq || 0) + 1;
+    if (this.dom.sheetSearchResults) this.dom.sheetSearchResults.innerHTML = '';
+    if (this.dom.sheetTilePreviewPopover) this.dom.sheetTilePreviewPopover.style.display = 'none';
     if (this._searchDebounceTimer) clearTimeout(this._searchDebounceTimer);
     if (!this.sheetSearchQuery.trim()) {
       this.renderSheetSearch();
@@ -12162,6 +13894,22 @@ class QuizApp {
       this._searchDebounceTimer = null;
       this.renderSheetSearch();
     }, 90);
+  }
+
+  async submitSheetSearch() {
+    const raw = this.dom.sheetSearchInput.value.trim();
+    if (!raw) return;
+    if (/^\d+$/.test(raw) && this.sheetSearchScope !== 'all') {
+      this.visitScopeIndex(parseInt(raw, 10) - 1);
+      return;
+    }
+    const first = () => this.dom.sheetSearchResults?.querySelector('.sheet-search-result');
+    const row = first();
+    if (row) return row.click();
+    const pending = this.renderSheetSearch();
+    const seq = this._searchSeq;
+    await pending;
+    if (seq === this._searchSeq) first()?.click();
   }
 
   clearSheetSearch() {
@@ -12237,6 +13985,8 @@ class QuizApp {
   }
 
   renderSheetSearch() {
+    clearTimeout(this._searchDebounceTimer);
+    this._searchDebounceTimer = null;
     if (!this.dom.sheetSearchResults || !this.dom.sheetTileGrid) return;
     const seq = (this._searchSeq = (this._searchSeq || 0) + 1);
     const raw = (this.sheetSearchQuery || '').trim();
@@ -12248,6 +13998,7 @@ class QuizApp {
       return;
     }
 
+    if (this.dom.sheetTilePreviewPopover) this.dom.sheetTilePreviewPopover.style.display = 'none';
     this.dom.sheetTileGrid.style.display = 'none';
     this.dom.sheetSearchResults.style.display = 'flex';
 
@@ -12272,10 +14023,11 @@ class QuizApp {
     const tokens = raw.toLowerCase().split(/\s+/).filter(Boolean);
 
     if (window.ShellSearchIndex && typeof window.ShellSearchIndex.search === 'function' && (scope === 'all' || (this.getCurrentBank() && this.getBankQuestionCount(this.getCurrentBank()) >= 500))) {
+      this.dom.sheetSearchResults.innerHTML = '';
       if (scope === 'all') {
         this.dom.sheetSearchResults.innerHTML = `<div class="sheet-search-meta">正在跨科目秒搜（首次跨库可能自动建立离线索引）…</div>`;
       }
-      window.ShellSearchIndex.search({
+      return window.ShellSearchIndex.search({
         query: raw,
         bankId: this.currentBankId,
         scope,
@@ -12319,7 +14071,6 @@ class QuizApp {
       }).catch(() => {
         if (seq === this._searchSeq) this._renderLocalFallbackSearch(raw, tokens);
       });
-      return;
     }
 
     this._renderLocalFallbackSearch(raw, tokens);
@@ -12578,8 +14329,18 @@ class QuizApp {
     const chapter = (this.getCurrentBank().chapters || []).find(ch => String(ch.id) === String(q.chapterId));
     this.showToast(chapter ? `已定位到「${chapter.title}」并跳到该题` : '已定位到该题');
   }
-
+}, {
+  inputs: 'banks currentBankId currentList dom examSession userAnswersMap',
+  state: '_activeStealthQuestion _searchDebounceTimer _searchIndex _searchIndexBankId _searchIndexMap' + ' ' +
+    '_searchSeq _twinExpanded _viewingStealthQuestion currentChapterId currentIndex currentPlaylistId' + ' ' +
+    'currentSectionId filterMode multiTempSelection sheetSearchQuery sheetSearchScope',
+  elements: 'questionTitle sheetFullscreenOverlay sheetSearchInput sheetSearchResults sheetTileGrid sheetTilePreviewPopover',
+  services: 'applyScopeAndRender clearAutoAdvanceTimers closeSheetFullscreen getBankQuestionCount getCurrentBank' + ' ' +
+    'getCurrentBankAnswers pushPracticeVisit renderCurrentQuestion resetCardScroll saveLastState' + ' ' +
+    'showToast updateCompactProgress updateDynamicDock visitScopeIndex'
+});
 // [分片→app.js] 题目笔记弹窗与行内笔记、版本列表、保存/删除｜只改分片；改完 npm run build:app
+QuizFeatures.define(class QuestionNotes {
   // ================= 📝 题目笔记弹窗与保存 =================
   updateNoteCharCount() {
     if (!this.dom.noteCharCount) return;
@@ -12904,8 +14665,17 @@ class QuizApp {
   deleteNoteFromModal() {
     this.deleteQuestionNote(this.currentNoteQuestionId);
   }
-
+}, {
+  inputs: 'currentBankId currentIndex dom examSession isDesktopShortcuts isReciteMode',
+  state: '_activeInlineNoteDraft _inlineNoteSaveTimer _noteOrigin _noteVersionBaseline _noteVersionChoices' + ' ' +
+    'currentNoteQuestionId',
+  elements: 'noteCancelBtn noteCharCount noteDeleteBtn noteHeaderDeleteBtn noteModal noteTextarea',
+  services: 'cancelPracticeAdvance clearAutoAdvanceTimers escapeHtml flushSaveBankNotes getCurrentBankAnswers' + ' ' +
+    'getCurrentBankNotes getCurrentQuestion getQuestionNote isQuestionRecordHidden markStudyHint' + ' ' +
+    'recordSyncMutation renderCurrentQuestion showConfirm showToast'
+});
 // [分片→app.js] 英语朗读语速档位读取与切换｜只改分片；改完 npm run build:app
+QuizFeatures.define(class SpeechRate {
   // ================= 🔊 英语发音 (原生 TTS / Web Speech API) =================
   // 双引擎朗读：优先安卓原生 TTS，浏览器降级 Web Speech API。
   // 具备播放状态跟踪（按钮可切换停止）、三档语速、语音列表预热、原生朗读结束回调与看门狗收尾。
@@ -12961,8 +14731,13 @@ class QuizApp {
     const rateLabel = document.getElementById('speech-rhythm-rate');
     if (rateLabel) rateLabel.textContent = this.speechRate + 'x';
   }
-
+}, {
+  inputs: 'speaking speakingKey speakingSource',
+  state: 'speechRate',
+  services: 'speakEnglish stopSpeaking'
+});
 // [分片→app.js] 题目/选项/解析三段字号、桌面布局与分栏宽度、自定义快捷键的存取与匹配｜只改分片；改完 npm run build:app
+QuizFeatures.define(class DisplayShortcuts {
   // ================= 🅰 字体大小：三段独立滑动变阻器（题目 / 选项 / 解析 分别无级调节） =================
   getContentFontSteps() {
     return [
@@ -13867,8 +15642,17 @@ class QuizApp {
     this.renderKeyboardShortcutsModal();
     this.showToast('已将全部快捷键恢复为出厂默认 ↺');
   }
-
+}, {
+  published: 'desktopLayout',
+  inputs: 'currentOrientation dom isDesktopShortcuts',
+  state: '_dlMenuOutsideBound _lastLandscapeLayout _recordingShortcutAction _shortcutPreview contentFontScale' + ' ' +
+    'customShortcuts desktopLayout fontScales',
+  elements: 'examQuestionTitle questionTitle',
+  services: 'applyOrientation fitQuestionFontSize renderKeyboardShortcutsModal showToast syncFontBubble' + ' ' +
+    'syncShortcutBadgesUI updateOrientationButton'
+});
 // [分片→app.js] 英语朗读：Web Speech、Sherpa 离线多音色、Edge TTS 队列、播放态按钮｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Speech {
   initSpeechRateUI() {
     this.syncSpeechRateButtons();
     document.querySelectorAll('[data-speech-rate]').forEach(btn => {
@@ -13981,7 +15765,7 @@ class QuizApp {
 
     // 1) Edge 在线神经音色已从自动链摘除：它与所选离线音色不是同一人声，
     //    引擎异常时顶班会造成「切了音色却听不出变化」的错觉（保留代码，需要时可开关）
-    if (QuizApp.USE_EDGE_TTS && this.edgeTtsReady()) {
+    if (this.$static.USE_EDGE_TTS && this.edgeTtsReady()) {
       this.primeEdgeAudio(); // 借用户手势解锁音频播放，规避合成耗时后的自动播放限制
       this.edgeTtsSpeak(clean).then(started => {
         if (token !== this.speechToken) { if (started) this.stopEdgeAudio(); return; }
@@ -14397,8 +16181,8 @@ class QuizApp {
         resolve(ok);
       };
 
-      const voice = QuizApp.EDGE_TTS_VOICE;
-      const token = QuizApp.EDGE_TTS_TOKEN;
+      const voice = this.$static.EDGE_TTS_VOICE;
+      const token = this.$static.EDGE_TTS_TOKEN;
       // Sec-MS-GEC 防护令牌：SHA256(token + Windows文件时间秒)，按五分钟窗口取整
       const ticks = Math.floor((Date.now() / 1000 + 11644473600) / 300) * 300;
       const getGec = async () => {
@@ -14409,7 +16193,7 @@ class QuizApp {
             return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
           } catch (_) {}
         }
-        return QuizApp.sha256(text);
+        return this.$static.sha256(text);
       };
 
       Promise.resolve().then(async () => {
@@ -14782,8 +16566,20 @@ class QuizApp {
       selSpeakBtn.title = playing ? '停止朗读' : '朗读所选英文';
     }
   }
-
+}, {
+  published: '_edgeAudio _lessonSpeechProgress _lessonSpeechToken',
+  inputs: '_lessonSpeech dom speechRate',
+  state: '_edgeAudio _edgeCooldownUntil _edgePrimed _edgeStoppedIntentionally _edgeWs _lastSherpaColdToastAt' + ' ' +
+    '_lessonSpeechProgress _lessonSpeechToken _sherpaPendingPreview _sherpaPlayingVoice' + ' ' +
+    '_sherpaReadyConfirmed _sherpaUiInit _speechVoicesBound cachedSpeechVoice speaking speakingKey' + ' ' +
+    'speakingSource speakingVia speechSafetyTimer speechToken',
+  elements: 'examSpeakBtn speakStemBtn',
+  services: 'escapeHtml getCurrentQuestion getSpeechRateSteps lessonSpeechFailure renderVocabSelectBar' + ' ' +
+    'setSpeechRate showConfirm showToast stripHtml syncLessonCassette syncSpeechRateButtons',
+  statics: 'EDGE_TTS_TOKEN EDGE_TTS_VOICE USE_EDGE_TTS sha256'
+});
 // [分片→app.js] 划词汉译与朗读、顶部汉译卡、词典查词（轮机词典按需加载）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class SelectionDictionary {
   // ================= ✂️ 划词汉译 (长按/点选英文 → 顶部汉译卡) =================
   // Android WebView 原生长按即出文本选区与手柄，这里只负责监听选区、
   // 在屏幕顶部弹出汉译卡（含朗读/收录/透明度），练习与模考通用。
@@ -14867,7 +16663,7 @@ class QuizApp {
     window.addEventListener('dblclick', (e) => {
       const el = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
       if (!el || typeof el.closest !== 'function') return;
-      if (el.closest(QuizApp.TEXT_SELECT_SCOPE)) {
+      if (el.closest(this.$static.TEXT_SELECT_SCOPE)) {
         setTimeout(() => {
           const info = this.getSelectedTextInfo();
           if (info) {
@@ -14911,7 +16707,7 @@ class QuizApp {
         }
 
         // 桌面端点哪查哪：若卡片已处于激活展开状态，轻点题干/解析里的任意英文单词直接平滑切换查询
-        if (el.closest(QuizApp.TEXT_SELECT_SCOPE)) {
+        if (el.closest(this.$static.TEXT_SELECT_SCOPE)) {
           const wordRange = this.wordRangeAtPoint(e.clientX, e.clientY);
           if (wordRange) {
             const sel = window.getSelection();
@@ -14952,7 +16748,7 @@ class QuizApp {
         this.hideTextTransCard();
         return;
       }
-      if (!el.closest(QuizApp.TEXT_SELECT_SCOPE)) return;
+      if (!el.closest(this.$static.TEXT_SELECT_SCOPE)) return;
       const wordRange = this.wordRangeAtPoint(t.clientX, t.clientY);
       if (!wordRange) return;
       e.preventDefault(); // 保住选区不被系统收起，也不会误触选项作答
@@ -14978,7 +16774,7 @@ class QuizApp {
     const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
     if (!el || typeof el.closest !== 'function') return false;
     if (el.closest('input, textarea, select, [contenteditable="true"]')) return false;
-    return Boolean(el.closest(QuizApp.TEXT_SELECT_SCOPE));
+    return Boolean(el.closest(this.$static.TEXT_SELECT_SCOPE));
   }
 
   getSelectedTextInfo() {
@@ -15068,7 +16864,7 @@ class QuizApp {
     if (!probe || !probe.startContainer || probe.startContainer.nodeType !== Node.TEXT_NODE) return null;
     const node = probe.startContainer;
     const el = node.parentElement;
-    if (!el || typeof el.closest !== 'function' || !el.closest(QuizApp.TEXT_SELECT_SCOPE)) return null;
+    if (!el || typeof el.closest !== 'function' || !el.closest(this.$static.TEXT_SELECT_SCOPE)) return null;
     const text = node.textContent;
     if (!text) return null;
     const WORD = /[A-Za-z0-9'\-]/;
@@ -15548,8 +17344,20 @@ class QuizApp {
       });
     }
   }
-
+}, {
+  published: '_lastTouchAt',
+  inputs: 'dom examSession speaking speakingSource',
+  state: '_clickingTransCard _clickingTransCardTimer _lastMouseSelectionAt _lastTouchAt _lastTransCardPos' + ' ' +
+    '_mouseDownPos _onSelectionTapEnd _selectionTapBound _tapStart _textMouseDown _textSelDismissAt' + ' ' +
+    '_textSelEverActive _textSelGestureAt _textSelLastText _textSelectBound _textSelectRaf _textTouchDown' + ' ' +
+    '_textTransManuallyHidden _transCardResizeBound _transCardSeq textSelectOpacity',
+  elements: 'textSelectTransCard',
+  services: 'addWordToVocab escapeHtml getCurrentQuestion isWordInVocab readingText removeWordFromVocab showToast' + ' ' +
+    'speakEnglish stopSpeaking stripHtml useLessonHelp',
+  statics: 'TEXT_SELECT_SCOPE'
+});
 // [分片→app.js] 学习记录备份的构建、统计、导出（JSON / .qsbak / gzip）与导入界面｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BackupExportImport {
   // ================= 💾 学习记录备份与恢复 =================
   readJSON(key, fallback) {
     return safeStorage.getJSON(key, fallback);
@@ -15647,7 +17455,7 @@ class QuizApp {
 
   buildBackupPayload(opts = {}) {
     const payload = {
-      app: 'QuizShell 刷题壳',
+      app: (globalThis.__BRAND_CONFIG__?.appFullTitle || '刷题壳'),
       version: 2,
       exportedAt: Date.now(),
       transfer: { schema:1, device:this.transferDevice() },
@@ -15666,7 +17474,8 @@ class QuizApp {
         hideReciteOptionTrans: Boolean(this.hideReciteOptionTrans),
         shuffle: this.practiceShuffle,
         optionShuffle: this.optionShuffle,
-        dailyGoal: this.dailyGoal
+        dailyGoal: this.dailyGoal,
+        dailyGoalUpdatedAt: this.dailyGoalUpdatedAt || 0
       }
     };
 
@@ -15940,7 +17749,7 @@ class QuizApp {
     const pad = n => String(n).padStart(2, '0');
     const brandPrefix = (typeof window !== 'undefined' && window.__BRAND_CONFIG__ && window.__BRAND_CONFIG__.backupFilePrefix)
       ? String(window.__BRAND_CONFIG__.backupFilePrefix).trim()
-      : 'QuizShell-学习记录';
+      : '刷题壳-学习记录';
     const name = `${brandPrefix}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
     const result = await this.downloadTextFile(name, text, 'application/json');
     if (result === 'saved' || result === 'downloaded') {
@@ -16051,7 +17860,7 @@ class QuizApp {
     const pad = n => String(n).padStart(2, '0');
     const brandPrefix = (typeof window !== 'undefined' && window.__BRAND_CONFIG__ && window.__BRAND_CONFIG__.backupFilePrefix)
       ? String(window.__BRAND_CONFIG__.backupFilePrefix).trim()
-      : 'QuizShell-学习记录';
+      : '刷题壳-学习记录';
     const name = `${brandPrefix}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.qsbak`;
 
     try {
@@ -16096,8 +17905,20 @@ class QuizApp {
   closeBackupImport() {
     if (this.dom.backupImportModal) this.dom.backupImportModal.classList.remove('open');
   }
-
+}, {
+  published: 'backupImportMode',
+  inputs: 'banks currentBankId currentTheme dailyGoal dailyGoalUpdatedAt dailyStatsMap dom examConfig examPlanConfig' + ' ' +
+    'hideReciteOptionTrans hideRecordsMode isReciteMode optionShuffle practiceShuffle' + ' ' +
+    'showEnglishTranslation userAnswersMap userCausesMap userFavoritesMap userFsrsMap userNotesMap' + ' ' +
+    'userPlaylistsMap userVocabList wrongCountsMap',
+  state: 'backupImportMode',
+  elements: 'backupExportModal backupExportStats backupExportText backupImportModal backupImportText',
+  services: 'flushAllPendingSaves getBankSyncMeta learningBook loadBankData mergeWordContexts prepareTransfer' + ' ' +
+    'readLessonArchive recordBackupCheckpoint runHook sanitizeBackupAnswers setBackupImportStatus' + ' ' +
+    'showConfirm showToast transferDevice transferPosition updateBackupImportButton'
+});
 // [分片→app.js] 热点/局域网双机免流量同步：对端发现、确认卡、同步负载构建｜只改分片；改完 npm run build:app
+QuizFeatures.define(class LanQuickSync {
   // ================= 📶 热点 / 局域网双机免流量双向同步 =================
   async getLanDeviceName() {
     const bridge = window.__SecurityEngine;
@@ -16220,6 +18041,9 @@ class QuizApp {
   openLanSyncModal() {
     const modal = document.getElementById('lan-sync-modal');
     if (!modal) return;
+    modal.classList.remove('account-focus');
+    modal.setAttribute?.('aria-labelledby','qs-sync-title');
+    document.getElementById('qs-account')?.querySelector?.('summary')?.removeAttribute('tabindex');
     this.stopLanQuickSync(true);
     this.stopLanSyncHost(true);
     this.switchLanSyncTab('host');
@@ -16302,7 +18126,14 @@ class QuizApp {
     this.stopLanQuickSync(false);
     this.stopLanSyncHost(false);
     const modal = document.getElementById('lan-sync-modal');
-    if (modal) modal.classList.remove('open');
+    if (modal) {
+      modal.classList.remove('open','account-focus');
+      modal.setAttribute?.('aria-labelledby','qs-sync-title');
+      document.getElementById('qs-account')?.querySelector?.('summary')?.removeAttribute('tabindex');
+      const returnFocus = modal._accountReturnFocus;
+      delete modal._accountReturnFocus;
+      if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
+    }
   }
 
   // 一键与配对码共用同一个原生监听。首个调用仍同步发出，随后依次等待桥接返回。
@@ -16452,8 +18283,8 @@ class QuizApp {
   }
 
   async findLanSyncPeer(probe, signal, scanPort = 28795, opts = {}) {
-    const hint = await QuizApp.readLanDiscoveryHint(window.__SecurityEngine);
-    const recent = QuizApp.localLanOrigin(safeStorage.get('quiz_lan_last_sync_origin'));
+    const hint = await this.$static.readLanDiscoveryHint(window.__SecurityEngine);
+    const recent = this.$static.localLanOrigin(safeStorage.get('quiz_lan_last_sync_origin'));
     const localIps = new Set(hint.localIps);
     const toUrl = (ip, port = 28795) => `http://${ip}:${port}`;
     const gateways = [hint.gateway, ...hint.prefixes.map(prefix => prefix + '.1'),
@@ -16469,7 +18300,7 @@ class QuizApp {
       if (!ip || localIps.has(ip)) continue;
       for (let port = 28795; port <= 28805; port++) candidates.add(toUrl(ip, port));
     }
-    for (const ip of QuizApp.lanSubnetAddresses(hint.prefixes.slice(0, 4))) {
+    for (const ip of this.$static.lanSubnetAddresses(hint.prefixes.slice(0, 4))) {
       if (!localIps.has(ip)) {
         candidates.add(toUrl(ip));
         if (scanPort !== 28795) candidates.add(toUrl(ip, scanPort));
@@ -16508,7 +18339,7 @@ class QuizApp {
       }
     }
     const limit = useNativeProxy ? 6 : 48;
-    return QuizApp.firstLanDiscoveryMatch(candidateList, probe, { signal, limit });
+    return this.$static.firstLanDiscoveryMatch(candidateList, probe, { signal, limit });
   }
 
   async discoverLanQuickPeer(excludeToken, seqCheck, signal) {
@@ -16775,8 +18606,19 @@ class QuizApp {
       this.setLanQuickStatus('本机已就绪，正在等待同一 Wi-Fi / 热点下的另一台设备点击「一键自动同步」（2 分钟有效）…', '');
     }
   }
-
+}, {
+  published: '_lanPeerGzipMap',
+  state: '_lanJoinSession _lanListenerPending _lanPeerGzipMap _lanPendingAskDevice _lanPendingAskId' + ' ' +
+    '_lanQuickActive _lanQuickDiscovery _lanQuickExpireTimer _lanQuickLastPeerName _lanQuickPollTimer' + ' ' +
+    '_lanQuickSeq _lanQuickSession',
+  services: '_lanHttpFetch _sendLanExchange applyBackupBankRemap buildBackupBankRemap buildBackupPayload' + ' ' +
+    'downloadBackupQsbak flushAllPendingSaves prepareTransfer receiveTransfer refreshCloudSyncForm' + ' ' +
+    'refreshWebdavForm rememberLanSyncPeer setLanSyncStatus showToast stopLanSyncHost switchLanSyncTab' + ' ' +
+    'syncStatusIndicator transferSummary validateBackupPayload',
+  statics: 'firstLanDiscoveryMatch lanSubnetAddresses localLanOrigin readLanDiscoveryHint'
+});
 // [分片→app.js] 局域网同步弹窗页签、主机托管/加入、对端探测｜只改分片；改完 npm run build:app
+QuizFeatures.define(class LanSyncHostJoin {
   switchLanSyncTab(tab) {
     const mode = (tab === 'join' || tab === 'cloud' || tab === 'webdav') ? tab : 'host';
     if (mode !== 'join') {
@@ -17175,17 +19017,17 @@ class QuizApp {
       const addresses = Array.from({ length: 11 }, (_, i) => `${hostOnly}:${28795 + i}`);
       const probe = (url, signal) => this.probeLanSyncUrl(url, 1800, signal);
       if (normalized !== hostOnly) {
-        const exact = await QuizApp.firstLanDiscoveryMatch([normalized], probe, { signal });
+        const exact = await this.$static.firstLanDiscoveryMatch([normalized], probe, { signal });
         if (exact) return exact;
       }
-      return QuizApp.firstLanDiscoveryMatch(addresses.filter(url => url !== normalized), probe, { signal });
+      return this.$static.firstLanDiscoveryMatch(addresses.filter(url => url !== normalized), probe, { signal });
     }
 
     return this.findLanSyncPeer((url, probeSignal) => this.probeLanSyncUrl(url, 600, probeSignal), signal);
   }
 
   rememberLanSyncPeer(url) {
-    const origin = QuizApp.localLanOrigin(url);
+    const origin = this.$static.localLanOrigin(url);
     if (origin) safeStorage.set('quiz_lan_last_sync_origin', origin);
   }
 
@@ -17279,8 +19121,19 @@ class QuizApp {
       }
     }
   }
-
+}, {
+  published: '_lanJoinSession',
+  state: '_lanJoinSession _lanPeerGzipMap _lanSyncHostSeq _lanSyncPollTimer',
+  services: 'applyBackupBankRemap buildBackupBankRemap buildLanSyncPayloadJsonSync closeLanSyncModal' + ' ' +
+    'compressTextToGzip decompressGzipToText findLanSyncPeer flushLanSyncUserStore formatLanSyncSummary' + ' ' +
+    'handleCloudSyncAction handleWebdavManualSync isGzipBytes lanTransferOptions' + ' ' +
+    'prepareLanSyncPayloadJson queueLanListener receiveTransfer recordBackupCheckpoint' + ' ' +
+    'refreshCloudSyncForm refreshWebdavForm renderLanPairCode showToast stopLanQuickSync' + ' ' +
+    'stopNativeLanListener syncStatusIndicator validateBackupPayload',
+  statics: 'firstLanDiscoveryMatch localLanOrigin'
+});
 // [分片→app.js] 自建服务器云端同步：配置、口令、拉取合并与推送｜只改分片；改完 npm run build:app
+QuizFeatures.define(class CloudSync {
   /** 读取云端同步持久化配置（服务器地址、多机共享口令、上次版本号） */
   loadCloudSyncConfig() {
     try {
@@ -17411,6 +19264,14 @@ class QuizApp {
   prepareCloudSyncPayload() {
     this.flushAllPendingSaves();
     const payload = this.buildBackupPayload();
+    // Keep legacy embedded question copies local. A frozen paper uses IDs, keys and orders.
+    for(const bank of Object.values(payload.banks||{})){
+      if(Array.isArray(bank.examHistory))bank.examHistory=bank.examHistory.map(entry=>{
+        if(!entry?.paper?.questions)return entry;
+        const {questions,...paper}=entry.paper;
+        return {...entry,paper};
+      });
+    }
     const jsonStr = JSON.stringify(payload);
     const bytes = typeof TextEncoder !== 'undefined'
       ? new TextEncoder().encode(jsonStr).length
@@ -17607,8 +19468,82 @@ class QuizApp {
       ids.forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = false; });
     }
   }
+}, {
+  services: 'applyBackupBankRemap backupAnswerSerial buildBackupBankRemap buildBackupPayload flushAllPendingSaves' + ' ' +
+    'flushLanSyncUserStore prepareTransfer receiveTransfer recordBackupCheckpoint setLanSyncStatus' + ' ' +
+    'showToast validateBackupPayload'
+});
+// [分片→app.js] 账号云同步：无损去重、有限 JSON 差量和兼容旧服务回退｜只改分片；改完 npm run build:app
+QuizFeatures.define(class AccountSyncDelta {
+  compactAccountPayload(payload) {
+    const out = {...payload};
+    // The map is authoritative in every account-sync client. Keep an unmatched
+    // legacy list (including plugin-added data); never guess which bank owns it.
+    if (Array.isArray(out.vocab) && out.vocabByBank &&
+        Object.values(out.vocabByBank).some(list => Array.isArray(list) &&
+          JSON.stringify(list) === JSON.stringify(out.vocab))) delete out.vocab;
+    return out;
+  }
 
+  accountSyncDelta(before, after, options = {}) {
+    const ops = [], has = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+    const object = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+    const unsafe = k => !k || ['__proto__','constructor','prototype'].includes(k);
+    let exceeded = false;
+    const visit = (a,b,path) => {
+      if (exceeded || Object.is(a,b)) return;
+      if (path.length > 24 || path.some(unsafe)) { exceeded = true; return; }
+      if (object(a) && object(b)) {
+        for (const key of Object.keys(a)) {
+          if (!has(b,key)) ops.push({p:[...path,key],d:true});
+          if (ops.length > 256) { exceeded = true; return; }
+        }
+        for (const key of Object.keys(b)) {
+          if (unsafe(key)) { exceeded = true; return; }
+          if (!has(a,key)) ops.push({p:[...path,key],v:b[key]});
+          else visit(a[key],b[key],[...path,key]);
+          if (ops.length > 256 || exceeded) { exceeded = true; return; }
+        }
+      } else if (JSON.stringify(a) !== JSON.stringify(b)) {
+        // Arrays are atomic: ordering, duplicate attempts, papers and tombstones
+        // retain their exact meaning. No schema-specific pruning or time cutoff.
+        ops.push({p:path,v:b});
+      }
+    };
+    if (!object(before) || !object(after)) return null;
+    visit(before,after,[]);
+    if (exceeded || ops.some(op => !op.p.length || op.p.some(unsafe) || op.p.length > 24)) return null;
+    const bytes = value => new TextEncoder().encode(JSON.stringify(value)).length;
+    const size = bytes(ops);
+    if (size > 60000 || (!options.force && size + 512 >= bytes(after) * 0.6)) return null;
+    return ops;
+  }
+
+  async writeAccountSnapshot({request, table, filter, old, payload, revision, userId, capability, guard}) {
+    const ops = old && capability.delta !== false ? this.accountSyncDelta(old.payload,payload) : null;
+    if (ops?.length) {
+      guard();
+      try {
+        const saved = await request('/rest/v1/rpc/quizshell_apply_delta_v1','POST',{
+          p_revision:old.revision,p_next:revision,p_ops:ops
+        });
+        capability.delta = true;
+        return saved;
+      } catch (error) {
+        // Only an absent optional function proves nothing was written. Timeouts,
+        // auth errors, validation errors and 5xx must take the normal retry path.
+        if (error.cause?.status !== 404 || error.cause?.code !== 'PGRST202') throw error;
+        capability.delta = false;
+      }
+    }
+    guard();
+    return old
+      ? request(table+filter+'&revision=eq.'+old.revision+'&select=revision','PATCH',{revision,payload})
+      : request(table+'?select=revision','POST',{user_id:userId,revision,payload});
+  }
+});
 // [分片→app.js] 备份文件校验、题库 ID 重映射、逐类记录清洗与合并｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BackupImportMerge {
   updateBackupImportButton() {
     if (!this.dom.backupImportConfirm) return;
     const hasText = this.dom.backupImportText && this.dom.backupImportText.value.trim().length > 0;
@@ -17669,64 +19604,7 @@ class QuizApp {
   // 旧版原程序内置题库用数字 id（如 464），刷题壳里同名的题库包导入后是
   // imp_+名称哈希 的动态 id——不做名称重映射，老用户的答题记录永远接不上。
   buildBackupBankRemap(payload) {
-    const remap = {};
-    const ids = Object.keys(payload.banks || {});
-    const known = new Set(this.banks.map(b => String(b.id)));
-    const normName = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
-    // 去除末尾 4~8 位日期/版本数字（如 1031 / 20261031）做唯一兜底匹配
-    const stripVer = (s) => normName(s).replace(/\d{4,8}$/, '');
-    const byName = Object.create(null);
-    const byStripped = {};
-    const byStrippedCount = {};
-    const byShort = {};
-    const byShortCount = {};
-    this.banks.forEach(b => {
-      const bid = String(b.id);
-      const k = normName(b.name);
-      if (b.stableBankId) return;
-      if (k) byName[k] = Object.hasOwn(byName,k) ? null : bid;
-      const sk = stripVer(b.name);
-      if (sk) {
-        byStrippedCount[sk] = (byStrippedCount[sk] || 0) + 1;
-        byStripped[sk] = bid;
-      }
-      const sh = normName(b.shortName);
-      if (sh) {
-        byShortCount[sh] = (byShortCount[sh] || 0) + 1;
-        byShort[sh] = bid;
-      }
-    });
-    let direct = 0, byNameCount = 0;
-    ids.forEach(id => {
-      if (known.has(String(id))) { direct++; return; }
-      const rec = payload.banks[id] || {};
-      if (rec.stableBankId) {
-        const matches=this.banks.filter(b=>b.stableBankId===rec.stableBankId);
-        if (matches.length===1 && !ids.includes(String(matches[0].id))) {
-          remap[id]=String(matches[0].id);
-          byNameCount++;
-        }
-        return;
-      }
-      const name = normName(rec.name);
-      if (name && byName[name]) {
-        remap[id] = byName[name];
-        byNameCount++;
-        return;
-      }
-      const sName = stripVer(rec.name);
-      if (sName && byStrippedCount[sName] === 1 && byStripped[sName]) {
-        remap[id] = byStripped[sName];
-        byNameCount++;
-        return;
-      }
-      const shName = normName(rec.shortName);
-      if (shName && byShortCount[shName] === 1 && byShort[shName]) {
-        remap[id] = byShort[shName];
-        byNameCount++;
-      }
-    });
-    return { remap, direct, byName: byNameCount, total: ids.length };
+    return QuizDomainServices.backupMerge.buildBackupBankRemap(payload, this.banks);
   }
 
   /**
@@ -17734,40 +19612,7 @@ class QuizApp {
    * 仅标记生疏/置信度但未实际选过选项（selected 为 null/空）的记录，绝不覆盖另一端真实选过的选项。
    */
   mergeSingleAnswerRecord(localRec, remoteRec) {
-    const scrub=rec=>{if(!rec)return rec;const clean={...rec};delete clean.confidence;delete clean.confidenceTime;return clean;};
-    localRec=scrub(localRec);remoteRec=scrub(remoteRec);
-    if (!localRec) return Object.assign({}, remoteRec);
-    if (!remoteRec) return Object.assign({}, localRec);
-    const hasRealSelected = (rec) => Boolean(
-      rec && typeof rec.selected === 'string' && rec.selected.trim() && !/^rp_/i.test(rec.selected.trim())
-    );
-    const lHasSel = hasRealSelected(localRec);
-    const rHasSel = hasRealSelected(remoteRec);
-    const maxWrong = Math.max(localRec.wrongCount || 0, remoteRec.wrongCount || 0);
-    if (lHasSel && !rHasSel) {
-      return Object.assign({}, localRec, {
-        wrongCount: maxWrong
-      });
-    }
-    if (rHasSel && !lHasSel) {
-      return Object.assign({}, remoteRec, {
-        wrongCount: maxWrong
-      });
-    }
-
-    const ltAns = Number(localRec.updatedAt || 0);
-    const rtAns = Number(remoteRec.updatedAt || 0);
-    const ltEff = ltAns;
-    const rtEff = rtAns;
-    const preferRemote = (ltAns || rtAns)
-      ? (rtAns > ltAns || (rtAns === ltAns && ((!localRec.answered && remoteRec.answered) || (!lHasSel && rHasSel))))
-      : (rtEff > ltEff || (rtEff === ltEff && !localRec.answered && remoteRec.answered));
-
-    const tie=ltEff===rtEff && localRec.attemptId && remoteRec.attemptId;
-    const winner = (tie ? remoteRec.attemptId>localRec.attemptId : preferRemote) ? remoteRec : localRec;
-    return Object.assign({}, winner, {
-      wrongCount: maxWrong
-    });
+    return QuizDomainServices.backupMerge.mergeSingleAnswerRecord(localRec, remoteRec);
   }
 
   // 把按名称匹配到的备份记录搬到当前题库 id 下（覆盖式，与备份导入语义一致）；
@@ -18042,8 +19887,14 @@ class QuizApp {
     });
     return result;
   }
-
+}, {
+  inputs: 'backupImportMode banks dom',
+  elements: 'backupFileInput backupImportConfirm backupImportStatus backupImportText',
+  services: 'closeBackupImport decompressGzipToText inspectTransfer isGzipBytes mergeLearningBook mergeNoteHeads' + ' ' +
+    'mergeWordContexts normalizeAnswerKeys openRestoreSelection'
+});
 // [分片→app.js] applyBackupPayload：把备份/同步载荷落到本地各存储｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ApplyBackupPayload {
   applyBackupPayload(payload, opts = {}) {
     // Ignore retired legacy fields of any shape before revision translation.
     payload = { ...payload, banks: Object.fromEntries(Object.entries(payload.banks || {}).map(([id, bank]) => {
@@ -18575,13 +20426,18 @@ class QuizApp {
         if (this._practiceOptionOrderCache) this._practiceOptionOrderCache.clear();
         this.updateOptionShuffleUI();
       }
-      if (typeof s.dailyGoal === 'number' && s.dailyGoal >= 0 && s.dailyGoal <= 1000) {
-        this.dailyGoal = Math.floor(s.dailyGoal);
-        this.saveDailyGoal();
+    }
+    if (typeof s.dailyGoal === 'number' && s.dailyGoal >= 0 && s.dailyGoal <= 1000) {
+      const goal = Math.floor(s.dailyGoal);
+      const incoming = Number.isSafeInteger(s.dailyGoalUpdatedAt) && s.dailyGoalUpdatedAt > 0
+        ? s.dailyGoalUpdatedAt : 0;
+      const local = this.dailyGoalUpdatedAt || 0;
+      // 旧设备没有修改时间，优先保留自定义目标。同一时间的冲突用固定顺序收敛。
+      const rank = n => n === 30 ? -1 : n;
+      if (!isMerge || incoming > local || (incoming === local && rank(goal) > rank(this.dailyGoal ?? 30))) {
+        this.dailyGoal = goal;
+        this.saveDailyGoal(isMerge ? incoming : undefined);
       }
-    } else if (typeof s.dailyGoal === 'number' && s.dailyGoal > 0 && s.dailyGoal <= 1000 && this.dailyGoal === 30 && s.dailyGoal !== 30) {
-      this.dailyGoal = Math.floor(s.dailyGoal);
-      this.saveDailyGoal();
     }
     if (isMerge && mergedAnswersCount > 0 && this.hideRecordsMode && s.hideRecords === false) {
       this.hideRecordsMode = false;
@@ -18675,8 +20531,28 @@ class QuizApp {
     if (!this._transferShadow) this.emit('backup:applied', { app: this, payload, result, isMerge });
     return result;
   }
-
+}, {
+  inputs: '_books _practiceOptionOrderCache _transferShadow _twinCache banks currentBankId userAnswersMap' + ' ' +
+    'userCausesMap userFavoritesMap userFsrsMap userNotesMap userPlaylistsMap vocabSelected' + ' ' +
+    'wrongCountsMap',
+  state: '_activeStealthQuestion _bankSyncMeta _dailyStatsSource _twinExpanded _viewingStealthQuestion' + ' ' +
+    'currentTheme dailyGoal dailyGoalUpdatedAt dailyStatsMap examConfig examPlanConfig hideReciteOptionTrans hideRecordsMode' + ' ' +
+    'isReciteMode multiTempSelection optionShuffle practiceShuffle revealedRecordsMap sessionRetriedMap' + ' ' +
+    'showEnglishTranslation userVocabList vocabQuiz vocabReciteQueue vocabTest vocabUndo',
+  services: 'applyScopeAndRender checkRestoreEntries cleanPaper clearAutoAdvanceTimers clearPendingSaveTimers' + ' ' +
+    'clearStealthState closeBackupImport emit endPracticeRound flushAllPendingSaves flushSaveBankAnswers' + ' ' +
+    'flushSaveBankCauses flushSaveBankFavorites flushSaveBankFsrs flushSaveBankNotes' + ' ' +
+    'flushSaveBankPlaylists flushSaveBankWrongCounts flushSaveDailyStats getBankSyncMeta learningBook' + ' ' +
+    'loadBankData localRemovals mergeArchive mergeBankSyncRecords mergeDailyStats mergeLearningBook' + ' ' +
+    'mergeSingleAnswerRecord mergeWordContexts normalizeExamConfig normalizeVocabItem readLessonArchive' + ' ' +
+    'readVocabListForBackup refreshVocabReciteQueue renderBankDrawerContent restoreLocalRemovals' + ' ' +
+    'sanitizeBackupAnswers sanitizeBackupFsrs sanitizeBackupVocabEntry sanitizeBackupWrongCounts' + ' ' +
+    'sanitizeDailyStats saveBankSyncMeta saveDailyGoal saveExamConfig saveExamPlanConfig saveLearningBook' + ' ' +
+    'saveUserVocab setBackupImportStatus showToast updateOptionShuffleUI updateOrientationButton' + ' ' +
+    'updatePracticeShuffleUI updateReciteModeUI updateThemeButton updateVocabBadge'
+});
 // [分片→app.js] 换机迁移：设备识别、笔记版本头、迁移字段与迁移计划｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Transfer {
   transferDevice() {
     const ua=window.navigator?.userAgent||'';
     const type=/iPad|Tablet/i.test(ua)?'平板':/iPhone|Mobile|Android/i.test(ua)?'手机':'电脑';
@@ -18812,7 +20688,8 @@ class QuizApp {
     }
     this.inspectTransfer(data);
     const mode=opts.mode==='overwrite'?'overwrite':'merge', full=mode==='overwrite';
-    const local=this.buildBackupPayload();
+    // Plans must not retain live references that edits can mutate during async recovery work.
+    const local=JSON.parse(JSON.stringify(this.buildBackupPayload()));
     const selected=new Set(opts.fields||Object.keys(this.transferFields()));
     const enabled=k=>selected.has(k);
     const out={banks:{},vocabByBank:{}}, pending=[], rows=[];
@@ -18864,13 +20741,13 @@ class QuizApp {
         if (['notes','favorites','playlists'].includes(group) && (b.syncMeta?.[group] || group in b)) {
           writes.add('sync_meta');
           writes.add(group);
-          (next.syncMeta??={})[group]=b.syncMeta?.[group]||{};
+          (next.syncMeta ?? (next.syncMeta = {}))[group]=b.syncMeta?.[group]||{};
         }
       }
       for (const [field,group] of Object.entries({history:'answers',deleted:'answers',clearedAt:'answers',wrongCleared:'wrong',prefs:'plan',materials:'materials'})) {
         if (enabled(group) && b.learning && field in b.learning) {
           writes.add('learning');
-          (next.learning??={})[field]=b.learning[field];
+          (next.learning ?? (next.learning = {}))[field]=b.learning[field];
           if (JSON.stringify(b.learning[field])!==JSON.stringify(old.learning[field])) detail.push(({history:'学习轨迹',deleted:'单题清除记录',clearedAt:'整库清除时间',wrongCleared:'错题移出时间',prefs:'计划偏好',materials:'个人材料'})[field]+'有变化');
         }
       }
@@ -18882,19 +20759,29 @@ class QuizApp {
       out.banks[id]=next;
       rows.push({key,id,name,detail,writes,resume:enabled('answers')?b.resume:null});
     }
-    if (!pending.length) {
-      if (opts.global!==false) {
-        for (const k of ['lessonArchive','dailyStats','examPlanConfig']) if (k in data) out[k]=data[k];
+    // 双端同步的全局学习记录与题库匹配无关。手动恢复仍遵循预览的字段范围。
+    const sync = !full && ['lan','cloud','webdav'].includes(opts.channel);
+    if (opts.global !== false && (sync || !pending.length)) {
+      for (const k of ['lessonArchive','dailyStats','examPlanConfig']) if (k in data) out[k]=data[k];
+      if (sync && data.settings?.dailyGoal != null) {
+        const { dailyGoal, dailyGoalUpdatedAt } = data.settings;
+        out.settings = { dailyGoal, dailyGoalUpdatedAt };
       }
-      if (opts.settings && full) {
-        if (data.settings) out.settings=data.settings;
-        if (data.examConfig && typeof data.examConfig==='object' && !Array.isArray(data.examConfig)) out.examConfig=data.examConfig;
-      }
+    }
+    if (!pending.length && opts.settings && full) {
+      if (data.settings) out.settings=data.settings;
+      if (data.examConfig && typeof data.examConfig==='object' && !Array.isArray(data.examConfig)) out.examConfig=data.examConfig;
     }
     return {local,out,rows,mode,pending};
   }
-
+}, {
+  inputs: 'banks currentBankId',
+  services: '_webdavFastHash _webdavStableStringify buildBackupBankRemap buildBackupPayload getPracticeProgress' + ' ' +
+    'mergeLearningBook mergeWordContexts newStudyId sanitizeBackupAnswers sanitizeBackupNotes' + ' ' +
+    'sanitizeBackupVocabEntry'
+});
 // [分片→app.js] 恢复副本与迁移片段的暂存、读取、校验（不进 user_kv 与云同步）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Recovery {
   // Recovery copies and transfer fragments stay out of user_kv and all cloud payloads.
   async recoveryStore(action,key,value) {
     const db=await new Promise((resolve,reject)=>{
@@ -18971,10 +20858,16 @@ class QuizApp {
 
   stageTransfer(plan) {
     const store=window.ShellUserStore;
-    const shadow=Object.create(this), settings=new Map();
+    const shadow=this.$preview(), settings=new Map();
     const maps=['userAnswersMap','userFavoritesMap','userNotesMap','userCausesMap',
       'userFsrsMap','wrongCountsMap','userPlaylistsMap','_bankSyncMeta','_books','userVocabList','dailyStatsMap'];
-    for (const name of maps) shadow[name]=structuredClone(this[name]);
+    // 旧版 WebView 只需复制可持久化的学习记录，保留 _books 的 Map 结构。
+    const cloneRecord = value => {
+      if (typeof structuredClone === 'function') return structuredClone(value);
+      if (value instanceof Map) return new Map(Array.from(value, ([id, data]) => [id, cloneRecord(data)]));
+      return value == null ? value : JSON.parse(JSON.stringify(value));
+    };
+    for (const name of maps) shadow[name] = cloneRecord(this[name]);
     shadow._transferShadow=true;
     for (const fn of ['loadBankData','flushAllPendingSaves','clearAutoAdvanceTimers','clearPendingSaveTimers',
         'endPracticeRound','applyScopeAndRender','renderBankDrawerContent','updateVocabBadge','clearStealthState',
@@ -19048,7 +20941,7 @@ class QuizApp {
       }
       if (plan.out.dailyStats) this.dailyStatsMap=shadow.dailyStatsMap;
       for (const key of ['_dailyStatsSource','examPlanConfig','examConfig','currentTheme','isReciteMode','hideRecordsMode',
-          'showEnglishTranslation','hideReciteOptionTrans','practiceShuffle','optionShuffle','dailyGoal']) {
+          'showEnglishTranslation','hideReciteOptionTrans','practiceShuffle','optionShuffle','dailyGoal','dailyGoalUpdatedAt']) {
         if (Object.hasOwn(shadow,key)) this[key]=shadow[key];
       }
       this.clearAutoAdvanceTimers();
@@ -19062,6 +20955,9 @@ class QuizApp {
       this.updateVocabBadge?.();
       this.applyScopeAndRender();
       this.renderBankDrawerContent?.();
+      if ((plan.out.dailyStats || settings.has('quiz_daily_goal_v1')) && this.dom.statsScreen?.classList.contains('open')) {
+        this.renderStatsScreen({shared:this.dom.statsScreen.classList.contains('uses-shared-entry')});
+      }
       this.emit('backup:applied',{app:this,payload:plan.out,result,isMerge:plan.mode==='merge'});
     };
     return {rows,settings,result,publish,summary};
@@ -19083,16 +20979,31 @@ class QuizApp {
     try {
       await this.prepareTransfer();
       const plan=this.planTransfer(payload,options);
+      // The exporter has deterministic field order. Avoid sorting/hashing every record
+      // again inside IndexedDB callbacks; compare the immutable serialized snapshot.
+      const localSnapshot=JSON.stringify({...plan.local,exportedAt:0});
+      const assertLocalSnapshot=()=>{
+        if (JSON.stringify({...this.buildBackupPayload(),exportedAt:0})!==localSnapshot) {
+          throw Error('学习记录或设置已变化，请重新预览后重试');
+        }
+      };
       for (const pending of plan.pending) await this.keepRecovery(pending.error,pending.payload,'pending');
       if (!plan.rows.length && !Object.keys(plan.out).some(k=>!['banks','vocabByBank'].includes(k))) throw Error('没有匹配的题库，已保存待匹配副本');
       await store.flush();
       if (options.preview && options.preview!==this.transferFingerprint(plan.local)) throw Error('本机数据已变动，请重新预览');
+      assertLocalSnapshot();
       const staged=this.stageTransfer(plan);
+      const settingBase=new Map([...staged.settings.keys()].map(key=>[key,safeStorage.get(key)]));
+      let settingsApplied=false;
       if (plan.mode==='overwrite' || options.manual || staged.summary.review.length) {
         await this.keepRecovery('恢复或合并前',plan.local);
       }
       const guard=()=>{
         options.guard?.();
+        assertLocalSnapshot();
+        for (const [key,value] of settingsApplied?staged.settings:settingBase) {
+          if (safeStorage.get(key)!==value) throw Error('本地设置已变化，请重新预览后重试');
+        }
         if (this.examSession || this.dom.noteModal?.classList.contains('open') ||
             plan.rows.some(({id})=>!this.banks.some(b=>String(b.id)===id && b.contentStamp===plan.local.banks[id].contentStamp))) {
           throw Error('练习状态或题库版本已改变，请重新预览');
@@ -19105,9 +21016,13 @@ class QuizApp {
           prior.set(key,safeStorage.get(key));
           if (!(v===null?safeStorage.remove(key):safeStorage.set(key,v))) throw Error('本机设置空间不足');
         }
+        settingsApplied=true;
         await store.commitChanges(staged.rows,guard);
       } catch(e) {
-        for (const [k,v] of prior) v===null?safeStorage.remove(k):safeStorage.set(k,v);
+        // Roll back only values still owned by this restore; retain any later user edit.
+        for (const [k,v] of prior) if (safeStorage.get(k)===staged.settings.get(k)) {
+          v===null?safeStorage.remove(k):safeStorage.set(k,v);
+        }
         throw e;
       }
       this._failedTransfer=null;
@@ -19117,15 +21032,29 @@ class QuizApp {
       staged.publish();
       if (options.manual) this.saveBackupGuardState({verifiedAt:Date.now()});
       if (!options.silent) this.showToast(this.transferSummary(staged.summary)+' · 设置 → 数据与恢复',5000);
-      return {...staged.result,summary:staged.summary};
+      return {...staged.result,summary:staged.summary,unmatchedBankKeys:plan.pending.map(entry=>entry.key)};
     } catch(e) {
       this._lastTransfer={error:e.message};
       if (!options.manual && !options.guard) this._failedTransfer={payload,options};
       throw e;
     } finally { this._transferBusy=false; }
   }
-
+}, {
+  published: '_failedTransfer _lastTransfer',
+  inputs: '_bankSyncMeta _books _practiceOptionOrderCache banks currentBankId dom examSession userAnswersMap' + ' ' +
+    'userCausesMap userFavoritesMap userFsrsMap userNotesMap userPlaylistsMap wrongCountsMap',
+  state: '_dailyStatsSource _failedTransfer _lastTransfer _transferBusy currentTheme dailyGoal dailyGoalUpdatedAt dailyStatsMap' + ' ' +
+    'examConfig examPlanConfig hideReciteOptionTrans hideRecordsMode isReciteMode optionShuffle' + ' ' +
+    'practiceShuffle showEnglishTranslation userVocabList',
+  elements: 'noteModal statsScreen',
+  services: '$preview _webdavFastHash _webdavStableStringify applyBackupPayload applyScopeAndRender' + ' ' +
+    'buildBackupPayload clearAutoAdvanceTimers emit endPracticeRound flushAllPendingSaves' + ' ' +
+    'flushInlineNoteDraft flushLanSyncUserStore getPracticeRangeKey inspectTransfer markSyncDirty' + ' ' +
+    'planTransfer renderStatsScreen refreshVocabReciteQueue renderBankDrawerContent sanitizeBackupFsrs saveBackupGuardState' + ' ' +
+    'showToast transferDevice updateThemeButton updateVocabBadge'
+});
 // [分片→app.js] 恢复中心界面：状态文案、恢复面板、笔记版本对比、还原选择｜只改分片；改完 npm run build:app
+QuizFeatures.define(class RecoveryUi {
   backupStatusText() {
     const s=this.loadBackupGuardState();
     return '数据与恢复 · '+(s.pointAt?'本机副本 '+new Date(s.pointAt).toLocaleDateString()+' 后答 '+(s.pointAnswers||0)+' 题':
@@ -19359,8 +21288,18 @@ class QuizApp {
     });
     button('退出本机体验并保留副本',()=>{this.saveBackupGuardState({trialAt:0});return this.openRecoveryHub();});
   }
-
+}, {
+  inputs: '_lastTransfer _tool banks currentBankId examSession userNotesMap',
+  state: '_failedTransfer',
+  services: 'createRecovery decompressGzipToText downloadTextFile flushLanSyncUserStore getBankSyncMeta' + ' ' +
+    'getCurrentBank inspectTransfer isGzipBytes jumpToBankQuestion loadBackupGuardState loadBankData' + ' ' +
+    'loadWebdavConfig openBackupExport openBackupImport openSegmentTransfer openStorageReport' + ' ' +
+    'planTransfer prepareTransfer readRecovery receiveTransfer recoveryStore renderCurrentQuestion' + ' ' +
+    'saveBackupGuardState saveLastState saveNoteFromInline showConfirm spaceLabel stageTransfer' + ' ' +
+    'studyElement studyPanel switchBank transferFields transferFingerprint transferSummary'
+});
 // [分片→app.js] 存储占用报告、离线题库分片下载、分段传输界面｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Offline {
   spaceLabel(n) {
     if (!Number.isFinite(n)) return '未取得容量';
     return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
@@ -19521,8 +21460,12 @@ class QuizApp {
       } catch(e) {status.textContent+=' · 已暂停 · '+e.message;}
     });
   }
-
+}, {
+  inputs: '_tool banks',
+  services: '_webdavFastHash lookupMarineDict recoveryPanel recoveryStore renderStorageVisual showConfirm'
+});
 // [分片→app.js] WebDAV 配置与预设、口令加密保存、请求封装、分片构建、连接测试｜只改分片；改完 npm run build:app
+QuizFeatures.define(class WebdavConfigRequest {
   // ================= 🌐 WebDAV 跨网无感增量同步 & iOS 备份守护 =================
 
   /** 返回内置常用 WebDAV 网盘预设列表（坚果云 / Nextcloud / AList / 自定义）。 */
@@ -20088,7 +22031,7 @@ class QuizApp {
     this.flushAllPendingSaves();
     const full = this.buildBackupPayload();
     const metaCore = {
-      app: full.app || 'QuizShell 刷题壳',
+      app: full.app || (globalThis.__BRAND_CONFIG__?.appFullTitle || '刷题壳'),
       version: full.version || 2,
       vocab: full.vocab || [],
       vocabByBank: full.vocabByBank || {},
@@ -20213,8 +22156,13 @@ class QuizApp {
       this._webdavTesting=false;if(btn)btn.disabled=false;
     }
   }
-
+}, {
+  published: '_webdavConfigRevision',
+  state: '_webdavAsyncSeq _webdavBackoffUntil _webdavConfigRevision _webdavFailStreak _webdavTesting',
+  services: 'buildBackupPayload flushAllPendingSaves setLanSyncStatus'
+});
 // [分片→app.js] WebDAV 按题库分片增量双向同步、手动与静默自动同步｜只改分片；改完 npm run build:app
+QuizFeatures.define(class WebdavSync {
   /**
    * 执行 WebDAV 按题库分片增量双向同步：
    * 1) 拉取远端 manifest.json（无本地脏改动时带 If-None-Match 享 304 秒级短路）
@@ -20378,7 +22326,7 @@ class QuizApp {
 
         if (needPullMeta || bankKeysToPull.length > 0) {
           const pullPayload = {
-            app: 'QuizShell 刷题壳',
+            app: (globalThis.__BRAND_CONFIG__?.appFullTitle || '刷题壳'),
             version: 2,
             exportedAt: Date.now(),
             banks: Object.create(null)
@@ -20692,8 +22640,21 @@ class QuizApp {
       }
     }, intervalMs);
   }
-
+}, {
+  published: '_webdavBackoffUntil _webdavFailStreak _webdavApplyingRemote',
+  inputs: '_lastTransfer _webdavConfigRevision banks examSession',
+  state: '_davStaged _davUploadRevision _davUploadTarget _webdavApplyingRemote _webdavBackoffUntil' + ' ' +
+    '_webdavDebounceTimer _webdavDirtyBanks _webdavDirtyRevision _webdavDirtySince _webdavFailStreak' + ' ' +
+    '_webdavHasAnyDirty _webdavIntervalTimer _webdavListenersBound _webdavStartupTimer' + ' ' +
+    '_webdavSyncInFlight',
+  services: '_ensureWebdavRemoteDir _readWebdavShard _webdavRequest applyBackupBankRemap backupAnswerSerial' + ' ' +
+    'buildBackupBankRemap buildWebdavShards emit flushLanSyncUserStore getLanDeviceName' + ' ' +
+    'getWebdavPlainPassword loadWebdavConfig prepareTransfer receiveTransfer recordBackupCheckpoint' + ' ' +
+    'saveWebdavConfig saveWebdavFormConfig setLanSyncStatus showToast transferSummary' + ' ' +
+    'validateBackupPayload'
+});
 // [分片→app.js] iOS/Safari 备份守护：环境判定、作答检查点、守护横幅｜只改分片；改完 npm run build:app
+QuizFeatures.define(class IosBackupGuard {
   // -------------------- 🛡️ iOS / Safari 备份守护提醒 --------------------
 
   /** 判定当前是否运行在易发生离线清理的 iOS / iPadOS 网页或主屏 PWA 环境。 */
@@ -20853,7 +22814,12 @@ class QuizApp {
     const banner = typeof document !== 'undefined' ? document.getElementById('ios-backup-guard-banner') : null;
     if (banner) banner.style.display = 'none';
   }
+}, {
+  inputs: '_forceIosEnvForTest _webdavApplyingRemote banks',
+  services: 'emit loadWebdavConfig'
+});
 // [分片→app.js] 学习统计页（每日打卡、调整每日目标）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StatsScreen {
   // ================= 📊 学习统计页与每日打卡 =================
   openStatsScreen({ shared = false } = {}) {
     if (!this.dom.statsScreen) return;
@@ -21239,8 +23205,17 @@ class QuizApp {
         <div class="stats-goal-hint">达成目标当日打卡才点亮 · 调整步长 10 题 · 设为 0 关闭目标（仅统计不作要求）</div>
       </div>`;
   }
-
+}, {
+  inputs: 'dailyStatsMap dom examPlanConfig',
+  state: '_statsEntryFrame dailyGoal',
+  elements: 'statsBody statsScreen',
+  services: 'buildStatsBankMastery buildStatsCurveProbe calcStreak computeBankFsrsPlan emit escapeHtml' + ' ' +
+    'getBankFsrsMap getBankQuestionCount getBankShortName getCurrentBank getCurrentBankAnswers' + ' ' +
+    'getCurrentBankFavorites getCurrentBankWrongCounts getExamHistory getTodayKey' + ' ' +
+    'renderStatsChapterMatrix saveDailyGoal stopSpeaking'
+});
 // [分片→app.js] V3 统计驾驶舱：题库掌握度与可键盘操作的气泡、曲线准星｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StatsChartInteractions {
   buildStatsBankMastery() {
     const rows = (this.banks || []).map(bank => {
       const summary = this.getBankAnswerSummary(bank);
@@ -21334,7 +23309,13 @@ class QuizApp {
       }
     });
   }
+}, {
+  inputs: 'banks dom',
+  elements: 'statsBody',
+  services: 'escapeHtml getBankAnswerSummary getBankQuestionCount getBankShortName'
+});
 // [分片→app.js] 新手引导；模考配置、模考记录存取、组卷草稿保存与恢复｜只改分片；改完 npm run build:app
+QuizFeatures.define(class OnboardingExamSetup {
   // ================= ✨ 新手引导 (三步横滑卡) =================
   maybeShowOnboarding() {
     if (safeStorage.get('quiz_onboarding_done') === 'true') return;
@@ -21874,8 +23855,23 @@ class QuizApp {
       this.dom.examSetupCloseBtn?.focus?.({ preventScroll: true });
     }
   }
-
+}, {
+  published: '_examDraftGeneration _examSetupOrigin _saveExamDraftTimer',
+  inputs: 'banks currentBankId currentChapterId dom examConfig',
+  state: '_activeStealthQuestion _examDraftGeneration _examDraftPromptedBank _examSetupOrigin _practiceContext' + ' ' +
+    '_saveExamDraftTimer _viewingStealthQuestion examSelectedChapters examSession examSetupActiveTab' + ' ' +
+    'onboardingPage',
+  elements: 'appNoticeScreen examDraftBanner examDraftMeta examHistoryActions examLastResultLine examResultScreen' + ' ' +
+    'examScreen examSetupActions examSetupCloseBtn examSetupModal examSetupTabHistory examSetupTabSetup' + ' ' +
+    'examSetupTabs examSheetOverlay onboardingDoneText onboardingDots onboardingScreen onboardingTrack',
+  services: 'cleanPaper clearAutoAdvanceTimers closeBankDrawer closeExamSetup endLessonSession escapeHtml' + ' ' +
+    'formatExamClock getBankShortName getCurrentBank initPaperSettings isExamAnswerCorrect' + ' ' +
+    'objectiveQuestion openExamRecord renderExamChapterPicker renderExamHistoryList renderExamQuestion' + ' ' +
+    'restorePaperOrder showConfirm showToast startExamTimer stopSpeaking syncExamSetupChips' + ' ' +
+    'syncExamTimerNow trackExamTime uiMotionAllowed'
+});
 // [分片→app.js] 模考记录列表与回看、组卷设置页签、章节选择器｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ExamHistorySetup {
   /**
    * 渲染当前题库的模考记录列表、统计汇总与跨卷错题一键回顾入口。
    */
@@ -22375,8 +24371,21 @@ class QuizApp {
     this.saveExamChapterSelection();
     this.renderExamChapterPicker();
   }
-
+}, {
+  published: 'examSelectedChapters',
+  inputs: 'currentBankId dom examConfig examHistoryFilter',
+  state: '_examSetupOrigin examSelectedChapters examSession',
+  elements: 'examAutoNext examChapterList examChapterPicker examChapterSummary examCountChips examDurationChips' + ' ' +
+    'examHistoryCountBadge examHistoryFilters examHistoryList examHistorySummary examInstantFeedback' + ' ' +
+    'examScopeChips examSetupModal',
+  services: 'cleanPaper clearAutoAdvanceTimers endLessonSession enterExamReview escapeHtml exitExam' + ' ' +
+    'formatExamClock formatExamTimestamp getBankShortName getCurrentBank getExamHistory' + ' ' +
+    'isExamAnswerCorrect markLocalRemovals openExamSetup previewPaper renderExamResult restorePaperOrder' + ' ' +
+    'revisedExamScore runHook saveExamChapterSelection saveExamHistory showConfirm showToast' + ' ' +
+    'stopExamTimer stopSpeaking updateExamLastResultLine'
+});
 // [分片→app.js] 组卷开考、防后台节流的倒计时、模考作答判定与渲染｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ExamRunning {
   // 组卷开考：Fisher-Yates 乱序抽题，基于真实时间差的倒计时 (防后台节流)
   startExam() {
     // 进入模考前停止练习界面的朗读与自动切题状态
@@ -22762,8 +24771,26 @@ class QuizApp {
 
     this.updateExamHud();
   }
-
+}, {
+  inputs: '_tool currentBankId desktopLayout dom examConfig showEnglishTranslation',
+  state: '_activeStealthQuestion _examTimer _examTimerTickCount _practiceContext _viewingStealthQuestion' + ' ' +
+    'examSelectedChapters examSession',
+  elements: 'examAnalysisInner examAnsweredTag examBody examCard examCorrectAnswer examEmptyBox examIdxTag' + ' ' +
+    'examMultiSubmitBtn examMultiSubmitWrap examMultiTip examOptionsList examQuestionTitle' + ' ' +
+    'examResultBanner examResultScreen examReviewPanel examScreen examSheetOverlay examSpeakBtn' + ' ' +
+    'examStemTransBadge examStemTransBox examStemTransText examTimer examTypeTag examUserAnswer' + ' ' +
+    'examUserAnswerWrap',
+  services: 'applyQuestionOptionsLayout clearAutoAdvanceTimers clearTextSelection closeExamSetup composePaper' + ' ' +
+    'endLessonSession escapeHtml extractAnswerKeySet fitQuestionFontSize formatAnswerTranslation' + ' ' +
+    'formatQuestionStem formatRichText freezePaper getBankShortName getCurrentBank getQuestionDisplayView' + ' ' +
+    'getSelectedTextInfo handleExamOptionClick hasActiveTextSelection hideTextTransCard' + ' ' +
+    'isDesktopShortcutEnv isMultipleQuestion loadExamChapterSelection normalizeAnswerKeys readingText' + ' ' +
+    'renderAnalysisDetails resolveCanonicalAnswerKeys runHook saveExamDraft setupExamMark' + ' ' +
+    'setupImageFallbacks showToast stopSpeaking stripHtml submitExam syncPinnedImageForQuestion' + ' ' +
+    'syncSpeakButtons trackExamTime unpinQuestionImage updateExamHud updateMultiSummary'
+});
 // [分片→app.js] 模考作答与提交、模考答题卡、交卷/退出确认、成绩单与错题回顾｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ExamResultReview {
   // 逐题模式的多选草稿只更新选中态，确认后才计入作答。
   handleExamOptionClick(key) {
     const s = this.examSession;
@@ -23027,13 +25054,15 @@ class QuizApp {
       confirmText: '确认交卷',
       confirmClass: 'primary',
       onConfirm: () => {
-        if (!this.examSession || this.examSession.view !== 'running') return;
+        if (this.examSession !== s || s.view !== 'running' || s.status !== 'running') return;
         this.submitExam(false);
       }
     });
   }
 
   confirmQuitExam() {
+    const s = this.examSession;
+    if (!s || s.view !== 'running' || s.status !== 'running') return;
     this.showConfirm({
       title: '放弃本次考试',
       message: '考试尚未交卷，放弃后本次作答将不作任何记录 (也不会计入错题本)。\n确定要放弃考试并返回练习吗？',
@@ -23041,7 +25070,7 @@ class QuizApp {
       confirmText: '放弃考试',
       confirmClass: 'danger',
       onConfirm: () => {
-        if (!this.examSession || this.examSession.view !== 'running') return;
+        if (this.examSession !== s || s.view !== 'running' || s.status !== 'running') return;
         this.exitExam();
         this.showToast('已放弃本次模考，未记录任何作答');
       }
@@ -23092,8 +25121,13 @@ class QuizApp {
         const bankWrongCounts = this.wrongCountsMap[targetBankId];
         wrongQuestions.forEach(q => {
           // 之前的提交可能仅写成了错题记录，恢复同一试卷后不要再次累加。
-          const repeated = s.paper?.id && bankAnswers[q.id]?.attemptId === s.paper.id + '_' + q.id;
-          const wc = repeated ? Math.max(1, bankWrongCounts[q.id] || 0) : (bankWrongCounts[q.id] || 0) + 1;
+          const attemptId = s.paper?.id && s.paper.id + '_' + q.id;
+          const repeated = attemptId && (bankAnswers[q.id]?.attemptId === attemptId ||
+            this.learningBook(targetBankId).history[q.id]?.some(a => a.attemptId === attemptId));
+          // A retained draft can be submitted after further practice or a wrong-list removal.
+          // Its score still needs saving, but the original attempt must not overwrite newer work.
+          if (repeated) return;
+          const wc = (bankWrongCounts[q.id] || 0) + 1;
           bankWrongCounts[q.id] = wc;
           bankAnswers[q.id] = Object.assign({}, bankAnswers[q.id] || {}, {
             selected: s.answers[q.id],
@@ -23382,8 +25416,27 @@ class QuizApp {
     // 模考错题可能已写入平时记录，刷新练习视图统计
     this.applyScopeAndRender(Boolean(this.currentList[this.currentIndex]));
   }
-
+}, {
+  inputs: '_examDraftGeneration _saveExamDraftTimer cancelExamHold currentBankId currentIndex currentList dom' + ' ' +
+    'userAnswersMap wrongCountsMap',
+  state: '_textSelDismissAt _textSelEverActive examResultListFilter examSession',
+  elements: 'examAnsweredTag examCard examModeLabel examMultiSubmitBtn examMultiTip examNextBtn examOptionsList' + ' ' +
+    'examPrevBtn examProgressFill examProgressText examQuitBtn examResultListSection examResultListTabs' + ' ' +
+    'examResultMeta examResultQList examResultScreen examResultTitle examReviewModeSwitch' + ' ' +
+    'examReviewWrongBtn examScopeName examScoreCircle examScoreNum examScoreVerdict examScreen' + ' ' +
+    'examSheetOverlay examSheetScopeTip examSheetStatsInner examSheetTiles examStatBlank examStatCorrect' + ' ' +
+    'examStatTime examStatTotal examStatWrong examSubmitBtn examWrongNote',
+  services: '_estimateSheetChunkHeight applyScopeAndRender buildExamHistoryRecord canAnswerExam' + ' ' +
+    'captureExamAttempts clearExamDraft clearTextSelection closeConfirmModal escapeHtml examChecks' + ' ' +
+    'extractAnswerKeySet flushSaveBankAnswers flushSaveBankWrongCounts formatExamClock' + ' ' +
+    'formatExamTimestamp getExamActiveIndex getExamActiveList getExamHistory getQuestionDisplayView' + ' ' +
+    'hideTextTransCard isExamAnswerCorrect isMultipleQuestion learningBook rememberExamChoice' + ' ' +
+    'renderExamChecks renderExamQuestion renderPaperResults resolveCanonicalAnswerKeys saveExamDraft' + ' ' +
+    'saveExamHistory scheduleSaveExamDraft setExamActiveIndex showConfirm showToast stopExamTimer' + ' ' +
+    'stopSpeaking trackExamTime unpinQuestionImage updateExamTimerUI updateMultiSummary'
+});
 // [分片→app.js] 英语题库的题目汉译、答案翻译、解析详情与解析生词角标｜只改分片；改完 npm run build:app
+QuizFeatures.define(class AnalysisTranslation {
   // ================= 英语题库专属：题目汉译与答案翻译 =================
   // 1. 提取无答案的“题目汉译”（将【...】和中文字符的 [...] 替换为【______】，防止提前剧透做题）
   getStemTranslation(translation) {
@@ -23635,13 +25688,19 @@ class QuizApp {
       this.showToast('已开启题目汉译（答完题或背题模式下自动显示）');
     }
   }
-
+}, {
+  inputs: 'currentBankId dom isReciteMode',
+  state: 'showEnglishTranslation',
+  elements: 'analysisContentInner stemTransBadge stemTransBox stemTransText toggleStemTransBtn',
+  services: 'addWordToVocab escapeHtml formatRichText getCurrentBankAnswers getCurrentQuestion getQuestionNote' + ' ' +
+    'isQuestionRecordHidden isWordInVocab removeWordFromVocab renderResultBannerTwin setupImageFallbacks' + ' ' +
+    'showLessonSources showToast speakEnglish stripHtml syncPracticeReadingDesk'
+});
 // [分片→app.js] 试卷练习：客观题组卷、章节范围、组卷预览、计时、标记检查与结果｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ExamPaper {
   objectiveQuestion(q) {
-    if (!q || !Array.isArray(q.options) || q.options.length<2 ||
-        !['single','multiple','judge','indefinite'].includes(q.type || 'single')) return false;
-    const answer=this.resolveCanonicalAnswerKeys(q);
-    return !!answer && [...answer].every(key=>q.options.some(o=>o?.key===key && String(o.text||'').trim()));
+    const answer = (q && Array.isArray(q.options) && q.options.length >= 2) ? this.resolveCanonicalAnswerKeys(q) : '';
+    return QuizDomainServices.examPaper.isObjectiveQuestion(q, answer);
   }
 
   paperChapters() {
@@ -23768,22 +25827,7 @@ class QuizApp {
   }
 
   cleanPaper(raw, ids) {
-    if (!raw || typeof raw!=='object') return null;
-    const text=(s,max=120)=>typeof s==='string'?s.slice(0,max):'';
-    const valid=new Set(ids.map(String));
-    const p={id:text(raw.id,64),shape:text(raw.shape,10000),revision:text(raw.revision),source:text(raw.source),
-      shuffle:raw.shuffle===true,estimate:Number.isFinite(raw.estimate)&&raw.estimate>=0&&raw.estimate<=100?raw.estimate:null,
-      estimatedAt:Number.isSafeInteger(raw.estimatedAt)?raw.estimatedAt:0,overlap:Math.min(100,Math.max(0,Number(raw.overlap)||0)),
-      marks:[...new Set((Array.isArray(raw.marks)?raw.marks:[]).filter(id=>valid.has(id)))],
-      keys:Object.create(null),times:Object.create(null),changes:Object.create(null),orders:Object.create(null)};
-    for (const id of valid) {
-      const keys=value=>typeof value==='string' && /^[A-Z]{1,26}$/.test(value)?value:'';
-      if (keys(raw.keys?.[id])) p.keys[id]=raw.keys[id];
-      if (keys(raw.orders?.[id])) p.orders[id]=raw.orders[id];
-      if (Number.isFinite(raw.times?.[id])) p.times[id]=Math.min(86400000,Math.max(0,raw.times[id]));
-      if (Array.isArray(raw.changes?.[id])) p.changes[id]=raw.changes[id].slice(0,500).map(keys);
-    }
-    return p;
+    return QuizDomainServices.examPaper.cleanPaper(raw, ids);
   }
 
   restorePaperOrder(s) {
@@ -23848,7 +25892,7 @@ class QuizApp {
 
   rememberExamChoice(s,q,choice) {
     if (!s.paper) return;
-    const changes=s.paper.changes[q.id] ||= [];
+    const changes=s.paper.changes[q.id] || (s.paper.changes[q.id] = []);
     if (changes.at(-1)!==choice) changes.push(choice);
   }
 
@@ -23933,8 +25977,17 @@ class QuizApp {
     for (const {q,i,path} of changes) link(q,'第 '+(i+1)+' 题 · '+path);
     for (const [id,row] of chapterStats) this.studyElement(details,'p',(titles.get(id)||'未分章')+' · '+row.c+'/'+row.n+' · '+Math.round(100*row.c/row.n)+'%');
   }
-
+}, {
+  inputs: '_studyBlurred _tool dom examConfig examSelectedChapters examSession optionShuffle userAnswersMap',
+  state: '_paperValues',
+  elements: 'examSheetOverlay',
+  services: 'closeExamSheet computeBankFsrsPlan examNavigate exitExam getCurrentBank getExamHistory' + ' ' +
+    'getQuestionDisplayView getQuestionWrongCount isExamAnswerCorrect isMultipleQuestion' + ' ' +
+    'jumpToExamReviewQuestion newStudyId recordStudyAttempt resolveCanonicalAnswerKeys runHook' + ' ' +
+    'saveExamDraft saveLearningBook showToast shuffleArray splitQuota startPracticeRound studyElement'
+});
 // [分片→app.js] 生词数据读写、SRS 到期与复习队列、标签/星级、拼写校验、例句与增强信息｜只改分片；改完 npm run build:app
+QuizFeatures.define(class VocabData {
   // ================= 📖 轮机英语生词本数据管理 =================
   loadUserVocab() {
     try {
@@ -24512,8 +26565,16 @@ class QuizApp {
       this.saveUserVocab();
     }
   }
-
+}, {
+  inputs: 'currentBankId dom vocabActiveTab vocabSelected',
+  state: '_bankExampleBankId _bankExampleIndex _vocabWordFreq _vocabWordFreqBankId _vocabWordSet' + ' ' +
+    '_vocabWordSetLen _vocabWordSetRef userVocabList vocabRecitePos vocabReciteQueue',
+  elements: 'drawerVocabBadge headerVocabBadge vocabMyCount vocabTotalPill',
+  services: 'emit getCurrentBank lookupDictEntry mergeWordContexts normalizeDictText renderVocabCardView' + ' ' +
+    'renderVocabListView showToast wordContext'
+});
 // [分片→app.js] 生词本弹窗、页签切换、卡片视图与列表视图｜只改分片；改完 npm run build:app
+QuizFeatures.define(class VocabModalViews {
   // ================= 📖 轮机英语生词本弹窗与多视图交互 =================
   openVocabModal() {
     const __vb = this.getCurrentBank();
@@ -25188,13 +27249,27 @@ class QuizApp {
     this.syncSpeakButtons();
     this.renderVocabSelectBar();
   }
-
+}, {
+  inputs: 'dom userVocabList vocabFilter vocabReciteQueue vocabSelected vocabSort vocabTagFilter',
+  state: '_vocabTestSpeakTimer vocabActiveTab vocabCardRevealed vocabCardSpeakWord vocabRecitePos' + ' ' +
+    'vocabSelectMode vocabTest',
+  elements: 'vocabCardBox vocabListContainer vocabModalOverlay vocabSearchInput vocabTabCardBtn vocabTabListBtn' + ' ' +
+    'vocabTabTestBtn vocabViewCard vocabViewList vocabViewTest',
+  services: 'addWordToVocab composeDictMeaning cycleVocabStars emit escapeHtml findBankExample findVocabItem' + ' ' +
+    'getCurrentBank getCurrentBankAnswers getCurrentQuestion getVocabDueCount getVocabEnrichment' + ' ' +
+    'getVocabWordFreq isVocabDue isWordInVocab lookupDictEntry lookupMarineDict normalizeDictText' + ' ' +
+    'openAddWordDialog openVocabTagPicker openWordSources refreshVocabReciteQueue' + ' ' +
+    'removeVocabWordsWithUndo renderAnalysisDetails renderVocabSelectBar renderVocabTagChipRow' + ' ' +
+    'renderVocabTestView runHook saveUserVocab scheduleVocabReview showConfirm showToast speakEnglish' + ' ' +
+    'stopSpeaking syncSpeakButtons toggleWordMastered'
+});
 // [分片→app.js] 生词标签芯片行、多选批量操作、标签选择器、自测模式、添加自定义词｜只改分片；改完 npm run build:app
+QuizFeatures.define(class VocabTagsSelectTest {
   // 标签筛选行：全部 / 顽固词 / 系统标签 + 用户自定义标签
   renderVocabTagChipRow() {
     const row = this.dom.vocabTagChipRow;
     if (!row) return;
-    const tags = new Set(QuizApp.VOCAB_TAG_PRESETS);
+    const tags = new Set(this.$static.VOCAB_TAG_PRESETS);
     (this.userVocabList || []).forEach(item => (item.tags || []).forEach(t => tags.add(t)));
     const weakCount = (this.userVocabList || []).filter(item => ((item.srs && item.srs.lapses) || 0) >= 2).length;
     const chip = (value, label, extraCls) => {
@@ -25292,7 +27367,7 @@ class QuizApp {
 
     // 候选标签 = 系统预设 + 全库已用标签；初始勾选 = 目标词标签的并集
     const candidates = [];
-    QuizApp.VOCAB_TAG_PRESETS.forEach(t => { if (!candidates.includes(t)) candidates.push(t); });
+    this.$static.VOCAB_TAG_PRESETS.forEach(t => { if (!candidates.includes(t)) candidates.push(t); });
     (this.userVocabList || []).forEach(item => (item.tags || []).forEach(t => {
       if (!candidates.includes(t)) candidates.push(t);
     }));
@@ -25741,13 +27816,20 @@ class QuizApp {
     this.showToast(`成功添加生词: ${word}`);
     this.switchVocabTab(this.vocabActiveTab || 'list');
   }
-
+}, {
+  published: '_vocabTestSpeakTimer',
+  inputs: 'dom speaking speakingVia userVocabList vocabActiveTab vocabSelected vocabTagFilter',
+  state: '_tagPickerWords _vocabTestSpeakTimer addWordAutoMeaning vocabSelectMode vocabTest',
+  elements: 'addWordDialog inputMeaning inputWord vocabModalOverlay vocabTagChipRow vocabTagDialog vocabTagInput' + ' ' +
+    'vocabTagList vocabTagSubtitle vocabTestBox',
+  services: 'addWordToVocab applyVocabReview checkVocabSpelling composeDictMeaning emit escapeHtml' + ' ' +
+    'findBankExample findVocabItem getVocabEnrichment isWordInVocab lookupDictEntry normalizeDictText' + ' ' +
+    'removeVocabWordsWithUndo renderVocabCardView renderVocabListView saveUserVocab scheduleVocabReview' + ' ' +
+    'setVocabTags showToast speakEnglish speakEnglishQueue stopSpeaking switchVocabTab vocabReviewRank',
+  statics: 'VOCAB_TAG_PRESETS'
+});
 // [分片→app.js] 题单数据的读取与保存（题单由 AI 诊断创建，没有手动管理入口）｜只改分片；改完 npm run build:app
-// ==========================================================================
-  // 阶段三核心实现：自主题单、隐形考官抽测、一键精致错题卡
-  // ==========================================================================
-
-  // ---------- 1. 🎵 自定义题单 (Playlists) ----------
+QuizFeatures.define(class Playlists {
   getBankPlaylists(bankId = this.currentBankId) {
     if (!bankId) return [];
     if (!this.userPlaylistsMap) this.userPlaylistsMap = {};
@@ -25780,12 +27862,17 @@ class QuizApp {
     }
     userStoreBridge.write(`playlists:${bankId}`, this.userPlaylistsMap[bankId] || [], `quiz_playlists_v1_${bankId}`);
   }
-
+}, {
+  inputs: 'currentBankId',
+  state: '_savePlaylistsTimers userPlaylistsMap',
+  services: 'loadBankData'
+});
 // [分片→app.js] 学习档案与学习状态：记录合并、错因、尝试提交与评分、复习卡恢复｜只改分片；改完 npm run build:app
+QuizFeatures.define(class LearningHistory {
   // A summary can be deleted by Redo. Attempts live separately and are never
   // inferred from an older summary. A clear watermark survives a two-way merge.
   learningBook(bankId = this.currentBankId) {
-    this._books ||= new Map();
+    this._books || (this._books = new Map());
     const key = String(bankId);
     if (!this._books.has(key)) {
       const raw = userStoreBridge.read('learning:' + key, 'quiz_learning_v1_' + key, null);
@@ -25913,7 +28000,7 @@ class QuizApp {
   clearWrongEntries(ids) {
     const bankId = this.currentBankId;
     const book = this.learningBook(bankId);
-    const cleared = book.wrongCleared ||= Object.create(null);
+    const cleared = book.wrongCleared || (book.wrongCleared = Object.create(null));
     const answers = this.getCurrentBankAnswers();
     const counts = this.getCurrentBankWrongCounts();
     const causes = this.getCurrentBankCauses();
@@ -25969,7 +28056,7 @@ class QuizApp {
             pending = 0;
           } else if (a.assistance === 'hint') status = '借助提示答对';
           else if (a.assistance !== 'unknown') {
-            pending ||= a.answeredAt;
+            pending || (pending = a.answeredAt);
             status = '待验证';
           }
         } else if (!wrong) status = independent ? '独立答对' : a.assistance === 'hint' ? '借助提示答对' : '待观察';
@@ -25985,7 +28072,7 @@ class QuizApp {
   recordStudyAttempt(q, selected, isCorrect, mode, opts = {}) {
     const bankId = opts.bankId || this.currentBankId;
     const book = this.learningBook(bankId);
-    const list = book.history[q.id] ||= [];
+    const list = book.history[q.id] || (book.history[q.id] = []);
     const attemptId = opts.attemptId || this.newStudyId();
     if (opts.attemptId && list.some(a => a.attemptId === attemptId)) return;
     const prev = list.at(-1);
@@ -26062,26 +28149,28 @@ class QuizApp {
     }
     if (repaired) this.saveBankFsrs(bankId);
   }
-
+}, {
+  published: '_wrongRound',
+  inputs: '_practiceContext currentBankId currentList examPlanConfig filterMode userFsrsMap',
+  state: '_books _wrongRound',
+  services: '_clearBankSaveTimer _scheduleBankSaveTimer activePracticeRound cleanLesson flushSaveBankAnswers' + ' ' +
+    'flushSaveBankCauses flushSaveBankWrongCounts getCurrentBank getCurrentBankAnswers' + ' ' +
+    'getCurrentBankCauses getCurrentBankWrongCounts getFsrsCard getQuestionDisplayView lessonRecord' + ' ' +
+    'markSyncDirty mergeMaterials normalizeAnswerKeys recordFsrsReview resolveCanonicalAnswerKeys' + ' ' +
+    'sanitizeBackupFsrs saveBankFsrs showToast stripHtml validPlanDate'
+});
 // [分片→app.js] 每日计划候选题的计算：日期校验、作答速度、复习阶段、学习偏好保存、时间配额拆分｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StudyPlan {
   validPlanDate(value) {
-    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value) || value.startsWith('0000')) return false;
-    const d = new Date(value+'T12:00:00Z');
-    return Number.isFinite(+d) && d.toISOString().startsWith(value);
+    return QuizDomainServices.studyPlan.validPlanDate(value);
   }
 
   studySpeed(bankId = this.currentBankId) {
-    const values = Object.values(this.learningBook(bankId).history).flat()
-      .filter(a=>a.mode==='practice' && a.assistance==='none' && a.durationMs>=1000 && a.durationMs<=300000)
-      .sort((a,b)=>b.answeredAt-a.answeredAt).slice(0,40).map(a=>a.durationMs).sort((a,b)=>a-b);
-    const n=values.length;
-    return { count:n, ms:n<3 ? 0 : (values[Math.floor(n/2)]+values[Math.floor((n-1)/2)])/2 };
+    return QuizDomainServices.studyPlan.computeStudySpeed(this.learningBook(bankId).history);
   }
 
   planStage(bankId, today, prefs=this.learningBook(bankId).prefs) {
-    if (prefs.stage && prefs.stage !== 'auto') return prefs.stage;
-    const days=(Date.parse(prefs.date || this.examPlanConfig?.examDate)-Date.parse(today))/86400000;
-    return days>=0 && days<=1 ? 'short' : days>1 && days<=7 ? 'weak' : 'cover';
+    return QuizDomainServices.studyPlan.resolvePlanStage(today, prefs, this.examPlanConfig?.examDate);
   }
 
   studyCandidates(bank, today, target, prefs=this.learningBook(bank.id).prefs) {
@@ -26124,13 +28213,7 @@ class QuizApp {
   }
 
   cleanPlanMeta(raw,ids) {
-    const reasons=Object.create(null);
-    for (const id of ids) {
-      const values=raw.reasons?.[id];
-      if (Array.isArray(values)) reasons[id]=[...new Set(values.filter(v=>['revision','carry','due','wrong','fuzzy','fresh','other'].includes(v)))];
-    }
-    return { reasons, minutes:[5,15,30].includes(raw.minutes)?raw.minutes:0,
-      stage:['weak','short','cover'].includes(raw.stage)?raw.stage:'cover' };
+    return QuizDomainServices.studyPlan.cleanPlanMeta(raw, ids);
   }
 
   saveStudyPrefs(changes) {
@@ -26141,16 +28224,14 @@ class QuizApp {
   }
 
   splitQuota(total,weights) {
-    const sum=weights.reduce((s,n)=>s+n,0);
-    if (!sum) return weights.map(()=>0);
-    const exact=weights.map(n=>total*n/sum);
-    const result=exact.map(Math.floor);
-    const order=exact.map((n,i)=>({i,f:n-result[i]})).sort((a,b)=>b.f-a.f || a.i-b.i);
-    for (const row of order.slice(0,total-result.reduce((s,n)=>s+n,0))) result[row.i]++;
-    return result;
+    return QuizDomainServices.studyPlan.splitQuota(total, weights);
   }
-
+}, {
+  inputs: 'currentBankId examPlanConfig userAnswersMap wrongCountsMap',
+  services: 'getBankFsrsMap getDailyTaskTarget learningBook learningState saveLearningBook'
+});
 // [分片→app.js] 学习工具：计时学习、学习历史面板、提示与反馈｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StudyTools {
   initStudyTools() {
     this._tool('study-reveal').onclick=()=>{
       if (this._practiceContext) this._practiceContext.revealed=true;
@@ -26261,8 +28342,19 @@ class QuizApp {
       this.setFilter('all',{fresh:true});
     });
   }
-
+}, {
+  published: '_practiceContext _recallHidden',
+  inputs: '_practiceOptionOrderCache _recall _returningVisit _tool _wrongRound currentBankId currentList dom' + ' ' +
+    'examSession isReciteMode',
+  state: '_practiceContext _practiceRound _recallHidden currentChapterId currentPlaylistId currentSectionId' + ' ' +
+    'filterMode revealedRecordsMap sessionRetriedMap',
+  elements: 'appToast optionsList submitBtnWrap',
+  services: 'applyScopeAndRender clearStealthState endPracticeRound getCurrentBank getCurrentBankAnswers' + ' ' +
+    'getCurrentQuestion isQuestionRecordHidden objectiveQuestion openPracticeDialog setFilter studyCauses' + ' ' +
+    'syncPracticeTools toggleReciteMode trackExamTime'
+});
 // [分片→app.js] 题库修订：修订角标与详情、修订后成绩、修订中心与问题上报｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BankRevision {
   renderRevisionBadge(q) {
     const el=document.getElementById('revision-badge');
     if (!el) return;
@@ -26327,7 +28419,8 @@ class QuizApp {
     add('p','待核 '+pending+' 题 · 可用于模考 '+bank.questions.filter(q=>q.meta?.reviewStatus!=='pending' && this.objectiveQuestion(q)).length+' 题');
     const body=add('section');
     this.revisionDetails(body,plan.changes);
-    if (!old.stableBankId) {
+    if (bank.documentDraft) add('p','按本机原题 ID 保留记录。全新题目请用新增题。');
+    else if (!old.stableBankId) {
       add('p','旧库无稳定标识。确认后只沿用题干、选项及图片唯一匹配的记录。');
       add('button','来源不同，另存独立副本',()=>dialog.close('copy'));
     }
@@ -26460,7 +28553,16 @@ class QuizApp {
       this.showToast('已保存，可在校订页统一导出');
     });
   }
+}, {
+  inputs: '_tool currentBankId dom userAnswersMap userFavoritesMap userNotesMap',
+  elements: 'appToast',
+  services: 'downloadTextFile getCurrentBank getCurrentBankAnswers getCurrentQuestion getQuestionNote' + ' ' +
+    'learningBook learningState lessonSource loadBankData markStudyHint normalizeAnswerKeys' + ' ' +
+    'objectiveQuestion resolveCanonicalAnswerKeys showConfirm showToast startPracticeRound studyElement' + ' ' +
+    'studyPanel'
+});
 // [分片→app.js] 语言课辅导：开关与记录、朗读、汉译、课内练习模式与听写｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Language {
   // Per display assistance is captured once, at submission. It is never inferred from a grade.
   lessonEnabled(key) {
     return safeStorage.get('quiz_lesson_'+key)!=='off';
@@ -26501,7 +28603,7 @@ class QuizApp {
     const c=this._practiceContext;
     if (!c) return {};
     if (!c.lesson) {
-      this._pendingLessons ||= new WeakMap();
+      this._pendingLessons || (this._pendingLessons = new WeakMap());
       c.lesson=this._pendingLessons.get(c.q)||{mode:this._languageMode||'solo',plays:0,level:0,translated:false,read:false};
       if (c.q) this._pendingLessons.set(c.q,c.lesson);
       if (c.lesson.translated || c.lesson.word || c.lesson.level || c.lesson.dictation) c.hint=true;
@@ -26741,8 +28843,18 @@ class QuizApp {
     });
     play();
   }
-
+}, {
+  published: '_lessonSpeech _listenCovered _pendingLessons',
+  inputs: '_practiceContext _recallHidden _tool dom examSession isReciteMode',
+  state: '_languageMode _lessonSpeech _lessonSpeechProgress _listenCovered _pendingLessons',
+  elements: 'optionsList questionTitle submitBtnWrap',
+  services: 'getCurrentBank getCurrentBankAnswers getCurrentQuestion getQuestionDisplayView getStemTranslation' + ' ' +
+    'isQuestionRecordHidden learningBook markStudyHint objectiveQuestion openDiagram renderLessonCassette' + ' ' +
+    'showToast speakEnglish speakEnglishQueue startPracticeRound stopSpeaking stripHtml studyElement' + ' ' +
+    'studyPanel'
+});
 // [分片→app.js] 图解：坐标换算、校验与图解弹层｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Diagram {
   // Coordinates are relative to actual pixels. The transformed layer has the image's exact bounds.
   diagramPoint(rect,angle,x,y) {
     const u=(x-rect.left)/rect.width,v=(y-rect.top)/rect.height;
@@ -26871,8 +28983,14 @@ class QuizApp {
     }
     return remaining.some(p=>p.length===sequence.length)?0:sequence.length+1;
   }
-
+}, {
+  inputs: 'dom examSession',
+  elements: 'questionTitle',
+  services: 'getCurrentBank getCurrentQuestion lessonEnabled markStudyHint openRevisionHub stopSpeaking' + ' ' +
+    'studyElement studyPanel'
+});
 // [分片→app.js] 课程资料：词语境与词源、讲解来源对照卡片、材料保存与合并、删除题库时的笔记存档｜只改分片；改完 npm run build:app
+QuizFeatures.define(class LessonLibrary {
   wordContext(q,word,meaning) {
     const bank=this.getCurrentBank();
     const sentence=this.stripHtml(this.readingText(q));
@@ -27041,8 +29159,13 @@ class QuizApp {
       if (stale && !this.examSession) this.studyElement(d,'button','保留原文，重新讲解',()=>window.AIAssistant?.onEntryClick());
     }
   }
-
+}, {
+  inputs: '_tool banks currentBankId examSession userAnswersMap wrongCountsMap',
+  services: 'getCurrentBank learningBook loadBankData markStudyHint newStudyId readVocabListForBackup readingText' + ' ' +
+    'saveLearningBook saveUserVocab showToast stripHtml studyElement studyPanel visitBankQuestion'
+});
 // [分片→app.js] 结束学习工具会话时的清理：停止朗读、中止 AI 讲解、收起学习面板｜只改分片；改完 npm run build:app
+QuizFeatures.define(class LessonCoach {
   endLessonSession() {
     this._lessonSpeech=null;
     this._lessonBatch=null;
@@ -27052,8 +29175,12 @@ class QuizApp {
     if (document.getElementById('ai-note-picker-modal')?.classList?.contains('open')) window.AIUI?.closeNotePickerModal?.();
     this._tool?.('study-modal')?.classList?.remove('open');
   }
-
-// [分片→app.js] FSRS-4.5 记忆调度、考期计划、隐形考官抽测、错题卡导出；QuizApp 类在此收尾并挂到 window｜只改分片；改完 npm run build:app
+}, {
+  inputs: '_tool',
+  state: '_lessonBatch _lessonSpeech'
+});
+// [分片→app.js] FSRS-4.5 记忆调度、考期计划、隐形考官抽测、错题卡导出｜只改分片；改完 npm run build:app
+QuizFeatures.define(class FsrsExamPlanner {
   // ================= 🧠 T3: FSRS-4.5 记忆调度与考期倒计时 =================
   loadExamPlanConfig() {
     const raw = safeStorage.getJSON('quiz_exam_plan_v1', null);
@@ -27150,28 +29277,7 @@ class QuizApp {
   }
 
   sanitizeBackupFsrs(obj) {
-    const out = {};
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
-    const fin = (v, min, max, def = 0) => {
-      const n = Number(v);
-      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
-    };
-    Object.keys(obj).forEach(qid => {
-      const c = obj[qid];
-      if (!c || typeof c !== 'object') return;
-      out[qid] = {
-        state: (c.state === 'learning' || c.state === 'review' || c.state === 'relearning') ? c.state : 'new',
-        stability: fin(c.stability, 0, 36500, 0),
-        difficulty: fin(c.difficulty, 0, 10, 0),
-        elapsedDays: fin(c.elapsedDays, 0, 36500, 0),
-        scheduledDays: fin(c.scheduledDays, 0, 36500, 0),
-        reps: Math.floor(fin(c.reps, 0, 1000000, 0)),
-        lapses: Math.floor(fin(c.lapses, 0, 1000000, 0)),
-        due: fin(c.due, 0, Number.MAX_SAFE_INTEGER, 0),
-        lastReview: fin(c.lastReview, 0, Number.MAX_SAFE_INTEGER, 0)
-      };
-    });
-    return out;
+    return QuizDomainServices.fsrsPlanner.sanitizeBackupFsrs(obj);
   }
 
   getBankExamDate(bankId = this.currentBankId) {
@@ -27182,68 +29288,29 @@ class QuizApp {
     const bank = (this.banks && this.banks.find(b => String(b.id) === String(bankId))) || this.getCurrentBank();
     if (!bank || !window.FSRSEngine || typeof window.FSRSEngine.planExamStudy !== 'function') return null;
     if (typeof this.loadBankData === 'function') this.loadBankData(bank.id);
-    const total = this.getBankQuestionCount(bank);
-    const answers = (this.userAnswersMap && this.userAnswersMap[bank.id]) || {};
-    const fsrsMap = this.getBankFsrsMap(bank.id);
-    const now = Date.now();
-    let answered = 0, correct = 0, mastered = 0, due = 0, wrong = 0;
-    const cards = [];
-    // Question updates can remove IDs while preserving their historical data.
-    // Metadata-only banks cannot be checked until their questions are hydrated.
-    const validIds = bank._lazyStub ? null : new Set((bank.questions || []).map(q => String(q.id)));
-    Object.keys(answers).forEach(qid => {
-      if (validIds && !validIds.has(qid)) return;
-      const r = answers[qid];
-      if (r && r.answered) {
-        answered++;
-        if (r.isCorrect) {
-          correct++;
-          mastered++;
-        } else {
-          wrong++;
-        }
-      }
-    });
-    Object.keys(fsrsMap).forEach(qid => {
-      if (validIds && !validIds.has(qid)) return;
-      const c = fsrsMap[qid];
-      if (c && c.lastReview > 0) {
-        cards.push(c);
-        if (c.due > 0 && c.due <= now) due++;
-      }
-    });
-    const recentAcc = answered > 0 ? (correct / answered) : 0.72;
-    return window.FSRSEngine.planExamStudy({
-      totalQuestions: total,
-      answeredCount: answered,
-      masteredCount: mastered,
-      dueCount: due,
-      wrongCount: wrong,
+    const planInput = QuizDomainServices.fsrsPlanner.buildFsrsPlanInput({
+      bank,
+      totalQuestions: this.getBankQuestionCount(bank),
+      answers: (this.userAnswersMap && this.userAnswersMap[bank.id]) || {},
+      fsrsMap: this.getBankFsrsMap(bank.id),
       examDate: this.getBankExamDate(bank.id),
-      recentAccuracy: recentAcc,
-      fsrsCards: cards,
-      now
+      now: Date.now()
     });
+    return window.FSRSEngine.planExamStudy(planInput);
   }
 
   // ---------- 3. 🕵️ “隐形考官”智能抽测 (Stealth Exam) ----------
   pickStealthExamQuestion() {
     const bank = this.getCurrentBank();
     if (!bank || !bank.questions || bank.questions.length < 5) return null;
-    const answers = this.getCurrentBankAnswers();
     const curQ = this.getCurrentQuestion();
-
-    // 候选池：历史答对且置信度为 mastered 或 answered 的题目
-    const candidates = bank.questions.filter(q => {
-      if (curQ && String(q.id) === String(curQ.id)) return false;
-      const ans = answers[q.id];
-      const isGood = (ans && ans.answered && ans.isCorrect);
-      return isGood;
-    });
-
+    const candidates = QuizDomainServices.fsrsPlanner.pickStealthExamCandidates(
+      bank.questions,
+      this.getCurrentBankAnswers(),
+      curQ ? curQ.id : null
+    );
     if (candidates.length === 0) return null;
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    return picked;
+    return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
   triggerStealthExamIfDue() {
@@ -27591,7 +29658,7 @@ class QuizApp {
     // 6. 底部格言与时间戳
     ctx.fillStyle = '#64748b';
     ctx.font = '16px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('把每一次做错，都变成考场上不丢的每一分 · QuizShell 刷题壳', padding, curY + 24);
+    ctx.fillText('把每一次做错，都变成考场上不丢的每一分 · ' + (globalThis.__BRAND_CONFIG__?.appFullTitle || '刷题壳') + ' QuizShell', padding, curY + 24);
 
     const timeStr = new Date().toLocaleDateString();
     ctx.fillText(timeStr, W - padding - ctx.measureText(timeStr).width, curY + 24);
@@ -27687,17 +29754,26 @@ class QuizApp {
       this.showToast('请直接点击“保存图片”');
     }
   }
-}
-
-// 确保 QuizApp 在全局作用域可用（防止加壳后闭包隔离导致外部 new QuizApp 报错）
+}, {
+  inputs: 'banks currentBankId currentIndex dom examSession isReciteMode stealthExamEnabled stealthExamInterval' + ' ' +
+    'userAnswersMap userCausesMap',
+  state: '_activeStealthQuestion _saveFsrsTimers _stealthStreak _stealthToastTimer _viewingStealthQuestion' + ' ' +
+    'examPlanConfig userFsrsMap',
+  elements: 'wrongCardCanvas wrongCardLoading wrongCardModal',
+  services: 'activePracticeRound escapeHtml extractAnswerKeySet getBankQuestionCount getCurrentBank' + ' ' +
+    'getCurrentBankAnswers getCurrentQuestion getQuestionCause getQuestionDisplayView learningBook' + ' ' +
+    'loadBankData markSyncDirty renderStatsScreen resolveCanonicalAnswerKeys setQuestionCause showToast'
+});
+// [分片→app.js] 启动前一次性装配并公开插件入口｜只改分片；改完 npm run build:app
+QuizFeatures.define(AnswerRules);
+QuizFeatures.install(QuizApp);
 window.QuizApp = QuizApp;
-
 // [分片→app.js] 启动自引导：禁用右键与调试快捷键、等实例就绪后 bootQuizApp｜只改分片；改完 npm run build:app
 // ================= 🛡️ 安全防护与动态解密自洽引导 =================
 // 1. 禁用右键菜单与开发者调试快捷键
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'F12' || 
+  if (e.key === 'F12' ||
       (e.ctrlKey && e.shiftKey && (e.key === 'I' || e.key === 'i' || e.key === 'J' || e.key === 'j' || e.key === 'C' || e.key === 'c')) ||
       (e.ctrlKey && (e.key === 'U' || e.key === 'u' || e.key === 'S' || e.key === 's'))) {
     e.preventDefault();

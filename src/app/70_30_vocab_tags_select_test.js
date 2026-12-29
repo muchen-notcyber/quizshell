@@ -1,9 +1,10 @@
 // [分片→app.js] 生词标签芯片行、多选批量操作、标签选择器、自测模式、添加自定义词｜只改分片；改完 npm run build:app
+QuizFeatures.define(class VocabTagsSelectTest {
   // 标签筛选行：全部 / 顽固词 / 系统标签 + 用户自定义标签
   renderVocabTagChipRow() {
     const row = this.dom.vocabTagChipRow;
     if (!row) return;
-    const tags = new Set(QuizApp.VOCAB_TAG_PRESETS);
+    const tags = new Set(this.$static.VOCAB_TAG_PRESETS);
     (this.userVocabList || []).forEach(item => (item.tags || []).forEach(t => tags.add(t)));
     const weakCount = (this.userVocabList || []).filter(item => ((item.srs && item.srs.lapses) || 0) >= 2).length;
     const chip = (value, label, extraCls) => {
@@ -101,7 +102,7 @@
 
     // 候选标签 = 系统预设 + 全库已用标签；初始勾选 = 目标词标签的并集
     const candidates = [];
-    QuizApp.VOCAB_TAG_PRESETS.forEach(t => { if (!candidates.includes(t)) candidates.push(t); });
+    this.$static.VOCAB_TAG_PRESETS.forEach(t => { if (!candidates.includes(t)) candidates.push(t); });
     (this.userVocabList || []).forEach(item => (item.tags || []).forEach(t => {
       if (!candidates.includes(t)) candidates.push(t);
     }));
@@ -550,4 +551,15 @@
     this.showToast(`成功添加生词: ${word}`);
     this.switchVocabTab(this.vocabActiveTab || 'list');
   }
-
+}, {
+  published: '_vocabTestSpeakTimer',
+  inputs: 'dom speaking speakingVia userVocabList vocabActiveTab vocabSelected vocabTagFilter',
+  state: '_tagPickerWords _vocabTestSpeakTimer addWordAutoMeaning vocabSelectMode vocabTest',
+  elements: 'addWordDialog inputMeaning inputWord vocabModalOverlay vocabTagChipRow vocabTagDialog vocabTagInput' + ' ' +
+    'vocabTagList vocabTagSubtitle vocabTestBox',
+  services: 'addWordToVocab applyVocabReview checkVocabSpelling composeDictMeaning emit escapeHtml' + ' ' +
+    'findBankExample findVocabItem getVocabEnrichment isWordInVocab lookupDictEntry normalizeDictText' + ' ' +
+    'removeVocabWordsWithUndo renderVocabCardView renderVocabListView saveUserVocab scheduleVocabReview' + ' ' +
+    'setVocabTags showToast speakEnglish speakEnglishQueue stopSpeaking switchVocabTab vocabReviewRank',
+  statics: 'VOCAB_TAG_PRESETS'
+});

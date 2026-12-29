@@ -1,4 +1,5 @@
 // [分片→app.js] 章节盲区统计、每日打卡与连续天数、笔记存取、题库显示名、initDOMElements｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StatsAndDom {
   // ================= 章节盲区统计：未作答比例，用于章节列表的盲区徽标 =================
 
   calcChapterBlindspotStats(bank, chId) {
@@ -36,40 +37,19 @@
   }
 
   getCurrentBankAnswers() {
-    const bid = this.currentBankId;
     if (!this.userAnswersMap) this.userAnswersMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.userAnswersMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.userAnswersMap, bid)) {
-        this.userAnswersMap[bid] = {};
-      }
-    }
-    return this.userAnswersMap[bid];
+    return bankRecord(() => this.userAnswersMap, this.currentBankId, id => this.loadBankData(id));
   }
 
   getCurrentBankFavorites() {
-    const bid = this.currentBankId;
     if (!this.userFavoritesMap) this.userFavoritesMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.userFavoritesMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.userFavoritesMap, bid)) {
-        this.userFavoritesMap[bid] = {};
-      }
-    }
-    return this.userFavoritesMap[bid];
+    return bankRecord(() => this.userFavoritesMap, this.currentBankId, id => this.loadBankData(id));
   }
 
   // ================= 📝 题目笔记数据 =================
   getCurrentBankNotes(bankId = this.currentBankId) {
-    const bid = bankId;
     if (!this.userNotesMap) this.userNotesMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.userNotesMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.userNotesMap, bid)) {
-        this.userNotesMap[bid] = {};
-      }
-    }
-    return this.userNotesMap[bid];
+    return bankRecord(() => this.userNotesMap, bankId, id => this.loadBankData(id));
   }
 
   getQuestionNote(qId) {
@@ -114,8 +94,11 @@
     return 30;
   }
 
-  saveDailyGoal() {
+  saveDailyGoal(updatedAt = Math.max(Date.now(), (this.dailyGoalUpdatedAt || 0) + 1)) {
+    this.dailyGoalUpdatedAt = updatedAt;
     safeStorage.set('quiz_daily_goal_v1', String(this.dailyGoal));
+    safeStorage.set('quiz_daily_goal_updated_at_v1', String(updatedAt));
+    this.markSyncDirty?.(null, 'dailyGoal');
   }
 
   // 每次平时作答判分后调用（模考作答不走此处，避免与模考成绩重复计量）
@@ -127,19 +110,7 @@
         Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
       this._dailyStatsSource = 'session-' + uuid;
     }
-    let rec = this.dailyStatsMap[key];
-    if (!rec?.sources) {
-      const legacy = this.sanitizeDailyStatCounts(rec);
-      rec = this.dailyStatsMap[key] = { ...legacy, legacy, sources: Object.create(null) };
-    }
-    const source = this._dailyStatsSource;
-    const counts = rec.sources[source] || (rec.sources[source] = { a: 0, c: 0 });
-    counts.a += 1;
-    rec.a += 1;
-    if (isCorrect) {
-      counts.c += 1;
-      rec.c += 1;
-    }
+    DailyLearningStats.record(this.dailyStatsMap, key, this._dailyStatsSource, isCorrect);
     this.saveDailyStats();
     if (typeof this.noteAnswerForBackupGuard === 'function') this.noteAnswerForBackupGuard();
   }
@@ -162,91 +133,19 @@
 
   // 连续打卡天数：口径 A —— 设为目标时当日达标(a >= goal)计入，关闭目标时当日有做题(a > 0)计入；今天未达标则从昨天起算
   calcStreak() {
-    const map = this.dailyStatsMap || {};
-    const goal = Number(this.dailyGoal) || 0;
-    const keyOf = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-    const has = (k) => {
-      const r = map[k];
-      if (!r || !(r.a > 0)) return false;
-      return goal > 0 ? r.a >= goal : true;
-    };
-    const cur = new Date();
-    if (!has(keyOf(cur))) cur.setDate(cur.getDate() - 1);
-    let streak = 0;
-    while (has(keyOf(cur)) && streak < 3650) {
-      streak++;
-      cur.setDate(cur.getDate() - 1);
-    }
-    return streak;
+    return DailyLearningStats.calcStreak(this.dailyStatsMap || {}, this.dailyGoal);
   }
 
   sanitizeDailyStatCounts(record, allowLegacyRemainder = false) {
-    const count = value => {
-      const number = Number(value);
-      return Number.isFinite(number) ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(number))) : 0;
-    };
-    const a = count(record?.a);
-    const c = count(record?.c);
-    return { a, c: allowLegacyRemainder ? c : Math.min(a, c) };
+    return DailyLearningStats.sanitizeDailyStatCounts(record, allowLegacyRemainder);
   }
 
   dailyStatWithSources(legacy, sources) {
-    const total = { ...legacy };
-    Object.values(sources).forEach(counts => {
-      total.a += counts.a;
-      total.c += counts.c;
-    });
-    return { ...this.sanitizeDailyStatCounts(total), legacy, sources };
+    return DailyLearningStats.dailyStatWithSources(legacy, sources);
   }
 
-  sanitizeDailyStats(obj) {
-    const out = {};
-    Object.keys(obj || {}).forEach(k => {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
-      const r = obj[k];
-      const sources = Object.create(null);
-      Object.keys(r?.sources || {}).forEach(id => {
-        if (!/^session-[a-z0-9-]{1,64}$/.test(id)) return;
-        const counts = this.sanitizeDailyStatCounts(r.sources[id]);
-        if (counts.a) sources[id] = counts;
-      });
-      const record = Object.keys(sources).length
-        ? this.dailyStatWithSources(this.sanitizeDailyStatCounts(r.legacy, true), sources)
-        : this.sanitizeDailyStatCounts(r);
-      if (record.a) out[k] = record;
-    });
-    return out;
-  }
-
-  mergeDailyStats(local, remote) {
-    const result = this.sanitizeDailyStats(local);
-    const maxCounts = (left, right) => ({ a: Math.max(left.a, right.a), c: Math.max(left.c, right.c) });
-    Object.entries(this.sanitizeDailyStats(remote)).forEach(([day, incoming]) => {
-      const current = result[day];
-      if (!current) {
-        result[day] = incoming;
-      } else if (current.sources && incoming.sources) {
-        const sources = current.sources;
-        Object.entries(incoming.sources).forEach(([id, counts]) => {
-          sources[id] = sources[id] ? maxCounts(sources[id], counts) : counts;
-        });
-        result[day] = this.dailyStatWithSources(maxCounts(current.legacy, incoming.legacy), sources);
-      } else if (current.sources || incoming.sources) {
-        const detail = current.sources ? current : incoming;
-        const aggregate = current.sources ? incoming : current;
-        // An old client may have received these answers already. Keep only
-        // the excess above the detailed total as unidentified history.
-        const legacy = {
-          a: detail.legacy.a + Math.max(0, aggregate.a - detail.a),
-          c: detail.legacy.c + Math.max(0, aggregate.c - detail.c)
-        };
-        result[day] = this.dailyStatWithSources(legacy, detail.sources);
-      } else {
-        result[day] = maxCounts(current, incoming);
-      }
-    });
-    return result;
-  }
+  sanitizeDailyStats(obj) { return DailyLearningStats.sanitizeDailyStats(obj); }
+  mergeDailyStats(local, remote) { return DailyLearningStats.mergeDailyStats(local, remote); }
 
   // 仅用于显示。保留来源中的版本、年度和教师名，未知结构不截断。
   getBankDisplayName(bank) {
@@ -351,7 +250,7 @@
       idxTag: document.getElementById('idx-tag'),
       practiceShortNumber: document.getElementById('practice-short-number'),
       compactProgressText: document.getElementById('compact-progress-text'),
-      // 阶段三：置信度、隐形考官、错题卡导出 DOM 节点
+      // 错题卡导出 DOM 节点
       questionCardExportBtn: document.getElementById('question-card-export-btn'),
       exportMistakeCardBtn: document.getElementById('export-mistake-card-btn'),
       wrongCardModal: document.getElementById('wrong-card-modal'),
@@ -625,3 +524,12 @@
   }
 
   // 事件绑定
+}, {
+  published: 'dom _saveDailyStatsTimer _dailyStatsSource',
+  inputs: 'banks dailyGoal dailyStatsMap',
+  state: 'dailyGoalUpdatedAt _dailyStatsSource _saveDailyStatsTimer currentBankId dom userAnswersMap userFavoritesMap' + ' ' +
+    'userNotesMap',
+  services: '_clearBankSaveTimer _scheduleBankSaveTimer initImageLightbox initPinnedImageDock loadBankData' + ' ' +
+    'markSyncDirty noteAnswerForBackupGuard updateOptionShuffleUI updateOrientationButton' + ' ' +
+    'updatePracticeShuffleUI updateReciteModeUI updateThemeButton'
+});

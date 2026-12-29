@@ -11,7 +11,7 @@ test('电脑端身临其境全屏沉浸与大字铺满专项测试', async (t) =
   const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
 
   await t.test('1. 顶栏去横条与无缝透气背景', () => {
-    assert(styleCss.includes('.app-header {\n    background: transparent !important;\n    backdrop-filter: none !important;\n    -webkit-backdrop-filter: none !important;\n    border-bottom: none !important;\n    box-shadow: none !important;'), '大屏下顶栏必须完全透明且无下边框与阴影，消除硬横条');
+    assert(/\.app-header\s*\{\s*background:\s*transparent\s*!important;\s*backdrop-filter:\s*none\s*!important;\s*-webkit-backdrop-filter:\s*none\s*!important;\s*border-bottom:\s*none\s*!important;\s*box-shadow:\s*none\s*!important/.test(styleCss), '大屏下顶栏必须完全透明且无下边框与阴影，消除硬横条');
   });
 
   await t.test('2. 身临其境全屏沉浸模式与 F11 快捷键', () => {
@@ -22,15 +22,15 @@ test('电脑端身临其境全屏沉浸与大字铺满专项测试', async (t) =
   });
 
   await t.test('3. 左栏黄金宽度占比提升与大屏容器扩展 (解决左侧空余与铺满)', () => {
-    assert(styleCss.includes('flex: 3.8 1 78% !important;\n    width: 78% !important;'), '大屏下左侧答题区未出解析时必须提升至 78% 黄金视野占比，彻底铺满');
-    assert(styleCss.includes('max-width: none !important;'), '大屏下刷题容器宽度必须扩展至 2400px 满幅，消除两侧巨大空白');
-    assert(styleCss.includes('.question-card:has(.analysis-panel.show) .card-main-col {\n    flex: 3.8 1 78% !important;\n    width: 78% !important;'), '出解析时左栏稳定保持 78% 宽视野比例');
+    assert(/flex:\s*3\.8 1 78%\s*!important;\s*width:\s*78%\s*!important/.test(styleCss), '大屏下左侧答题区未出解析时必须提升至 78% 黄金视野占比，彻底铺满');
+    assert(/max-width:\s*none\s*!important/.test(styleCss), '大屏下刷题容器宽度必须扩展至 2400px 满幅，消除两侧巨大空白');
+    assert(/\.question-card:has\(\.analysis-panel\.show\) \.card-main-col\s*\{\s*flex:\s*3\.8 1 78%\s*!important;\s*width:\s*78%\s*!important/.test(styleCss), '出解析时左栏稳定保持 78% 宽视野比例');
   });
 
   await t.test('4. 题目大字号与饱满排版 (解决字小与纵向空余问题)', () => {
-    assert(styleCss.includes('font-size: calc(1.72rem * var(--question-font-scale, 1.15)) !important;'), '题干字号必须大幅提升至 1.72rem 基础大字');
-    assert(styleCss.includes('font-size: calc(1.28rem * var(--option-font-scale, 1.15)) !important;'), '选项文本字号必须大幅提升至 1.28rem 饱满易读');
-    assert(styleCss.includes('min-height: calc(78px * var(--option-font-scale, 1.15)) !important;'), '选项卡片高度必须随字号联动加厚至 78px 以上');
+    assert(/font-size:\s*calc\(1\.72rem \* var\(--question-font-scale,\s*1\.15\)\)\s*!important/.test(styleCss), '题干字号必须大幅提升至 1.72rem 基础大字');
+    assert(/font-size:\s*calc\(1\.28rem \* var\(--option-font-scale,\s*1\.15\)\)\s*!important/.test(styleCss), '选项文本字号必须大幅提升至 1.28rem 饱满易读');
+    assert(/min-height:\s*calc\(78px \* var\(--option-font-scale,\s*1\.15\)\)\s*!important/.test(styleCss), '选项卡片高度必须随字号联动加厚至 78px 以上');
   });
 
   await t.test('5. 字体四档位对比度显著拉大与全局联动 (解决变换不明显)', () => {

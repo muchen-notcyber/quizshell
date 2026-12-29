@@ -400,7 +400,7 @@
     '      var jsonNames = [];',
     '      for (var entry of files.keys()) { if (/\\.json$/i.test(entry) && entry.indexOf("/") === -1 && !/^(?:deep_analysis|ai_analysis)\\.json$/i.test(entry)) jsonNames.push(entry); }',
     '      var preferred = jsonNames.find(function (n) { return /^bank\\.json$/i.test(n); }) || jsonNames.find(function (n) { return /^(题库|题库包|manifest|questions)\\.json$/i.test(n); }) || (jsonNames.length === 1 ? jsonNames[0] : null);',
-    '      if (!preferred) throw makeFatal("题库包里没有找到 bank.json（需放在压缩包根目录）");',
+    '      if (!preferred) throw makeFatal("题库包里没有找到 bank.json（需放在压缩包根目录）。普通附件请先在本机解压，再单独选择文档");',
     '      var jsonEnt = files.get(preferred);',
     '      var jsonBytes = jsonEnt.method === 8 ? await inflate(jsonEnt.raw, jsonEnt.uncompSize, jsonEnt.crc) : jsonEnt.raw;',
     '      var text = new TextDecoder("utf-8").decode(jsonBytes);',

@@ -3,7 +3,7 @@
   "appFullTitle": "QuizShell · 通用离线刷题引擎",
   "tabletAppName": "QuizShell 平板版",
   "desktopTitle": "QuizShell · 桌面版",
-  "versionName": "1.2.1",
+  "versionName": "1.2.3",
   "packageName": "com.example.quizshell",
   "tabletPackageName": "com.example.quizshell.tablet",
   "tenantId": "",

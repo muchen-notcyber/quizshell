@@ -1,4 +1,5 @@
 // [分片→app.js] 题库修订：修订角标与详情、修订后成绩、修订中心与问题上报｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BankRevision {
   renderRevisionBadge(q) {
     const el=document.getElementById('revision-badge');
     if (!el) return;
@@ -63,7 +64,8 @@
     add('p','待核 '+pending+' 题 · 可用于模考 '+bank.questions.filter(q=>q.meta?.reviewStatus!=='pending' && this.objectiveQuestion(q)).length+' 题');
     const body=add('section');
     this.revisionDetails(body,plan.changes);
-    if (!old.stableBankId) {
+    if (bank.documentDraft) add('p','按本机原题 ID 保留记录。全新题目请用新增题。');
+    else if (!old.stableBankId) {
       add('p','旧库无稳定标识。确认后只沿用题干、选项及图片唯一匹配的记录。');
       add('button','来源不同，另存独立副本',()=>dialog.close('copy'));
     }
@@ -196,3 +198,11 @@
       this.showToast('已保存，可在校订页统一导出');
     });
   }
+}, {
+  inputs: '_tool currentBankId dom userAnswersMap userFavoritesMap userNotesMap',
+  elements: 'appToast',
+  services: 'downloadTextFile getCurrentBank getCurrentBankAnswers getCurrentQuestion getQuestionNote' + ' ' +
+    'learningBook learningState lessonSource loadBankData markStudyHint normalizeAnswerKeys' + ' ' +
+    'objectiveQuestion resolveCanonicalAnswerKeys showConfirm showToast startPracticeRound studyElement' + ' ' +
+    'studyPanel'
+});

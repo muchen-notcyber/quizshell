@@ -1,8 +1,9 @@
 // [分片→app.js] handleBackAction：返回键与全面屏返回手势按浮层栈统一分发｜只改分片；改完 npm run build:app
+QuizFeatures.define(class OverlayBack {
   // 返回键 / 全面屏返回手势统一处理分发中心（由 OverlayStack 按视觉 z-index 与 LIFO 顺序消费顶层浮层）
   handleBackAction() {
     this.clearAutoAdvanceTimers();
-    const stackResult = OverlayStack.handleBack(this);
+    const stackResult = this.$back();
     if (stackResult === 'blocked') return false;
     if (stackResult === 'handled') return true;
     if (document.body.classList.contains('is-immersive-mode')) {
@@ -32,4 +33,9 @@
     // 没有可消费的弹窗或子模式，返回 false 让原生层处理双击退出提示
     return false;
   }
-
+}, {
+  inputs: '_practiceTrail _renderedPracticeRangeKey _visitBusy examSession filterMode',
+  state: 'currentSectionId',
+  services: '$back applyScopeAndRender clearAutoAdvanceTimers clearStealthState getPracticeRangeKey' + ' ' +
+    'returnToPractice setFilter showToast toggleImmersiveMode'
+});

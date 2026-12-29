@@ -26,7 +26,7 @@ test('Liquid Glass 混合光学引擎与苹果风格契约校验', async (t) => 
   });
 
   await t.test('2. SVG backdrop-filter 折射必须严格限定在 data-lg-refract="svg" + data-style="apple" 下', () => {
-    const urlBackdropMatches = [...refineCss.matchAll(/([^{}@]+)\{[^{}]*backdrop-filter\s*:[^;]*url\(#lg-refract-/g)];
+    const urlBackdropMatches = [...refineCss.matchAll(/([^{}@]+)\{[^{}]*backdrop-filter\s*:[^;}]*url\(#lg-refract-/g)];
     assert(urlBackdropMatches.length >= 4, '应至少有 4 组 SVG 光学折射增强规则');
     for (const m of urlBackdropMatches) {
       const selectorGroup = m[1].trim();

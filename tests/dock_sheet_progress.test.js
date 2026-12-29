@@ -76,16 +76,16 @@ test('底栏「答题卡」按钮当前题号读数', async (t) => {
   });
 
   await t.test('4. ui_refine.css：读数使用等宽数字，按钮保持触控尺寸，窄屏下收紧', () => {
-    const buttonRule = /\.bottom-dock-inner #open-sheet-view-btn \{[^}]*\}/.exec(css);
+    const buttonRule = /\.bottom-dock-inner #open-sheet-view-btn\s*\{[^}]*\}/.exec(css);
     assert.ok(buttonRule, '应存在答题卡按钮规则');
-    assert.match(buttonRule[0], /min-height: 50px/, '按钮应满足核心操作触控高度');
-    const progressRule = /#open-sheet-view-btn \.dock-sheet-progress \{[^}]*\}/.exec(css);
+    assert.match(buttonRule[0], /min-height:\s*50px/, '按钮应满足核心操作触控高度');
+    const progressRule = /#open-sheet-view-btn \.dock-sheet-progress\s*\{[^}]*\}/.exec(css);
     assert.ok(progressRule, '应存在读数样式规则');
-    assert.match(progressRule[0], /font-family: var\(--font-num\)/, '读数应使用数字字体');
-    assert.match(progressRule[0], /font-variant-numeric: tabular-nums/, '读数应使用等宽数字，翻题时不抖动');
-    const narrow = /@media \(max-width: 420px\) \{(?:[^{}]*\{[^}]*\})*?[^{}]*#open-sheet-view-btn \.dock-sheet-progress \{[^}]*\}/.exec(css);
+    assert.match(progressRule[0], /font-family:\s*var\(--font-num\)/, '读数应使用数字字体');
+    assert.match(progressRule[0], /font-variant-numeric:\s*tabular-nums/, '读数应使用等宽数字，翻题时不抖动');
+    const narrow = /@media\s*\(max-width:\s*420px\)\s*\{(?:[^{}]*\{[^}]*\})*?[^{}]*#open-sheet-view-btn \.dock-sheet-progress\s*\{[^}]*\}/.exec(css);
     assert.ok(narrow, '窄屏下应单独收紧答题卡按钮与读数');
-    assert.match(narrow[0], /\.bottom-dock-inner #open-sheet-view-btn \{ min-width: 88px;/);
+    assert.match(narrow[0], /\.bottom-dock-inner #open-sheet-view-btn\s*\{\s*min-width:\s*88px\s*[;}]/);
   });
 
   await t.test('5. app.js 合包与源码分片保持同一实现', () => {

@@ -294,8 +294,6 @@
     }
     var prog = app.dom.optionsList.querySelector('.rp-progress');
     if (prog) prog.innerHTML = (q.type === 'blank' ? '已揭示 ' : '已展开 ') + '<b>' + done + '</b> / ' + total;
-    var rateRow = app.dom.optionsList.querySelector('.rp-rate-row');
-    if (rateRow && total > 0 && done >= total) rateRow.classList.add('ready');
   }
 
   function examAnswerable(q) {

@@ -1,4 +1,5 @@
 // [分片→app.js] 学习工具：计时学习、学习历史面板、提示与反馈｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StudyTools {
   initStudyTools() {
     this._tool('study-reveal').onclick=()=>{
       if (this._practiceContext) this._practiceContext.revealed=true;
@@ -109,4 +110,14 @@
       this.setFilter('all',{fresh:true});
     });
   }
-
+}, {
+  published: '_practiceContext _recallHidden',
+  inputs: '_practiceOptionOrderCache _recall _returningVisit _tool _wrongRound currentBankId currentList dom' + ' ' +
+    'examSession isReciteMode',
+  state: '_practiceContext _practiceRound _recallHidden currentChapterId currentPlaylistId currentSectionId' + ' ' +
+    'filterMode revealedRecordsMap sessionRetriedMap',
+  elements: 'appToast optionsList submitBtnWrap',
+  services: 'applyScopeAndRender clearStealthState endPracticeRound getCurrentBank getCurrentBankAnswers' + ' ' +
+    'getCurrentQuestion isQuestionRecordHidden objectiveQuestion openPracticeDialog setFilter studyCauses' + ' ' +
+    'syncPracticeTools toggleReciteMode trackExamTime'
+});

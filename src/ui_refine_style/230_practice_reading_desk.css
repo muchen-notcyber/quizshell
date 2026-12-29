@@ -1,177 +1,75 @@
 /* [分片→ui_refine.css] V3 专注阅卷台：720px 阅读区、答后伴读栏、原位折叠与选项反馈｜只改分片；改完 npm run build:parts */
-
-/* 保持既有解析与 AI/笔记节点，折叠只改变包装网格，不重绘题干。 */
-#analysis-panel #practice-analysis-reveal {
-  display: grid;
-  grid-template-rows: 1fr;
-  opacity: 1;
-  transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;
+#analysis-panel #practice-analysis-reveal{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows 280ms cubic-bezier(.22,1,.36,1),opacity 280ms ease}
+#analysis-panel #analysis-content.collapsed>#practice-analysis-reveal{grid-template-rows:0fr;opacity:0}
+.practice-analysis-reveal-inner{min-height:0;overflow:hidden}
+#practice-main #analysis-panel>.result-banner-wrap{order:0}
+#practice-main #analysis-panel>.correct-answer-display{order:1}
+#practice-main #analysis-panel>.analysis-content{order:2}
+#practice-main #analysis-panel>.practice-pitfall{order:3}
+#practice-main #analysis-panel>.practice-reading-actions{order:4}
+#analysis-panel .practice-reading-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:8px;border-top:var(--stroke-soft)}
+#analysis-panel .practice-reading-actions .analysis-ai-entry-slot{display:contents}
+#analysis-panel .practice-reading-actions .ai-entry-row{display:inline-flex;margin:0}
+#analysis-panel .practice-reading-actions .ai-entry-row[hidden]{display:none}
+#analysis-panel .reading-action,#analysis-panel .practice-reading-actions .ai-entry-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:7px 12px;border-radius:11px;border:var(--stroke);background:var(--surface-2);color:var(--ink-2);font-size:.8125rem;font-weight:650;cursor:pointer}
+#analysis-panel .practice-reading-actions .ai-entry-btn{color:var(--on-primary,#fff);background:var(--primary-grad,var(--primary));border-color:transparent}
+#analysis-panel .reading-action .ic{width:16px;height:16px}
+#analysis-panel .reading-action.is-fav{color:var(--gold)}
+#analysis-panel .practice-pitfall{border-top:var(--stroke-soft);padding-top:12px}
+#analysis-panel .practice-pitfall[hidden]{display:none}
+#analysis-panel .practice-pitfall h4{margin:0 0 6px;font-size:.75rem;color:var(--ink-3)}
+#practice-pitfall-toggle{border:0;padding:5px 0;color:var(--primary);background:transparent;font-size:.8125rem;cursor:pointer}
+#analysis-panel .result-twin-wrap{margin-top:8px}
+#practice-main #card-container #options-list{display:grid;grid-template-columns:minmax(0,1fr);gap:11px}
+#practice-main #card-container #options-list .option-item{border-radius:15px;padding:15px 18px;min-height:0;border:var(--stroke);box-shadow:var(--shadow-card,var(--shadow-1));transition:transform 160ms cubic-bezier(.22,1,.36,1),opacity 240ms ease}
+#practice-main #card-container #options-list .option-key{width:34px;min-width:34px;height:34px;border-radius:10px;background:var(--surface-2);border:var(--stroke);box-shadow:0 2px 0 var(--line);font-size:.8125rem}
+#practice-main #card-container #options-list .option-item.correct{--optic-tone:var(--primary);background:var(--answer-bg);border-color:var(--answer-line)}
+#practice-main #card-container #options-list .option-item.correct .option-key{background:var(--primary);color:var(--on-primary,#fff);border-color:transparent;box-shadow:none}
+#practice-main #card-container #options-list .option-item.wrong{background:var(--error-tint);border-color:var(--error-line)}
+#practice-main #card-container #options-list .option-item.wrong .option-key{background:var(--error);color:var(--on-primary,#fff);border-color:transparent;box-shadow:none}
+#practice-main #card-container #options-list .option-item.locked:not(.correct):not(.wrong):not(.user-selected):not(.missed){opacity:.42}
+#practice-main #card-container #options-list .option-item.locked:not(.correct):not(.wrong):not(.user-selected):not(.missed):is(:hover,:focus-within){opacity:1}
+#practice-main #card-container #options-list .option-item.mm-correct-pop::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:1;background:linear-gradient(90deg,transparent,rgba(var(--primary-rgb),.26),transparent);animation:mm-correct-sheen 480ms cubic-bezier(.16,1,.3,1) 1 both}
+@media (min-width:960px){body.practice-toolbar-ready{--practice-question-size:calc(19px * var(--question-font-scale, 1.15));--practice-option-size:calc(15px * var(--option-font-scale, 1.15))}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace{display:grid;grid-template-columns:minmax(0,720px);justify-content:center;gap:24px;align-items:start;width:100%}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show){grid-template-columns:minmax(0,720px) minmax(0,1fr)}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-pane-stem,body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-pane-options{display:flex;flex-direction:column;width:100%;min-width:0;max-width:720px;grid-column:1}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-pane-stem{grid-row:1}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-pane-options{grid-row:2}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:not(:has(#analysis-panel.show))>.dl-pane-analysis{display:none}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show)>.dl-pane-analysis{display:flex;flex-direction:column;gap:14px;grid-column:2;grid-row:1 / 3;position:sticky;top:8px;min-width:0;padding:20px;border-radius:20px;max-height:calc(100dvh - var(--abyss-header-h,96px) - 104px);overflow-y:auto;overscroll-behavior:contain;background:var(--glass-bg,var(--surface));border:var(--stroke);box-shadow:var(--shadow-1);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:practice-side-enter 340ms cubic-bezier(.22,1,.36,1) both}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container #analysis-panel{margin:0;padding:0;background:transparent;border:0;border-radius:0;box-shadow:none}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container .stem-translation-box{margin:0}
+#practice-main #card-container{container-type:inline-size}
+#practice-main #card-container>.card-side-col{display:none}
+@container (max-width:1040px){body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show){grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
 }
-#analysis-panel #analysis-content.collapsed > #practice-analysis-reveal {
-  grid-template-rows: 0fr;
-  opacity: 0;
 }
-.practice-analysis-reveal-inner { min-height: 0; overflow: hidden; }
-#practice-main #analysis-panel > .result-banner-wrap { order: 0; }
-#practice-main #analysis-panel > .correct-answer-display { order: 1; }
-#practice-main #analysis-panel > .analysis-content { order: 2; }
-#practice-main #analysis-panel > .practice-pitfall { order: 3; }
-#practice-main #analysis-panel > .practice-reading-actions { order: 4; }
-#analysis-panel .practice-reading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
-#analysis-panel .practice-reading-actions .analysis-ai-entry-slot { display: contents; }
-#analysis-panel .practice-reading-actions .ai-entry-row { display: inline-flex; margin: 0; }
-#analysis-panel .practice-reading-actions .ai-entry-row[hidden] { display: none; }
-#analysis-panel .reading-action,
-#analysis-panel .practice-reading-actions .ai-entry-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 36px; padding: 7px 12px; border-radius: 11px;
-  border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2);
-  font-size: 0.8125rem; font-weight: 650; cursor: pointer;
+@keyframes practice-side-enter{from{opacity:0;transform:translateX(18px)}
+to{opacity:1;transform:translateX(0)}
 }
-#analysis-panel .practice-reading-actions .ai-entry-btn { color: var(--on-primary, #fff); background: var(--primary-grad, var(--primary)); border-color: transparent; }
-#analysis-panel .reading-action .ic { width: 16px; height: 16px; }
-#analysis-panel .reading-action.is-fav { color: var(--gold); }
-#analysis-panel .practice-pitfall { border-top: 1px solid var(--line-soft); padding-top: 12px; }
-#analysis-panel .practice-pitfall[hidden] { display: none; }
-#analysis-panel .practice-pitfall h4 { margin: 0 0 6px; font-size: 0.75rem; color: var(--ink-3); }
-#practice-pitfall-toggle { border: 0; padding: 5px 0; color: var(--primary); background: transparent; font-size: 0.8125rem; cursor: pointer; }
-#analysis-panel .result-twin-wrap { margin-top: 8px; }
-
-/* 选项尺寸与预览一致；保留完整选中文字、图片和漏选提示的交互。 */
-#practice-main #card-container #options-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; }
-#practice-main #card-container #options-list .option-item {
-  border-radius: 15px; padding: 15px 18px; min-height: 0;
-  border: 1px solid var(--line); box-shadow: var(--shadow-card, var(--shadow-1));
-  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 240ms ease;
+@media (max-width:959px){body.practice-toolbar-ready.abyss-has-bank #practice-main #card-container.question-card{background:transparent;border:0;border-radius:0;box-shadow:none}
+#practice-main #card-container .card-main-col .dl-workspace{display:contents}
+#practice-main #card-container .dl-workspace>:is(.dl-pane-stem,.dl-pane-options,.dl-pane-analysis){display:block;width:100%;min-width:0;max-width:none;position:static;padding:0;border:0;max-height:none;overflow:visible;grid-column:auto;grid-row:auto}
+#practice-main #card-container .dl-splitter,#practice-main #card-container>.card-side-col{display:none}
 }
-#practice-main #card-container #options-list .option-key {
-  width: 34px; min-width: 34px; height: 34px; border-radius: 10px;
-  background: var(--surface-2); border: 1px solid var(--line);
-  box-shadow: 0 2px 0 var(--line); font-size: 0.8125rem;
+html[data-motion="reduced"] body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show)>.dl-pane-analysis,html[data-motion="reduced"] #practice-main #card-container #options-list .option-item.mm-correct-pop::before{animation:none}
+html[data-motion="reduced"] #analysis-panel #practice-analysis-reveal{transition:none}
+@media (prefers-reduced-motion:reduce){body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show)>.dl-pane-analysis,#practice-main #card-container #options-list .option-item.mm-correct-pop::before{animation:none}
+#analysis-panel #practice-analysis-reveal{transition:none}
 }
-#practice-main #card-container #options-list .option-item.correct { --optic-tone: var(--primary); background: var(--answer-bg); border-color: var(--answer-line); }
-#practice-main #card-container #options-list .option-item.correct .option-key { background: var(--primary); color: var(--on-primary, #fff); border-color: transparent; box-shadow: none; }
-#practice-main #card-container #options-list .option-item.wrong { background: var(--error-tint); border-color: var(--error-line); }
-#practice-main #card-container #options-list .option-item.wrong .option-key { background: var(--error); color: var(--on-primary, #fff); border-color: transparent; box-shadow: none; }
-#practice-main #card-container #options-list .option-item.locked:not(.correct):not(.wrong):not(.user-selected):not(.missed) { opacity: 0.42; }
-#practice-main #card-container #options-list .option-item.locked:not(.correct):not(.wrong):not(.user-selected):not(.missed):is(:hover,:focus-within) { opacity: 1; }
-#practice-main #card-container #options-list .option-item.mm-correct-pop::before {
-  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 1;
-  background: linear-gradient(90deg, transparent, rgba(var(--primary-rgb), 0.26), transparent);
-  animation: mm-correct-sheen 480ms cubic-bezier(0.16, 1, 0.3, 1) 1 both;
+#analysis-panel .result-banner-top>.practice-reading-actions{flex:1;min-width:0;gap:6px;padding:0;border:0}
+#analysis-panel .result-banner-top{flex-wrap:wrap}
+#analysis-panel .result-banner-top :is(.reading-action,.ai-entry-btn){min-height:40px;padding:7px 10px}
+@media (max-width:480px){#analysis-panel .result-banner-top{gap:6px}
+#analysis-panel .result-banner-top :is(.reading-action,.ai-entry-btn){padding-inline:8px;font-size:12px;gap:4px}
+#analysis-panel .result-banner-top .reading-action .ic,#analysis-panel .result-banner-top .ai-entry-btn .ic{width:15px;height:15px}
 }
-
-@media (min-width: 960px) {
-  body.practice-toolbar-ready {
-    --practice-question-size: calc(19px * var(--question-font-scale, 1.15));
-    --practice-option-size: calc(15px * var(--option-font-scale, 1.15));
-  }
-  /* 只替换默认 full；用户明确选择的两种手动分栏继续保留宽度调节。 */
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace {
-    display: grid; grid-template-columns: minmax(0, 720px); justify-content: center;
-    gap: 24px; align-items: start; width: 100%;
-  }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show) {
-    grid-template-columns: minmax(0, 720px) minmax(0, 1fr);
-  }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-pane-stem,
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-pane-options {
-    display: flex; flex-direction: column; width: 100%; min-width: 0; max-width: 720px; grid-column: 1;
-  }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-pane-stem { grid-row: 1; }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-pane-options { grid-row: 2; }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:not(:has(#analysis-panel.show)) > .dl-pane-analysis { display: none; }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show) > .dl-pane-analysis {
-    display: flex; flex-direction: column; gap: 14px; grid-column: 2; grid-row: 1 / 3;
-    position: sticky; top: 8px; min-width: 0; padding: 20px; border-radius: 20px;
-    max-height: calc(100dvh - var(--abyss-header-h, 96px) - 104px); overflow-y: auto; overscroll-behavior: contain;
-    background: var(--glass-bg, var(--surface)); border: 1px solid var(--line); box-shadow: var(--shadow-1);
-    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    animation: practice-side-enter 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container #analysis-panel {
-    margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none;
-  }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .stem-translation-box { margin: 0; }
-  #practice-main #card-container { container-type: inline-size; }
-  #practice-main #card-container > .card-side-col { display: none; }
-  /* 侧栏展开或窄桌面可用宽度不足时，两栏按比例收缩，右栏仍有阅读空间。 */
-  @container (max-width: 1040px) {
-    body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
-  }
-}
-@keyframes practice-side-enter {
-  from { opacity: 0; transform: translateX(18px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-@media (max-width: 959px) {
-  body.practice-toolbar-ready.abyss-has-bank #practice-main #card-container.question-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
-  #practice-main #card-container .card-main-col .dl-workspace { display: contents; }
-  #practice-main #card-container .dl-workspace > :is(.dl-pane-stem,.dl-pane-options,.dl-pane-analysis) {
-    display: block; width: 100%; min-width: 0; max-width: none; position: static; padding: 0; border: 0;
-    max-height: none; overflow: visible; grid-column: auto; grid-row: auto;
-  }
-  #practice-main #card-container .dl-splitter { display: none; }
-  #practice-main #card-container > .card-side-col { display: none; }
-}
-html[data-motion="reduced"] body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show) > .dl-pane-analysis,
-html[data-motion="reduced"] #practice-main #card-container #options-list .option-item.mm-correct-pop::before { animation: none; }
-html[data-motion="reduced"] #analysis-panel #practice-analysis-reveal { transition: none; }
-@media (prefers-reduced-motion: reduce) {
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show) > .dl-pane-analysis,
-  #practice-main #card-container #options-list .option-item.mm-correct-pop::before { animation: none; }
-  #analysis-panel #practice-analysis-reveal { transition: none; }
-}
-
-/* 解析首行共用操作区：入口在上方，更多维持右侧，判分仍遵循显示偏好。 */
-#analysis-panel .result-banner-top > .practice-reading-actions {
-  flex: 1; min-width: 0; gap: 6px; padding: 0; border: 0;
-}
-#analysis-panel .result-banner-top { flex-wrap: wrap; }
-#analysis-panel .result-banner-top .reading-action,
-#analysis-panel .result-banner-top .ai-entry-btn { min-height: 40px; padding: 7px 10px; }
-@media (max-width: 480px) {
-  #analysis-panel .result-banner-top { gap: 6px; }
-  #analysis-panel .result-banner-top .reading-action,
-  #analysis-panel .result-banner-top .ai-entry-btn { padding-inline: 8px; font-size: 12px; gap: 4px; }
-  #analysis-panel .result-banner-top .reading-action .ic,
-  #analysis-panel .result-banner-top .ai-entry-btn .ic { width: 15px; height: 15px; }
-}
-
-/* 顶部四个入口共用「更多」的玻璃材质，AI 不再单独使用实心主色。 */
-#analysis-panel .result-banner-top :is(.reading-action, .ai-entry-btn, .practice-result-more > summary) {
-  min-height: 32px;
-  border-radius: 8px;
-  background: var(--sky-glass-btn-bg, var(--surface-2));
-  border: 1px solid var(--sky-glass-btn-bd, var(--line));
-  box-shadow: var(--sky-glass-btn-sh, var(--shadow-1));
-  color: var(--ink-3);
-}
-#analysis-panel .result-banner-top :is(.reading-action, .ai-entry-btn, .practice-result-more > summary):hover,
-#analysis-panel .result-banner-top .practice-result-more[open] > summary {
-  background: var(--sky-lens-bg, var(--surface-2));
-  border-color: var(--sky-lens-bd, var(--line));
-  color: var(--primary);
-}
-#analysis-panel .result-banner-top .reading-action.is-fav { color: var(--gold); }
-
-/* 专注恢复纵向阅读；另外两种分栏保留可调左右分栏；竖屏样式保持单栏居中。 */
-@media (min-width: 960px) {
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace,
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container :is(.dl-pane-stem, .dl-pane-options) { max-width: none; }
-  body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show) > .dl-pane-analysis {
-    grid-column: 1; grid-row: 3; position: static; top: auto;
-    width: 100%; box-sizing: border-box; max-height: none; overflow: visible;
-    animation: none;
-  }
-  body[data-desktop-layout="portrait"] #practice-main #card-container .dl-workspace,
-  body[data-desktop-layout="portrait"] #practice-main #card-container .dl-workspace:has(#analysis-panel.show) {
-    display: flex;
-    flex-direction: column;
-    max-width: 680px;
-    margin-inline: auto;
-  }
+#analysis-panel .result-banner-top :is(.reading-action,.ai-entry-btn,.practice-result-more>summary){min-height:32px;border-radius:8px;background:var(--sky-glass-btn-bg,var(--surface-2));border:1px solid var(--sky-glass-btn-bd,var(--line));box-shadow:var(--sky-glass-btn-sh,var(--shadow-1));color:var(--ink-3)}
+#analysis-panel .result-banner-top :is(.reading-action,.ai-entry-btn,.practice-result-more>summary):hover,#analysis-panel .result-banner-top .practice-result-more[open]>summary{background:var(--sky-lens-bg,var(--surface-2));border-color:var(--sky-lens-bd,var(--line));color:var(--primary)}
+#analysis-panel .result-banner-top .reading-action.is-fav{color:var(--gold)}
+@media (min-width:960px){body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace,body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show){grid-template-columns:minmax(0,1fr)}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container :is(.dl-pane-stem,.dl-pane-options){max-width:none}
+body:not([data-desktop-layout^="split-"]) #practice-main #card-container .dl-workspace:has(#analysis-panel.show)>.dl-pane-analysis{grid-column:1;grid-row:3;position:static;top:auto;width:100%;box-sizing:border-box;max-height:none;overflow:visible;animation:none}
+body[data-desktop-layout="portrait"] #practice-main #card-container .dl-workspace,body[data-desktop-layout="portrait"] #practice-main #card-container .dl-workspace:has(#analysis-panel.show){display:flex;flex-direction:column;max-width:680px;margin-inline:auto}
 }

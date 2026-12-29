@@ -315,10 +315,9 @@ def build_desktop_bridge_js():
     consumePendingImport: function(token) {
       try {
         if (isVirtualHost() || hasPyApi()) {
-          waitPyApi(2000).then(function(api) { return api.consume_pending_import(Number(token) || 0); }).catch(function(){});
-          return;
+          return waitPyApi(2000).then(function(api) { return api.consume_pending_import(Number(token) || 0); }).catch(function(){});
         }
-        fetch('/__api/pending_import/consume', {
+        return fetch('/__api/pending_import/consume', {
           method: 'POST',
           headers: {'Content-Type': 'application/json'},
           body: JSON.stringify({ token: Number(token) || 0 })

@@ -1,4 +1,5 @@
 // [分片→app.js] 学习统计页（每日打卡、调整每日目标）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StatsScreen {
   // ================= 📊 学习统计页与每日打卡 =================
   openStatsScreen({ shared = false } = {}) {
     if (!this.dom.statsScreen) return;
@@ -384,4 +385,12 @@
         <div class="stats-goal-hint">达成目标当日打卡才点亮 · 调整步长 10 题 · 设为 0 关闭目标（仅统计不作要求）</div>
       </div>`;
   }
-
+}, {
+  inputs: 'dailyStatsMap dom examPlanConfig',
+  state: '_statsEntryFrame dailyGoal',
+  elements: 'statsBody statsScreen',
+  services: 'buildStatsBankMastery buildStatsCurveProbe calcStreak computeBankFsrsPlan emit escapeHtml' + ' ' +
+    'getBankFsrsMap getBankQuestionCount getBankShortName getCurrentBank getCurrentBankAnswers' + ' ' +
+    'getCurrentBankFavorites getCurrentBankWrongCounts getExamHistory getTodayKey' + ' ' +
+    'renderStatsChapterMatrix saveDailyGoal stopSpeaking'
+});

@@ -1,4 +1,5 @@
 // [分片→app.js] applyBackupPayload：把备份/同步载荷落到本地各存储｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ApplyBackupPayload {
   applyBackupPayload(payload, opts = {}) {
     // Ignore retired legacy fields of any shape before revision translation.
     payload = { ...payload, banks: Object.fromEntries(Object.entries(payload.banks || {}).map(([id, bank]) => {
@@ -530,13 +531,18 @@
         if (this._practiceOptionOrderCache) this._practiceOptionOrderCache.clear();
         this.updateOptionShuffleUI();
       }
-      if (typeof s.dailyGoal === 'number' && s.dailyGoal >= 0 && s.dailyGoal <= 1000) {
-        this.dailyGoal = Math.floor(s.dailyGoal);
-        this.saveDailyGoal();
+    }
+    if (typeof s.dailyGoal === 'number' && s.dailyGoal >= 0 && s.dailyGoal <= 1000) {
+      const goal = Math.floor(s.dailyGoal);
+      const incoming = Number.isSafeInteger(s.dailyGoalUpdatedAt) && s.dailyGoalUpdatedAt > 0
+        ? s.dailyGoalUpdatedAt : 0;
+      const local = this.dailyGoalUpdatedAt || 0;
+      // 旧设备没有修改时间，优先保留自定义目标。同一时间的冲突用固定顺序收敛。
+      const rank = n => n === 30 ? -1 : n;
+      if (!isMerge || incoming > local || (incoming === local && rank(goal) > rank(this.dailyGoal ?? 30))) {
+        this.dailyGoal = goal;
+        this.saveDailyGoal(isMerge ? incoming : undefined);
       }
-    } else if (typeof s.dailyGoal === 'number' && s.dailyGoal > 0 && s.dailyGoal <= 1000 && this.dailyGoal === 30 && s.dailyGoal !== 30) {
-      this.dailyGoal = Math.floor(s.dailyGoal);
-      this.saveDailyGoal();
     }
     if (isMerge && mergedAnswersCount > 0 && this.hideRecordsMode && s.hideRecords === false) {
       this.hideRecordsMode = false;
@@ -630,4 +636,23 @@
     if (!this._transferShadow) this.emit('backup:applied', { app: this, payload, result, isMerge });
     return result;
   }
-
+}, {
+  inputs: '_books _practiceOptionOrderCache _transferShadow _twinCache banks currentBankId userAnswersMap' + ' ' +
+    'userCausesMap userFavoritesMap userFsrsMap userNotesMap userPlaylistsMap vocabSelected' + ' ' +
+    'wrongCountsMap',
+  state: '_activeStealthQuestion _bankSyncMeta _dailyStatsSource _twinExpanded _viewingStealthQuestion' + ' ' +
+    'currentTheme dailyGoal dailyGoalUpdatedAt dailyStatsMap examConfig examPlanConfig hideReciteOptionTrans hideRecordsMode' + ' ' +
+    'isReciteMode multiTempSelection optionShuffle practiceShuffle revealedRecordsMap sessionRetriedMap' + ' ' +
+    'showEnglishTranslation userVocabList vocabQuiz vocabReciteQueue vocabTest vocabUndo',
+  services: 'applyScopeAndRender checkRestoreEntries cleanPaper clearAutoAdvanceTimers clearPendingSaveTimers' + ' ' +
+    'clearStealthState closeBackupImport emit endPracticeRound flushAllPendingSaves flushSaveBankAnswers' + ' ' +
+    'flushSaveBankCauses flushSaveBankFavorites flushSaveBankFsrs flushSaveBankNotes' + ' ' +
+    'flushSaveBankPlaylists flushSaveBankWrongCounts flushSaveDailyStats getBankSyncMeta learningBook' + ' ' +
+    'loadBankData localRemovals mergeArchive mergeBankSyncRecords mergeDailyStats mergeLearningBook' + ' ' +
+    'mergeSingleAnswerRecord mergeWordContexts normalizeExamConfig normalizeVocabItem readLessonArchive' + ' ' +
+    'readVocabListForBackup refreshVocabReciteQueue renderBankDrawerContent restoreLocalRemovals' + ' ' +
+    'sanitizeBackupAnswers sanitizeBackupFsrs sanitizeBackupVocabEntry sanitizeBackupWrongCounts' + ' ' +
+    'sanitizeDailyStats saveBankSyncMeta saveDailyGoal saveExamConfig saveExamPlanConfig saveLearningBook' + ' ' +
+    'saveUserVocab setBackupImportStatus showToast updateOptionShuffleUI updateOrientationButton' + ' ' +
+    'updatePracticeShuffleUI updateReciteModeUI updateThemeButton updateVocabBadge'
+});

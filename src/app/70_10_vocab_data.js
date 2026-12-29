@@ -1,4 +1,5 @@
 // [分片→app.js] 生词数据读写、SRS 到期与复习队列、标签/星级、拼写校验、例句与增强信息｜只改分片；改完 npm run build:app
+QuizFeatures.define(class VocabData {
   // ================= 📖 轮机英语生词本数据管理 =================
   loadUserVocab() {
     try {
@@ -576,4 +577,11 @@
       this.saveUserVocab();
     }
   }
-
+}, {
+  inputs: 'currentBankId dom vocabActiveTab vocabSelected',
+  state: '_bankExampleBankId _bankExampleIndex _vocabWordFreq _vocabWordFreqBankId _vocabWordSet' + ' ' +
+    '_vocabWordSetLen _vocabWordSetRef userVocabList vocabRecitePos vocabReciteQueue',
+  elements: 'drawerVocabBadge headerVocabBadge vocabMyCount vocabTotalPill',
+  services: 'emit getCurrentBank lookupDictEntry mergeWordContexts normalizeDictText renderVocabCardView' + ' ' +
+    'renderVocabListView showToast wordContext'
+});

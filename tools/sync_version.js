@@ -35,7 +35,9 @@ function synchronize(root, { check = false, version } = {}) {
   jsonField('version.json', meta);
   jsonField('package.json', { version: vn });
   jsonField('brand.config.json', { versionName: vn });
-  jsonField('tools/build_studio_config.json', { version_name: vn, version_code: vc });
+  if (fs.existsSync(path.join(root, 'tools/build_studio_config.json'))) {
+    jsonField('tools/build_studio_config.json', { version_name: vn, version_code: vc });
+  }
   for (const name of ['src/app/00_prelude_eventbus.js', 'app.js']) {
     replace(name, /const APP_VERSION = '[^']*';/, "const APP_VERSION = '" + vn + "';");
   }

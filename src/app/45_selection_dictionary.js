@@ -1,4 +1,5 @@
 // [分片→app.js] 划词汉译与朗读、顶部汉译卡、词典查词（轮机词典按需加载）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class SelectionDictionary {
   // ================= ✂️ 划词汉译 (长按/点选英文 → 顶部汉译卡) =================
   // Android WebView 原生长按即出文本选区与手柄，这里只负责监听选区、
   // 在屏幕顶部弹出汉译卡（含朗读/收录/透明度），练习与模考通用。
@@ -82,7 +83,7 @@
     window.addEventListener('dblclick', (e) => {
       const el = e.target && e.target.nodeType === 1 ? e.target : (e.target && e.target.parentElement);
       if (!el || typeof el.closest !== 'function') return;
-      if (el.closest(QuizApp.TEXT_SELECT_SCOPE)) {
+      if (el.closest(this.$static.TEXT_SELECT_SCOPE)) {
         setTimeout(() => {
           const info = this.getSelectedTextInfo();
           if (info) {
@@ -126,7 +127,7 @@
         }
 
         // 桌面端点哪查哪：若卡片已处于激活展开状态，轻点题干/解析里的任意英文单词直接平滑切换查询
-        if (el.closest(QuizApp.TEXT_SELECT_SCOPE)) {
+        if (el.closest(this.$static.TEXT_SELECT_SCOPE)) {
           const wordRange = this.wordRangeAtPoint(e.clientX, e.clientY);
           if (wordRange) {
             const sel = window.getSelection();
@@ -167,7 +168,7 @@
         this.hideTextTransCard();
         return;
       }
-      if (!el.closest(QuizApp.TEXT_SELECT_SCOPE)) return;
+      if (!el.closest(this.$static.TEXT_SELECT_SCOPE)) return;
       const wordRange = this.wordRangeAtPoint(t.clientX, t.clientY);
       if (!wordRange) return;
       e.preventDefault(); // 保住选区不被系统收起，也不会误触选项作答
@@ -193,7 +194,7 @@
     const el = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
     if (!el || typeof el.closest !== 'function') return false;
     if (el.closest('input, textarea, select, [contenteditable="true"]')) return false;
-    return Boolean(el.closest(QuizApp.TEXT_SELECT_SCOPE));
+    return Boolean(el.closest(this.$static.TEXT_SELECT_SCOPE));
   }
 
   getSelectedTextInfo() {
@@ -283,7 +284,7 @@
     if (!probe || !probe.startContainer || probe.startContainer.nodeType !== Node.TEXT_NODE) return null;
     const node = probe.startContainer;
     const el = node.parentElement;
-    if (!el || typeof el.closest !== 'function' || !el.closest(QuizApp.TEXT_SELECT_SCOPE)) return null;
+    if (!el || typeof el.closest !== 'function' || !el.closest(this.$static.TEXT_SELECT_SCOPE)) return null;
     const text = node.textContent;
     if (!text) return null;
     const WORD = /[A-Za-z0-9'\-]/;
@@ -763,4 +764,15 @@
       });
     }
   }
-
+}, {
+  published: '_lastTouchAt',
+  inputs: 'dom examSession speaking speakingSource',
+  state: '_clickingTransCard _clickingTransCardTimer _lastMouseSelectionAt _lastTouchAt _lastTransCardPos' + ' ' +
+    '_mouseDownPos _onSelectionTapEnd _selectionTapBound _tapStart _textMouseDown _textSelDismissAt' + ' ' +
+    '_textSelEverActive _textSelGestureAt _textSelLastText _textSelectBound _textSelectRaf _textTouchDown' + ' ' +
+    '_textTransManuallyHidden _transCardResizeBound _transCardSeq textSelectOpacity',
+  elements: 'textSelectTransCard',
+  services: 'addWordToVocab escapeHtml getCurrentQuestion isWordInVocab readingText removeWordFromVocab showToast' + ' ' +
+    'speakEnglish stopSpeaking stripHtml useLessonHelp',
+  statics: 'TEXT_SELECT_SCOPE'
+});

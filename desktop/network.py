@@ -13,8 +13,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-import desktop_updater
-from desktop import _resolve_app_attr
+from desktop import _resolve_app_attr, updater_compat
 
 WEBDAV_ALLOWED_METHODS = {'GET', 'PUT', 'HEAD', 'MKCOL', 'PROPFIND', 'DELETE', 'OPTIONS'}
 WEBDAV_ALLOWED_HEADERS = {
@@ -260,7 +259,7 @@ def execute_webdav_http_request(method, url, headers_json='{}', body_text=None, 
             return {'ok': False, 'status': 0, 'headers': {}, 'error': 'payload_too_large'}
 
     timeout_sec = max(1.0, min(90.0, float(timeout_ms or 20000) / 1000.0))
-    safe_url = desktop_updater._validate_http_url(str(url))
+    safe_url = updater_compat.validate_http_url(str(url))
 
     class _SafeWebdavRedirect(urllib.request.HTTPRedirectHandler):
         """安全的 WebDAV 重定向处理器：拦截 HTTPS->HTTP 降级、跨源剥离凭据，并保留写方法及 307/308 请求体。"""
@@ -303,7 +302,7 @@ def execute_webdav_http_request(method, url, headers_json='{}', body_text=None, 
                 next_headers[hk] = hv
 
             return urllib.request.Request(
-                desktop_updater._validate_http_url(abs_target),
+                updater_compat.validate_http_url(abs_target),
                 data=next_data,
                 headers=next_headers,
                 origin_req_host=req_obj.origin_req_host,

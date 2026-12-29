@@ -59,7 +59,8 @@ test('Design V3 体系化升级：跟手滑屏引擎、微交互反馈与四大�
     assert(refineCss.includes('#ur-swipe-pill'), '样式表应包含滑屏指示胶囊样式');
     assert(refineCss.includes('.option-item.ur-pressing:not(.locked)'), '样式表应包含未锁定选项按压态');
     assert(refineCss.includes('.abyss-shelf-card.is-current'), '样式表应包含题库书架当前项样式');
-    assert(refineCss.includes('.abyss-tier-card'), '样式表应包含错题分级读数样式');
+    assert.match(refineCss, /\.abyss-import-pill \.ic\s*\{\s*width:\s*14px;\s*height:\s*14px\s*[;}]/, '大厅导入按钮直接使用 14px 图标');
+    assert(refineCss.includes('#wrong-filter-bar.open') && !refineCss.includes('.abyss-tier-card'), '使用练习页错题筛选栏，不保留废弃大厅分级卡');
     assert(!refineCss.includes('.abyss-badge-item') && !refineCss.includes('.abyss-mine-hero') && !refineCss.includes('.abyss-mine-metrics'), '已移除的档案卡、统计概览与勋章样式应彻底清除');
     assert(refineCss.includes('.abyss-shell-header'), '大厅应具备磨砂顶栏');
     assert(refineJs.includes('data-shelf-bank=') && refineJs.includes('abyss-hero-stats'), '大厅展示题库列表，主页保留概览主卡');
@@ -68,9 +69,9 @@ test('Design V3 体系化升级：跟手滑屏引擎、微交互反馈与四大�
     assert(lobbySectionStart !== -1 && lobbySectionEnd > lobbySectionStart, '应存在独立的 §14 大厅样式区段');
     const lobbyCss = refineCss.slice(lobbySectionStart, lobbySectionEnd);
     assert(
-      lobbyCss.includes('backdrop-filter: blur(20px)') && lobbyCss.includes('border-radius: 22px'),
+      /backdrop-filter:\s*blur\(20px\)/.test(lobbyCss) && /border-radius:\s*22px\b/.test(lobbyCss),
       '手机端底部导航应为悬浮磨砂玻璃胶囊'
     );
-    assert(refineCss.includes('@media (prefers-reduced-motion: reduce)'), '必须尊重系统减弱动态效果偏好');
+    assert(/@media\s*\(prefers-reduced-motion:\s*reduce\)/.test(refineCss), '必须尊重系统减弱动态效果偏好');
   });
 });

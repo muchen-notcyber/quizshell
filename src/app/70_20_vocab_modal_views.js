@@ -1,4 +1,5 @@
 // [分片→app.js] 生词本弹窗、页签切换、卡片视图与列表视图｜只改分片；改完 npm run build:app
+QuizFeatures.define(class VocabModalViews {
   // ================= 📖 轮机英语生词本弹窗与多视图交互 =================
   openVocabModal() {
     const __vb = this.getCurrentBank();
@@ -673,4 +674,17 @@
     this.syncSpeakButtons();
     this.renderVocabSelectBar();
   }
-
+}, {
+  inputs: 'dom userVocabList vocabFilter vocabReciteQueue vocabSelected vocabSort vocabTagFilter',
+  state: '_vocabTestSpeakTimer vocabActiveTab vocabCardRevealed vocabCardSpeakWord vocabRecitePos' + ' ' +
+    'vocabSelectMode vocabTest',
+  elements: 'vocabCardBox vocabListContainer vocabModalOverlay vocabSearchInput vocabTabCardBtn vocabTabListBtn' + ' ' +
+    'vocabTabTestBtn vocabViewCard vocabViewList vocabViewTest',
+  services: 'addWordToVocab composeDictMeaning cycleVocabStars emit escapeHtml findBankExample findVocabItem' + ' ' +
+    'getCurrentBank getCurrentBankAnswers getCurrentQuestion getVocabDueCount getVocabEnrichment' + ' ' +
+    'getVocabWordFreq isVocabDue isWordInVocab lookupDictEntry lookupMarineDict normalizeDictText' + ' ' +
+    'openAddWordDialog openVocabTagPicker openWordSources refreshVocabReciteQueue' + ' ' +
+    'removeVocabWordsWithUndo renderAnalysisDetails renderVocabSelectBar renderVocabTagChipRow' + ' ' +
+    'renderVocabTestView runHook saveUserVocab scheduleVocabReview showConfirm showToast speakEnglish' + ' ' +
+    'stopSpeaking syncSpeakButtons toggleWordMastered'
+});

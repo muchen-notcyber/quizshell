@@ -23,18 +23,18 @@ test('8条UI与体验改进专项回归测试', async (t) => {
 
   await t.test('2. 题干左侧竖线视觉权重优化 (消除长题干引用块框感)', () => {
     // 质感层中 ::before 不应无节制全高贯穿 (top: 5px; bottom: 5px)
-    assert(!styleCss.includes('bottom: 5px;\n  width: 3px;\n  border-radius: 999px;'), '质感层题干竖线不应纵向贯穿全高');
+    assert(!/bottom:\s*5px;\s*width:\s*3px;\s*border-radius:\s*999px/.test(styleCss), '质感层题干竖线不应纵向贯穿全高');
     // 手机端已彻底去除左侧贯穿条
-    assert(styleCss.includes('.question-title::before {\n    display: none !important;'), '手机端题干应隐藏 ::before 竖线');
+    assert(/\.question-title::before\s*\{\s*display:\s*none\s*!important/.test(styleCss), '手机端题干应隐藏 ::before 竖线');
   });
 
   await t.test('3. 手机端选项底色与卡片层次优化', () => {
-    assert(styleCss.includes('background: var(--surface) !important;'), '手机端选项应采用分明底色拉开层次');
-    assert(styleCss.includes('box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04)'), '手机端选项应具备轻量投影增强立体感');
+    assert(/background:\s*var\(--surface\)\s*!important/.test(styleCss), '手机端选项应采用分明底色拉开层次');
+    assert(/box-shadow:\s*0 2px 6px rgba\(0,\s*0,\s*0,\s*0?\.04\)/.test(styleCss), '手机端选项应具备轻量投影增强立体感');
   });
 
   await t.test('4. 手机端 corner-dock 与 bottom-dock 重叠消除', () => {
-    assert(styleCss.includes('.corner-dock-ctrl {\n    display: none !important;'), '手机端应隐藏 corner-dock-ctrl 避免与底部控制台重叠');
+    assert(/\.corner-dock-ctrl\s*\{\s*display:\s*none\s*!important/.test(styleCss), '手机端应隐藏 corner-dock-ctrl 避免与底部控制台重叠');
   });
 
   await t.test('5. 手机端题头工具栏降噪 (单行不折行)', () => {

@@ -51,12 +51,11 @@ withBrowserAudit(out, async ({ cdp, evaluate, baseUrl, pageErrors }) => {
       assert(!home.retired);
       assert.equal(await evaluate("document.querySelector('#abyss-tab-data').textContent.trim()"), '数据');
       assert.equal(await evaluate("document.querySelector('#abyss-home-content').getAttribute('aria-labelledby')"), 'abyss-tab-data');
-      assert.equal(await evaluate("document.querySelectorAll('.abyss-data-action').length"), 8);
+      assert.equal(await evaluate("document.querySelectorAll('.abyss-data-action').length"), 7);
       assert(await evaluate("!document.querySelector('[data-mine-theme],#toggle-speed-run-btn,#question-ink-btn')"));
       await shot(label + '-data');
-      await evaluate("document.querySelector('#abyss-data-history').click();true");
-      assert(await evaluate("document.querySelector('#study-modal').classList.contains('open') && document.querySelector('#study-title').textContent==='学习轨迹'"));
-      await evaluate("app.handleBackAction();document.querySelector('#abyss-data-recovery').click();true");
+      assert(await evaluate("!document.querySelector('#abyss-data-history') && !document.querySelector('#abyss-data-stats').disabled"));
+      await evaluate("document.querySelector('#abyss-data-recovery').click();true");
       await delay(150);
       assert(await evaluate("document.querySelector('#study-modal').classList.contains('open') && document.querySelector('#study-title').textContent==='数据与恢复'"));
       await evaluate("app.handleBackAction();document.querySelector('#abyss-data-export').click();true");
@@ -98,9 +97,8 @@ withBrowserAudit(out, async ({ cdp, evaluate, baseUrl, pageErrors }) => {
       await evaluate(`app.closeSettingsDrawer();document.querySelector('#abyss-home-stats-btn').click();true`);
       await delay(600);
       assert(await evaluate(`document.querySelector('#stats-screen').classList.contains('open')`));
-      await evaluate(`document.querySelector('[data-stats-open-study-history]').click();true`);
-      assert(await evaluate(`document.querySelector('#study-modal').classList.contains('open')`));
-      await evaluate(`app.handleBackAction();app.closeStatsScreen();AbyssUI.closeHome();true`);
+      assert(await evaluate(`!document.querySelector('[data-stats-open-study-history]')`));
+      await evaluate(`app.closeStatsScreen();AbyssUI.closeHome();true`);
       await evaluate(`document.querySelector('#dock-action-first-btn').focus();window.__confirmResult='pending';app.showConfirm({title:'恢复前确认',message:'保留当前学习记录。',confirmText:'继续'}).then(v=>window.__confirmResult=v);true`);
       await delay(100);
       assert(await evaluate(`document.querySelector('#confirm-modal').contains(document.activeElement)`));
@@ -130,7 +128,7 @@ withBrowserAudit(out, async ({ cdp, evaluate, baseUrl, pageErrors }) => {
       assert.deepEqual(await evaluate('window.__v2ScrollNodes.map(e=>({node:e.id||e.className,top:e.scrollTop}))'), before);
       assert(await evaluate('document.documentElement.scrollWidth <= innerWidth'));
       await shot(label + '-practice');
-      reports.push({ label, home, badges:badges.length, scroll:before, confirmation:true, history:true, dataActions:8 });
+      reports.push({ label, home, badges:badges.length, scroll:before, confirmation:true, history:false, dataActions:7 });
     }
   }
   assert.equal(await evaluate('window.__nativePrompts'), 0);
@@ -140,7 +138,7 @@ withBrowserAudit(out, async ({ cdp, evaluate, baseUrl, pageErrors }) => {
   await evaluate('app.showToast=window.__v2OriginalToast;true');
   assert.deepEqual(pageErrors, []);
   await evaluate("app.banks=[];app.currentBankId=null;AbyssUI.openHome('data');true");
-  assert(await evaluate("document.querySelector('#abyss-data-stats').disabled && document.querySelector('#abyss-data-history').disabled && !document.querySelector('#abyss-data-import').disabled && !document.querySelector('#abyss-data-webdav').disabled"));
+  assert(await evaluate("document.querySelector('#abyss-data-stats').disabled && !document.querySelector('#abyss-data-history') && !document.querySelector('#abyss-data-import').disabled && !document.querySelector('#abyss-data-webdav').disabled"));
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ reports, pageErrors }, null, 2));
-  process.stdout.write(JSON.stringify({ passed:reports.length, screenshots:reports.length*5, dataActions:8, empty:true, pageErrors }) + '\n');
+  process.stdout.write(JSON.stringify({ passed:reports.length, screenshots:reports.length*5, dataActions:7, empty:true, pageErrors }) + '\n');
 }).catch(error => { console.error(error); process.exitCode = 1; });

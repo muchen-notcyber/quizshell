@@ -14,6 +14,8 @@ withBrowserAudit(out,async({cdp,evaluate,pageErrors,baseUrl})=>{
   await cdp('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...p});await cdp('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...p});
  };
  const results=[];
+ await cdp('Network.enable');
+ await cdp('Network.setBlockedURLs',{urls:['https://*','*.bank','*/dictionary.js','*/builtin_bank.js','*/builtin_banks_extra.js','*/api/sync/*','*/__api/*']});
  await cdp('Page.addScriptToEvaluateOnNewDocument',{source:"localStorage.setItem('quiz_notice_permanent_agreed','true');localStorage.setItem('quiz_onboarding_done','true');"});
  await cdp('Page.navigate',{url:baseUrl+'/index.html'});
  for(let i=0;i<100&&!await evaluate('Boolean(window.app&&window.AbyssUI&&window.AIUI)');i++)await delay(100);
@@ -47,7 +49,7 @@ withBrowserAudit(out,async({cdp,evaluate,pageErrors,baseUrl})=>{
   const name=width+'-'+theme;
   await cdp('Emulation.setDeviceMetricsOverride',{width,height:width===390?844:900,deviceScaleFactor:1,mobile:width===390});
   await evaluate(`app.setTheme('${theme}');app.setUiEdition('spatial');AbyssUI.setMotionLevel('full');true`);
-  await run(()=>{AbyssUI.closeHome();app.jumpToScopeIndex(0);app.redoCurrentQuestion();app.renderCurrentQuestion();});
+  await run(()=>{localStorage.setItem('quiz_lesson_bar','on');AbyssUI.closeHome();app.jumpToScopeIndex(0);app.redoCurrentQuestion();app.renderCurrentQuestion();});
   const cassette=await run(()=>({modes:document.querySelectorAll('.v4-lesson-modes button').length,cassette:!!document.querySelector('.v4-cassette'),overflow:document.documentElement.scrollWidth-innerWidth}));
   assert.equal(cassette.modes,3);assert(cassette.cassette);assert(cassette.overflow<=1,JSON.stringify(cassette));
   const playing=await run(()=>{
@@ -67,8 +69,11 @@ withBrowserAudit(out,async({cdp,evaluate,pageErrors,baseUrl})=>{
   });assert.equal(chips.good,2);await shot(name+'-dictation');
   await run(()=>{document.getElementById('study-modal').classList.remove('open');app.handleOptionClick('A');});
   await delay(450);
+  // 上一轮书架悬停坐标可能落在当前选项上。移开指针后检查未悬停的透明度。
+  await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1});
+  await delay(300);
   const option=await run(()=>({correct:getComputedStyle(document.querySelector('.option-item.correct')).transform,classes:document.querySelector('.option-item.correct').className,motion:document.documentElement.dataset.motion,edition:document.documentElement.dataset.uiEdition,dim:getComputedStyle(document.querySelector('.option-item.locked:not(.correct):not(.wrong):not(.user-selected):not(.missed)')).opacity}));
-  assert(option.correct.includes('matrix3d'),JSON.stringify(option));assert.equal(option.dim,'0.36');await shot(name+'-answer');
+  assert.equal(option.correct,'matrix(1, 0, 0, 1, 0, -1)',JSON.stringify(option));assert.equal(option.dim,'0.6');await shot(name+'-answer');
   await run(()=>app.openSettingsDrawer());await delay(500);
   if(!await evaluate("document.querySelector('[data-ui-edition-choice=\"classic\"]').getBoundingClientRect().height>0"))await click('.set-acc:has(#settings-ui-edition) .set-acc-head');await delay(300);
   assert.notEqual(await evaluate("getComputedStyle(document.getElementById('practice-main')).transform"),'none');

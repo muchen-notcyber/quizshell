@@ -127,6 +127,18 @@ class LanSyncGzipTests(unittest.TestCase):
 
 
 class LanSessionTests(unittest.TestCase):
+    def test_modular_frontend_probe_installs_current_lan_features(self):
+        import importlib.util
+        filename = os.path.join(ROOT, 'tests', 'audit_native_sessions.py')
+        spec = importlib.util.spec_from_file_location('native_probe_fixture', filename)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        script = 'globalThis.window=globalThis;\n' + module.build_webview_probe_script()
+        script += "\nfor(const key of ['startLanSyncHost','stopLanSyncHost','renderLanPairCode']) { if(typeof Probe.prototype[key] !== 'function') throw Error('Missing '+key); }"
+        result = subprocess.run(['node'], input=script, cwd=ROOT, capture_output=True,
+                                text=True, encoding='utf-8', errors='replace', timeout=15)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
     def test_reopened_listener_and_expired_upload_or_approval(self):
         # 独立进程隔离临时配置目录和桌面桥使用的 __main__ 全局状态。
         script = os.path.join(ROOT, 'tests', 'audit_native_sessions.py')

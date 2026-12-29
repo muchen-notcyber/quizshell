@@ -1,4 +1,5 @@
 // [分片→app.js] 换机迁移：设备识别、笔记版本头、迁移字段与迁移计划｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Transfer {
   transferDevice() {
     const ua=window.navigator?.userAgent||'';
     const type=/iPad|Tablet/i.test(ua)?'平板':/iPhone|Mobile|Android/i.test(ua)?'手机':'电脑';
@@ -134,7 +135,8 @@
     }
     this.inspectTransfer(data);
     const mode=opts.mode==='overwrite'?'overwrite':'merge', full=mode==='overwrite';
-    const local=this.buildBackupPayload();
+    // Plans must not retain live references that edits can mutate during async recovery work.
+    const local=JSON.parse(JSON.stringify(this.buildBackupPayload()));
     const selected=new Set(opts.fields||Object.keys(this.transferFields()));
     const enabled=k=>selected.has(k);
     const out={banks:{},vocabByBank:{}}, pending=[], rows=[];
@@ -186,13 +188,13 @@
         if (['notes','favorites','playlists'].includes(group) && (b.syncMeta?.[group] || group in b)) {
           writes.add('sync_meta');
           writes.add(group);
-          (next.syncMeta??={})[group]=b.syncMeta?.[group]||{};
+          (next.syncMeta ?? (next.syncMeta = {}))[group]=b.syncMeta?.[group]||{};
         }
       }
       for (const [field,group] of Object.entries({history:'answers',deleted:'answers',clearedAt:'answers',wrongCleared:'wrong',prefs:'plan',materials:'materials'})) {
         if (enabled(group) && b.learning && field in b.learning) {
           writes.add('learning');
-          (next.learning??={})[field]=b.learning[field];
+          (next.learning ?? (next.learning = {}))[field]=b.learning[field];
           if (JSON.stringify(b.learning[field])!==JSON.stringify(old.learning[field])) detail.push(({history:'学习轨迹',deleted:'单题清除记录',clearedAt:'整库清除时间',wrongCleared:'错题移出时间',prefs:'计划偏好',materials:'个人材料'})[field]+'有变化');
         }
       }
@@ -204,15 +206,24 @@
       out.banks[id]=next;
       rows.push({key,id,name,detail,writes,resume:enabled('answers')?b.resume:null});
     }
-    if (!pending.length) {
-      if (opts.global!==false) {
-        for (const k of ['lessonArchive','dailyStats','examPlanConfig']) if (k in data) out[k]=data[k];
+    // 双端同步的全局学习记录与题库匹配无关。手动恢复仍遵循预览的字段范围。
+    const sync = !full && ['lan','cloud','webdav'].includes(opts.channel);
+    if (opts.global !== false && (sync || !pending.length)) {
+      for (const k of ['lessonArchive','dailyStats','examPlanConfig']) if (k in data) out[k]=data[k];
+      if (sync && data.settings?.dailyGoal != null) {
+        const { dailyGoal, dailyGoalUpdatedAt } = data.settings;
+        out.settings = { dailyGoal, dailyGoalUpdatedAt };
       }
-      if (opts.settings && full) {
-        if (data.settings) out.settings=data.settings;
-        if (data.examConfig && typeof data.examConfig==='object' && !Array.isArray(data.examConfig)) out.examConfig=data.examConfig;
-      }
+    }
+    if (!pending.length && opts.settings && full) {
+      if (data.settings) out.settings=data.settings;
+      if (data.examConfig && typeof data.examConfig==='object' && !Array.isArray(data.examConfig)) out.examConfig=data.examConfig;
     }
     return {local,out,rows,mode,pending};
   }
-
+}, {
+  inputs: 'banks currentBankId',
+  services: '_webdavFastHash _webdavStableStringify buildBackupBankRemap buildBackupPayload getPracticeProgress' + ' ' +
+    'mergeLearningBook mergeWordContexts newStudyId sanitizeBackupAnswers sanitizeBackupNotes' + ' ' +
+    'sanitizeBackupVocabEntry'
+});

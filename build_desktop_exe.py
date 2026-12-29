@@ -1,144 +1,20 @@
 # -*- coding: utf-8 -*-
+"""构建 QuizShell Windows 原生桌面客户端。"""
 import argparse
-from tools.web_assets import web_assets
+import importlib.util
 import json
 import os
-import secrets
 import shutil
 import subprocess
 import sys
 import zipfile
 
+from tools.web_assets import web_assets
+
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BUILD_DIR = os.path.join(ROOT, "desktop_build")
 WWW_DIR = os.path.join(BUILD_DIR, "www")
 BUILD_TEMP_DIR = os.path.join(ROOT, "build_temp")
-
-parser = argparse.ArgumentParser(description="构建 QuizShell Windows 原生桌面客户端")
-parser.add_argument("--brand-config", default="", help="可选：白牌化品牌配置文件路径 (brand.config.json)")
-cli_args, _ = parser.parse_known_args()
-
-brand_cfg = {}
-brand_src = os.path.abspath(cli_args.brand_config) if cli_args.brand_config else os.path.join(ROOT, "brand.config.json")
-if os.path.exists(brand_src):
-    with open(brand_src, "r", encoding="utf-8") as bf:
-        brand_cfg = json.load(bf) or {}
-with open(os.path.join(ROOT, "version.json"), "r", encoding="utf-8") as vf:
-    brand_cfg["versionName"] = json.load(vf)["versionName"]
-
-tenant_id = str(brand_cfg.get("tenantId") or "").strip()
-desktop_title = str(brand_cfg.get("desktopTitle") or brand_cfg.get("appName") or "QuizShell · 桌面版").strip() or "QuizShell · 桌面版"
-
-print("==================================================")
-print("   Building Standalone Windows Native Client...   ")
-print("==================================================")
-
-# 0. 校验全部源码分片与根目录产物的一致性。
-subprocess.run(["node", os.path.join(ROOT, "tools", "bundle_all.js"), "--check"], cwd=ROOT, check=True)
-
-# 1. 准备 staging 目录
-if os.path.exists(BUILD_DIR):
-    shutil.rmtree(BUILD_DIR, ignore_errors=True)
-os.makedirs(WWW_DIR, exist_ok=True)
-os.makedirs(BUILD_TEMP_DIR, exist_ok=True)
-
-for f in web_assets()['native']:
-    dst = os.path.join(WWW_DIR, f)
-    os.makedirs(os.path.dirname(dst), exist_ok=True)
-    shutil.copy2(os.path.join(ROOT, f), dst)
-
-if brand_cfg:
-    with open(os.path.join(WWW_DIR, "brand.config.json"), "w", encoding="utf-8") as bf:
-        json.dump(brand_cfg, bf, ensure_ascii=False, indent=2)
-
-# 2. 注入 Ed25519 非对称离线公钥与多租户配置（严禁写入私钥或对称发码主密钥）
-if tenant_id:
-    tenant_ed_path = os.path.join(ROOT, "tools", "tenants", f"{tenant_id}.ed25519.key.json")
-    if not os.path.exists(tenant_ed_path):
-        raise FileNotFoundError(f"品牌配置指定了 tenantId={tenant_id!r}，但缺少专属 Ed25519 密钥文件: {tenant_ed_path}")
-ed_cmd = ["node", os.path.join(ROOT, "tools", "activation_offline.js"), "pubkey"]
-if tenant_id:
-    ed_cmd.extend(["--tenant", tenant_id])
-pub_proc = subprocess.run(ed_cmd, cwd=ROOT, capture_output=True, text=True, check=True)
-offline_pubkey_hex = (pub_proc.stdout or "").strip().splitlines()[-1].strip().lower()
-if len(offline_pubkey_hex) != 64:
-    raise RuntimeError(f"获取 Ed25519 离线公钥失败: {offline_pubkey_hex!r}")
-
-act_file = os.path.join(WWW_DIR, "activation.js")
-with open(act_file, "r", encoding="utf-8") as f:
-    act_text = f.read()
-
-act_text = act_text.replace("var OFFLINE_PUBKEY_HEX = '';", f"var OFFLINE_PUBKEY_HEX = '{offline_pubkey_hex}';")
-if tenant_id:
-    safe_tid = tenant_id.replace("\\", "\\\\").replace("'", "\\'")
-    act_text = act_text.replace("var TENANT_ID = '';", f"var TENANT_ID = '{safe_tid}';")
-
-if "var OFFLINE_PUBKEY_HEX = '';" in act_text or offline_pubkey_hex not in act_text:
-    raise RuntimeError("Ed25519 公钥注入失败：activation.js 中未找到占位符 OFFLINE_PUBKEY_HEX")
-
-with open(act_file, "w", encoding="utf-8") as f:
-    f.write(act_text)
-print(f"[OK] Web assets ready with Ed25519 offline public key injected ({offline_pubkey_hex[:12]}...)")
-
-# 2.5 🛡️ 运行 VMP 虚拟化加壳引擎 (控制流平坦化 + 多态 RC4 加密 + 动态自解密词典)
-vmp_shield = os.path.join(ROOT, "tools", "vmp_shield.js")
-if os.path.exists(vmp_shield):
-    print("\n[VMP Shield] Running VMP Virtualization & Code Shield on desktop www assets...")
-    res_vmp = subprocess.run(["node", vmp_shield, "--target", WWW_DIR, "--native-aes"], cwd=ROOT)
-    if res_vmp.returncode != 0:
-        print(f"❌ VMP Shield failed with code {res_vmp.returncode}")
-        sys.exit(res_vmp.returncode)
-    print("[OK] VMP Virtualization complete for Windows Native App\n")
-
-# 2.6 🛡️ 全资产 AES-128-CBC (.enc) 加密 + 生成临时原生密钥模块 desktop_keys.py
-asset_key_bytes = secrets.token_bytes(16)
-asset_half_a = secrets.token_bytes(16)
-asset_half_b = bytes(k ^ a for k, a in zip(asset_key_bytes, asset_half_a))
-
-enc_script = os.path.join(ROOT, "tools", "encrypt_www.js")
-res_enc = subprocess.run(["node", enc_script, WWW_DIR, asset_key_bytes.hex()], cwd=ROOT)
-if res_enc.returncode != 0:
-    print(f"❌ encrypt_www.js failed with code {res_enc.returncode}")
-    sys.exit(res_enc.returncode)
-
-sys.path.insert(0, os.path.join(ROOT, "tools"))
-import build_update_pack as _upd_helper
-update_pubkey_hex = _upd_helper.load_or_create_update_signing_key()["publicKeyHex"]
-
-tenant_half_a = b""
-tenant_half_b = b""
-if tenant_id:
-    tenant_key_path = os.path.join(ROOT, "tools", "tenants", f"{tenant_id}.key.json")
-    if not os.path.exists(tenant_key_path):
-        raise FileNotFoundError(f"品牌配置指定了 tenantId={tenant_id!r}，但缺少专属租户密钥文件: {tenant_key_path}")
-    with open(tenant_key_path, "r", encoding="utf-8") as tkf:
-        tk_bytes = bytes.fromhex(json.load(tkf)["key"])
-    tenant_half_a = secrets.token_bytes(32)
-    tenant_half_b = bytes(k ^ a for k, a in zip(tk_bytes, tenant_half_a))
-
-desktop_keys_path = os.path.join(ROOT, "desktop_keys.py")
-with open(desktop_keys_path, "w", encoding="utf-8") as kf:
-    kf.write(
-        "# -*- coding: utf-8 -*-\n"
-        "# 构建期自动生成的安全公钥与资产解密分片，打包完成后立即删除\n"
-        f"ASSET_HALF_A = {asset_half_a!r}\n"
-        f"ASSET_HALF_B = {asset_half_b!r}\n"
-        f"OFFLINE_PUBKEY_HEX = {offline_pubkey_hex!r}\n"
-        f"UPDATE_PUBKEY_HEX = {update_pubkey_hex!r}\n"
-        f"TENANT_ID = {tenant_id!r}\n"
-        f"TENANT_HALF_A = {tenant_half_a!r}\n"
-        f"TENANT_HALF_B = {tenant_half_b!r}\n"
-    )
-print("[OK] Encrypted www/*.enc assets and generated desktop_keys.py")
-
-# 3. 生成 icon.ico（若无）及 PyInstaller 原生极速启动图 splash_native.png
-ico_path = os.path.join(ROOT, "icon.ico")
-if not os.path.exists(ico_path):
-    from PIL import Image
-    img = Image.open(os.path.join(ROOT, "icon.png"))
-    img.save(ico_path, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
-print("[OK] Native app icon ready")
-
 
 def build_splash_png(out_png_path, title_text):
     """构建期生成原生启动卡片图（避免 #ff00ff 洋红色透明通道误触发）。"""
@@ -178,91 +54,183 @@ def build_splash_png(out_png_path, title_text):
     canvas.save(out_png_path, format="PNG", optimize=True)
 
 
-splash_png = os.path.join(BUILD_DIR, "splash_native.png")
-try:
-    build_splash_png(splash_png, desktop_title)
-    has_splash = os.path.exists(splash_png)
-except Exception as sp_err:
-    print(f"[WARN] 跳过生成 splash_native.png: {sp_err}")
-    has_splash = False
+def prepare_pruned_espeak_data():
+    """精简 piper/espeak-ng-data：仅保留英文核心音素与词典（18.2MB -> ~0.9MB）。"""
+    import piper
+    piper_pkg_dir = os.path.dirname(piper.__file__)
+    piper_espeak_src = os.path.join(piper_pkg_dir, "espeak-ng-data")
+    piper_espeak_pruned = os.path.join(BUILD_DIR, "espeak-ng-data")
+    os.makedirs(piper_espeak_pruned, exist_ok=True)
+    keep_top = {"en_dict", "phondata", "phondata-manifest", "phonindex", "phontab", "intonations"}
+    for fn in keep_top:
+        src_f = os.path.join(piper_espeak_src, fn)
+        if os.path.exists(src_f):
+            shutil.copy2(src_f, os.path.join(piper_espeak_pruned, fn))
+    lang_src = os.path.join(piper_espeak_src, "lang")
+    if os.path.isdir(lang_src):
+        for r, _ds, fs in os.walk(lang_src):
+            for fn in fs:
+                if "en" in fn.lower():
+                    rel = os.path.relpath(os.path.join(r, fn), piper_espeak_src)
+                    dst_p = os.path.join(piper_espeak_pruned, rel)
+                    os.makedirs(os.path.dirname(dst_p), exist_ok=True)
+                    shutil.copy2(os.path.join(r, fn), dst_p)
+    pruned_kb = sum(
+        os.path.getsize(os.path.join(r, f))
+        for r, _, fs in os.walk(piper_espeak_pruned)
+        for f in fs
+    ) / 1024.0
+    print(f"[OK] Pruned espeak-ng-data to English-only ({pruned_kb:.1f} KB)")
+    return piper_espeak_pruned, os.path.join(piper_pkg_dir, "espeakbridge.pyd")
 
-# 3.5 精简 piper/espeak-ng-data：全库 4 个音色均为美式英语，仅保留英文核心音素与词典（18.2MB -> ~0.9MB）
-import piper
-piper_pkg_dir = os.path.dirname(piper.__file__)
-piper_espeak_src = os.path.join(piper_pkg_dir, "espeak-ng-data")
-piper_espeak_pruned = os.path.join(BUILD_DIR, "espeak-ng-data")
-os.makedirs(piper_espeak_pruned, exist_ok=True)
-keep_top = {"en_dict", "phondata", "phondata-manifest", "phonindex", "phontab", "intonations"}
-for fn in keep_top:
-    src_f = os.path.join(piper_espeak_src, fn)
-    if os.path.exists(src_f):
-        shutil.copy2(src_f, os.path.join(piper_espeak_pruned, fn))
-lang_src = os.path.join(piper_espeak_src, "lang")
-if os.path.isdir(lang_src):
-    for r, _ds, fs in os.walk(lang_src):
-        for fn in fs:
-            if "en" in fn.lower():
-                rel = os.path.relpath(os.path.join(r, fn), piper_espeak_src)
-                dst_p = os.path.join(piper_espeak_pruned, rel)
-                os.makedirs(os.path.dirname(dst_p), exist_ok=True)
-                shutil.copy2(os.path.join(r, fn), dst_p)
-pruned_kb = sum(os.path.getsize(os.path.join(r, f)) for r, _, fs in os.walk(piper_espeak_pruned) for f in fs) / 1024.0
-print(f"[OK] Pruned espeak-ng-data to English-only ({pruned_kb:.1f} KB)")
 
-piper_pyd = os.path.join(piper_pkg_dir, "espeakbridge.pyd")
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="构建 QuizShell Windows 原生桌面客户端")
+    parser.add_argument("--brand-config", default="", help="可选：白牌化品牌配置文件路径 (brand.config.json)")
+    parser.add_argument("--open-source", action="store_true", help="显式启用纯开源免激活明文构建模式")
+    parser.add_argument("--skip-offline-tts", action="store_true", help="跳过内置离线 TTS 模型与依赖打包")
+    parser.add_argument("--dry-run", action="store_true", help="仅执行资产准备与 .spec 语法校验，不调用 PyInstaller 编译")
+    cli_args = parser.parse_args(argv)
 
-# 4. 生成精简高效的 PyInstaller .spec：
-#    一次 Analysis 同时输出：
-#    - --onedir 免解压目录 -> 打包为 build_temp/app_bundle.zip（供安装版双击 0 解压秒开）
-#    - --onefile + 原生 Splash 绿色单文件版（大幅瘦身 + 0.1s 弹出启动图）
-print("\n[Running PyInstaller] Building slim onedir bundle & standalone single-file exe...")
-spec_path = os.path.join(BUILD_DIR, "QuizShell.spec")
-desktop_entry = os.path.join(ROOT, "desktop_app.py")
-models_dir = os.path.join(ROOT, "models")
+    brand_cfg = {}
+    brand_src = os.path.abspath(cli_args.brand_config) if cli_args.brand_config else os.path.join(ROOT, "brand.config.json")
+    if os.path.exists(brand_src):
+        with open(brand_src, "r", encoding="utf-8") as bf:
+            brand_cfg = json.load(bf) or {}
+    with open(os.path.join(ROOT, "version.json"), "r", encoding="utf-8") as vf:
+        brand_cfg["versionName"] = json.load(vf)["versionName"]
 
-splash_block = (
-    f"splash = Splash({splash_png!r},\n"
-    f"    binaries=a.binaries,\n"
-    f"    datas=a.datas,\n"
-    f"    text_pos=None,\n"
-    f"    minify_script=True,\n"
-    f"    always_on_top=False,\n"
-    f")\n"
-) if has_splash else ""
-splash_exe_args = "splash, splash.binaries," if has_splash else ""
+    default_title = "刷题壳"
+    desktop_title = str(brand_cfg.get("desktopTitle") or brand_cfg.get("appName") or default_title).strip() or default_title
+    exe_cn_name = "刷题壳"
 
-spec_content = f'''# -*- mode: python ; coding: utf-8 -*-
-from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules
+    print("==================================================")
+    print("   Building Open-Source Windows Native Client...  ")
+    print("==================================================")
 
-ort_binaries = collect_dynamic_libs('onnxruntime')
-ort_hiddenimports = ['onnxruntime'] + collect_submodules('onnxruntime.capi')
+    # 0. 校验全部源码分片与根目录产物的一致性。
+    subprocess.run(["node", os.path.join(ROOT, "tools", "bundle_all.js"), "--check"], cwd=ROOT, check=True)
 
-datas = [
-    ({WWW_DIR!r}, 'www'),
-    ({models_dir!r}, 'models'),
-    ({piper_espeak_pruned!r}, 'piper/espeak-ng-data'),
-]
+    # 1. 准备 staging 目录
+    if os.path.exists(BUILD_DIR):
+        shutil.rmtree(BUILD_DIR, ignore_errors=True)
+    os.makedirs(WWW_DIR, exist_ok=True)
+    os.makedirs(BUILD_TEMP_DIR, exist_ok=True)
 
-binaries = [
-    ({piper_pyd!r}, 'piper'),
-] + ort_binaries
+    for f in web_assets()['native']:
+        dst = os.path.join(WWW_DIR, f)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.copy2(os.path.join(ROOT, f), dst)
 
-hiddenimports = [
-    'desktop',
-    'desktop.migration',
-    'desktop.network',
-    'desktop.lan_sync',
-    'desktop.bridge_js',
-    'desktop.http_server',
-    'desktop.native_api',
-    'desktop_updater',
-    'desktop_security',
-    'desktop_keys',
-    'piper',
-    'piper.voice',
-    'piper.config',
-    'piper.phonemize_espeak',
-] + ort_hiddenimports
+    if brand_cfg:
+        with open(os.path.join(WWW_DIR, "brand.config.json"), "w", encoding="utf-8") as bf:
+            json.dump(brand_cfg, bf, ensure_ascii=False, indent=2)
+
+
+    # 3. 生成 icon.ico（若无）及 PyInstaller 原生极速启动图 splash_native.png
+    ico_path = os.path.join(ROOT, "icon.ico")
+    if not os.path.exists(ico_path) and os.path.exists(os.path.join(ROOT, "icon.png")):
+        try:
+            from PIL import Image
+            img = Image.open(os.path.join(ROOT, "icon.png"))
+            img.save(ico_path, format="ICO", sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+        except Exception as ico_err:
+            print(f"[WARN] 跳过生成 icon.ico: {ico_err}")
+    if os.path.exists(ico_path):
+        print("[OK] Native app icon ready")
+
+    splash_png = os.path.join(BUILD_DIR, "splash_native.png")
+    try:
+        build_splash_png(splash_png, desktop_title)
+        has_splash = os.path.exists(splash_png)
+    except Exception as sp_err:
+        print(f"[WARN] 跳过生成 splash_native.png: {sp_err}")
+        has_splash = False
+
+    # 3.5 可选离线 TTS（piper + onnxruntime + models）打包判定
+    models_dir = os.path.join(ROOT, "models")
+    has_piper = importlib.util.find_spec("piper") is not None
+    has_ort = importlib.util.find_spec("onnxruntime") is not None
+    has_models = os.path.isdir(models_dir)
+    bundle_tts = False
+    piper_espeak_pruned = ""
+    piper_pyd = ""
+    if cli_args.skip_offline_tts:
+        print("[INFO] 已指定 --skip-offline-tts，跳过内置离线 TTS 打包（运行时使用浏览器/系统 TTS）")
+    elif has_models and has_piper and has_ort:
+        bundle_tts = True
+        piper_espeak_pruned, piper_pyd = prepare_pruned_espeak_data()
+    else:
+        missing_tts = []
+        if not has_models:
+            missing_tts.append("models/")
+        if not has_piper:
+            missing_tts.append("piper")
+        if not has_ort:
+            missing_tts.append("onnxruntime")
+        print(f"[WARN] 开源模式缺少离线 TTS 组件 ({', '.join(missing_tts)})，已自动跳过离线语音打包")
+
+    # 4. 动态组装 PyInstaller .spec
+    has_real_updater = os.path.isfile(os.path.join(ROOT, "desktop_updater.py"))
+    spec_datas = [(WWW_DIR, "www")]
+    spec_binaries = []
+    spec_hiddenimports = [
+        "desktop",
+        "desktop.migration",
+        "desktop.network",
+        "desktop.lan_sync",
+        "desktop.bridge_js",
+        "desktop.http_server",
+        "desktop.native_api",
+        "desktop.updater_compat",
+        "desktop_security",
+    ]
+    if has_real_updater:
+        spec_hiddenimports.append("desktop_updater")
+    if bundle_tts:
+        spec_datas.extend([
+            (models_dir, "models"),
+            (piper_espeak_pruned, "piper/espeak-ng-data"),
+        ])
+        spec_binaries.append((piper_pyd, "piper"))
+        spec_hiddenimports.extend([
+            "piper",
+            "piper.voice",
+            "piper.config",
+            "piper.phonemize_espeak",
+        ])
+
+    spec_path = os.path.join(BUILD_DIR, "QuizShell.spec")
+    desktop_entry = os.path.join(ROOT, "desktop_app.py")
+    icon_arg = f"icon={ico_path!r}," if os.path.exists(ico_path) else ""
+
+    splash_block = (
+        f"splash = Splash({splash_png!r},\n"
+        f"    binaries=a.binaries,\n"
+        f"    datas=a.datas,\n"
+        f"    text_pos=None,\n"
+        f"    minify_script=True,\n"
+        f"    always_on_top=False,\n"
+        f")\n"
+    ) if has_splash else ""
+    splash_exe_args = "splash, splash.binaries," if has_splash else ""
+
+    if bundle_tts:
+        ort_collect_block = (
+            "from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules\n"
+            "ort_binaries = collect_dynamic_libs('onnxruntime')\n"
+            "ort_hiddenimports = ['onnxruntime'] + collect_submodules('onnxruntime.capi')\n"
+        )
+    else:
+        ort_collect_block = "ort_binaries = []\nort_hiddenimports = []\n"
+
+    spec_content = f'''# -*- mode: python ; coding: utf-8 -*-
+{ort_collect_block}
+datas = {spec_datas!r}
+
+binaries = {spec_binaries!r} + ort_binaries
+
+hiddenimports = {spec_hiddenimports!r} + ort_hiddenimports
 
 excludes = [
     'torch', 'torchvision', 'torchaudio',
@@ -330,7 +298,7 @@ exe_dir = EXE(
     strip=False,
     upx=False,
     console=False,
-    icon={ico_path!r},
+    {icon_arg}
 )
 coll = COLLECT(
     exe_dir,
@@ -350,77 +318,85 @@ exe_onefile = EXE(
     a.binaries,
     a.datas,
     [],
-    name='QuizShell',
+    name={exe_cn_name!r},
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
     upx=False,
     console=False,
-    icon={ico_path!r},
+    {icon_arg}
 )
 '''
 
-with open(spec_path, "w", encoding="utf-8") as sf:
-    sf.write(spec_content)
+    with open(spec_path, "w", encoding="utf-8") as sf:
+        sf.write(spec_content)
 
-work_path = os.path.join(BUILD_DIR, "pyi_work")
-dist_path = os.path.join(BUILD_DIR, "pyi_dist")
-cmd = [
-    sys.executable, "-m", "PyInstaller",
-    "--noconfirm",
-    "--clean",
-    f"--workpath={work_path}",
-    f"--distpath={dist_path}",
-    spec_path,
-]
+    # 验证生成的 .spec 文件本身语法合法
+    compile(spec_content, spec_path, "exec")
 
-pyi_env = os.environ.copy()
-pyi_env["PYINSTALLER_CONFIG_DIR"] = os.path.join(BUILD_DIR, "pyi_cache")
-try:
-    res = subprocess.run(cmd, cwd=ROOT, env=pyi_env)
-finally:
-    if os.path.exists(desktop_keys_path):
+    if cli_args.dry_run:
         try:
-            os.remove(desktop_keys_path)
-        except Exception:
-            pass
-if res.returncode != 0:
-    print(f"PyInstaller failed with code {res.returncode}")
-    sys.exit(res.returncode)
+            print(
+                "[DRY-RUN OK] mode=open-source, "
+                f"bundle_tts={bundle_tts}, has_updater={has_real_updater}, target={exe_cn_name}.exe"
+            )
+            return 0
+        finally:
+            shutil.rmtree(BUILD_DIR, ignore_errors=True)
 
-# 压缩 --onedir 目录为 build_temp/app_bundle.zip 供 build_installer_exe.py 打包
-onedir_out = os.path.join(dist_path, "QuizShell_onedir")
-bundle_zip_out = os.path.join(BUILD_TEMP_DIR, "app_bundle.zip")
-if os.path.isdir(onedir_out):
-    tmp_zip = bundle_zip_out + ".tmp"
-    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
-        for r, _ds, fs in os.walk(onedir_out):
-            for fn in fs:
-                full_p = os.path.join(r, fn)
-                rel_p = os.path.relpath(full_p, onedir_out)
-                zf.write(full_p, rel_p)
-    os.replace(tmp_zip, bundle_zip_out)
-    zip_mb = os.path.getsize(bundle_zip_out) / (1024 * 1024)
-    print(f"[OK] Ready onedir app_bundle.zip ({zip_mb:.1f} MB) for instant-launch installer")
+    print("\n[Running PyInstaller] Building slim onedir bundle & standalone single-file exe...")
+    work_path = os.path.join(BUILD_DIR, "pyi_work")
+    dist_path = os.path.join(BUILD_DIR, "pyi_dist")
+    cmd = [
+        sys.executable, "-m", "PyInstaller",
+        "--noconfirm",
+        "--clean",
+        f"--workpath={work_path}",
+        f"--distpath={dist_path}",
+        spec_path,
+    ]
 
-# 产物收敛至 release/ 目录
-release_dir = os.path.join(ROOT, "release")
-os.makedirs(release_dir, exist_ok=True)
-dist_exe = os.path.join(dist_path, "QuizShell.exe")
-final_exe = os.path.join(release_dir, "QuizShell.exe")
-shutil.copy2(dist_exe, final_exe)
-shutil.copy2(dist_exe, os.path.join(release_dir, "QuizShell.exe"))
+    pyi_env = os.environ.copy()
+    pyi_env["PYINSTALLER_CONFIG_DIR"] = os.path.join(BUILD_DIR, "pyi_cache")
+    res = subprocess.run(cmd, cwd=ROOT, env=pyi_env)
+    if res.returncode != 0:
+        print(f"PyInstaller failed with code {res.returncode}")
+        sys.exit(res.returncode)
 
-# 清理临时文件（保留 build_temp/app_bundle.zip 供紧接的 build_installer_exe.py 使用）
-shutil.rmtree(BUILD_DIR, ignore_errors=True)
-shutil.rmtree(os.path.join(ROOT, "build"), ignore_errors=True)
-shutil.rmtree(os.path.join(ROOT, "dist"), ignore_errors=True)
+    # 压缩 --onedir 目录为 build_temp/app_bundle.zip 供 build_installer_exe.py 打包
+    onedir_out = os.path.join(dist_path, "QuizShell_onedir")
+    bundle_zip_out = os.path.join(BUILD_TEMP_DIR, "app_bundle.zip")
+    if os.path.isdir(onedir_out):
+        tmp_zip = bundle_zip_out + ".tmp"
+        with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+            for r, _ds, fs in os.walk(onedir_out):
+                for fn in fs:
+                    full_p = os.path.join(r, fn)
+                    rel_p = os.path.relpath(full_p, onedir_out)
+                    zf.write(full_p, rel_p)
+        os.replace(tmp_zip, bundle_zip_out)
+        zip_mb = os.path.getsize(bundle_zip_out) / (1024 * 1024)
+        print(f"[OK] Ready onedir app_bundle.zip ({zip_mb:.1f} MB) for instant-launch installer")
 
-size_mb = os.path.getsize(final_exe) / (1024 * 1024)
-print("\n==================================================")
-print(f"SUCCESS! Standalone Native Windows App is ready:")
-print(f"  {final_exe} ({size_mb:.1f} MB)")
-print("  - 绿色单文件版：体积已精简并内置原生毫秒级启动图")
-print("  - 安装向导底座：已生成免解压秒开 app_bundle.zip")
-print("  - 内置硬件一机一码门禁，设备码自动锁定")
-print("==================================================")
+    # 产物收敛至 release/ 目录
+    release_dir = os.path.join(ROOT, "release")
+    os.makedirs(release_dir, exist_ok=True)
+    dist_exe = os.path.join(dist_path, f"{exe_cn_name}.exe")
+    final_exe = os.path.join(release_dir, f"{exe_cn_name}.exe")
+    shutil.copy2(dist_exe, final_exe)
+    shutil.copy2(dist_exe, os.path.join(release_dir, "QuizShell.exe"))
+
+    # 清理临时文件（保留 build_temp/app_bundle.zip 供紧接的 build_installer_exe.py 使用）
+    shutil.rmtree(BUILD_DIR, ignore_errors=True)
+    shutil.rmtree(os.path.join(ROOT, "build"), ignore_errors=True)
+    shutil.rmtree(os.path.join(ROOT, "dist"), ignore_errors=True)
+
+    size_mb = os.path.getsize(final_exe) / (1024 * 1024)
+    print("\n==================================================")
+    print(f"SUCCESS! {final_exe} ({size_mb:.1f} MB)")
+    print("==================================================")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

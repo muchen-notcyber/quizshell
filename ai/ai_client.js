@@ -143,8 +143,59 @@
     return t.trim();
   }
 
+  // 与 JSON 单反斜杠转义（\f / \t / \r / \b / \n）重名的常见 LaTeX 命令后缀匹配规则
+  const LATEX_COLLISION_RE = {
+    f: /^(?:rac|orall)\b/,
+    t: /^(?:imes|ext|heta|au|an|frac|ilde|riangle|herefore)\b|^o(?![a-zA-Z])/,
+    r: /^(?:ho|ight|angle|ceil|floor|ightarrow)\b/,
+    b: /^(?:eta|ar|inom|oldsymbol|ullet|ecause|ig[glmr]?)\b/,
+    n: /^(?:eq|abla)\b/
+  };
+
   /**
-   * 修复 JSON 字符串字面量内部未转义的换行/回车/制表符（国产大模型高频语法瑕疵）。
+   * 还原已被原生 JSON.parse 静默解析成控制字符的 LaTeX 命令（例如 \x0Crac → \frac）。
+   *
+   * 参数:
+   *   str: 经 JSON.parse 得到的字符串
+   * 返回:
+   *   修复后的字符串
+   */
+  function restoreLatexControlChars(str) {
+    if (typeof str !== 'string' || !/[\x08\x09\x0C\x0D]/.test(str)) return str;
+    return str
+      .replace(/\x0C(?=(?:rac|orall)\b)/g, '\\f')
+      .replace(/\x08(?=(?:eta|ar|inom|oldsymbol|ullet|ecause|ig[glmr]?)\b)/g, '\\b')
+      .replace(/\x0D(?=(?:ho|ight|angle|ceil|floor|ightarrow)\b)/g, '\\r')
+      .replace(/\x09(?=(?:imes|ext|heta|au|an|frac|ilde|riangle|herefore)\b|o(?![a-zA-Z]))/g, '\\t');
+  }
+
+  /**
+   * 递归修复解析后的 JSON 值中因单反斜杠 LaTeX 转义产生的控制字符。
+   *
+   * 参数:
+   *   val: JSON 解析后的任意值
+   * 返回:
+   *   修复后的值
+   */
+  function restoreLatexInValue(val) {
+    if (typeof val === 'string') return restoreLatexControlChars(val);
+    if (Array.isArray(val)) return val.map(restoreLatexInValue);
+    if (val && typeof val === 'object') {
+      const keys = Object.keys(val);
+      for (let i = 0; i < keys.length; i++) {
+        val[keys[i]] = restoreLatexInValue(val[keys[i]]);
+      }
+    }
+    return val;
+  }
+
+  /**
+   * 修复 JSON 字符串字面量内部未转义的换行/回车/制表符及单反斜杠 LaTeX 命令。
+   *
+   * 参数:
+   *   str: 原始候选 JSON 字符串
+   * 返回:
+   *   转义修复后的 JSON 字符串
    */
   function repairJsonControlChars(str) {
     let out = '';
@@ -157,8 +208,36 @@
           out += ch;
           escaped = false;
         } else if (ch === '\\') {
-          out += ch;
-          escaped = true;
+          const next = str[i + 1];
+          if (next == null) {
+            out += '\\\\';
+            continue;
+          }
+          if (next === '\\' || next === '"' || next === '/') {
+            out += ch + next;
+            i++;
+            continue;
+          }
+          if (next === 'u' && /^[0-9a-fA-F]{4}/.test(str.slice(i + 2, i + 6))) {
+            out += ch;
+            escaped = true;
+            continue;
+          }
+          const collisionRe = LATEX_COLLISION_RE[next];
+          if (collisionRe) {
+            if (collisionRe.test(str.slice(i + 2, i + 16))) {
+              // 明确是 LaTeX 命令（如 \frac、\times、\rho、\beta、\neq），补成双反斜杠
+              out += '\\\\' + next;
+              i++;
+            } else {
+              out += ch;
+              escaped = true;
+            }
+            continue;
+          }
+          // 其他非合法 JSON 转义字符（如 \sqrt、\cdot、\alpha、\eta、\Delta、\%、\( 等）自动补双反斜杠
+          out += '\\\\' + next;
+          i++;
         } else if (ch === '"') {
           out += ch;
           inStr = false;
@@ -192,11 +271,11 @@
 
     const tryParseCandidate = (candidate) => {
       try {
-        return JSON.parse(candidate);
+        return restoreLatexInValue(JSON.parse(candidate));
       } catch (e1) {
         try {
           const repaired = repairJsonControlChars(candidate).replace(/,\s*([}\]])/g, '$1');
-          return JSON.parse(repaired);
+          return restoreLatexInValue(JSON.parse(repaired));
         } catch (e2) {
           return null;
         }
@@ -654,10 +733,10 @@
 
     const tryParseCompleted = (rawCandidate) => {
       try {
-        return JSON.parse(rawCandidate);
+        return restoreLatexInValue(JSON.parse(rawCandidate));
       } catch (e1) {
         try {
-          return JSON.parse(repairJsonControlChars(rawCandidate).replace(/,\s*([}\]])/g, '$1'));
+          return restoreLatexInValue(JSON.parse(repairJsonControlChars(rawCandidate).replace(/,\s*([}\]])/g, '$1')));
         } catch (e2) {
           return null;
         }

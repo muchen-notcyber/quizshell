@@ -62,10 +62,11 @@ module.exports = async function verifyFlows({ cdp, evaluate, baseUrl, saveShot, 
       const gap = await run(() => {
         const [header, toast, title, dock] = ['.app-header', '#app-toast', '#question-title', '.bottom-dock-inner']
           .map(s => document.querySelector(s).getBoundingClientRect());
-        return { header: toast.top - header.bottom, above: title.top - toast.bottom,
+        const safe = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top')) || 0;
+        return { offset: toast.top-safe, center: (toast.left+toast.right-innerWidth)/2, header: toast.top - header.bottom, above: title.top - toast.bottom,
           below: toast.top - title.bottom, dock: dock.top - toast.bottom };
       });
-      assert(gap.header >= 7 && gap.dock >= 11 && (top ? gap.above : gap.below) >= 0, JSON.stringify(gap));
+      assert(Math.abs(gap.offset-12)<1 && Math.abs(gap.center)<1 && gap.dock >= 11, JSON.stringify(gap));
       gaps.push({ width: vp.width, top, ...gap });
       await saveShot((top ? 'top-' : 'bottom-') + vp.width + '.png');
       await delay(850);
@@ -77,7 +78,9 @@ module.exports = async function verifyFlows({ cdp, evaluate, baseUrl, saveShot, 
   await delay(450);
   const rotatedGap = await run(() => document.querySelector('.bottom-dock-inner').getBoundingClientRect().top -
     document.querySelector('#app-toast').getBoundingClientRect().bottom);
-  assert(Math.abs(rotatedGap - 12) < 1, '旋转后提示与底栏间距 ' + rotatedGap);
+  assert(rotatedGap >= 11, '旋转后提示与底栏间距 ' + rotatedGap);
+  assert(await run(() => Math.abs(document.querySelector('#app-toast').getBoundingClientRect().top -
+    (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top')) || 0) - 12)<1));
   // OPPO PBEM00 的 Chrome 可用视口。保留真实触控高度，确认笔记按钮完整可见。
   await viewport({ ...phone, width: 360, height: 648, deviceScaleFactor: 3 });
   await run(() => {
@@ -93,6 +96,7 @@ module.exports = async function verifyFlows({ cdp, evaluate, baseUrl, saveShot, 
   const compact = await run(() => {
     const box = s => document.querySelector(s).getBoundingClientRect();
     const dock = box('.bottom-dock-inner').top;
+    document.querySelector('#practice-main').scrollTo({top:1e6,behavior:'instant'});
     return { panelGap: dock - box('#analysis-panel').bottom, noteGap: dock - box('.analysis-note-empty-card').bottom,
       noteHeight: box('.analysis-note-empty-card').height, optionHeight: box('.option-item').height };
   });

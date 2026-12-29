@@ -68,53 +68,55 @@ test('1. style.css 四端胶囊、导出按钮、Toast、极速栏与嵌套徽�
   const styleCss = readRoot('style.css');
 
   // 1) 必读确认徽标防折行
-  const badgeBlock = styleCss.match(/\.notice-count-badge \.badge-tag \{[\s\S]*?\}/);
+  const badgeBlock = styleCss.match(/\.notice-count-badge \.badge-tag\s*\{[\s\S]*?\}/);
   assert.ok(badgeBlock, '应存在 .notice-count-badge .badge-tag 样式块');
-  assert.ok(badgeBlock[0].includes('white-space: nowrap;'), '.badge-tag 必须禁止折行');
-  assert.ok(badgeBlock[0].includes('flex-shrink: 0;'), '.badge-tag 必须设置 flex-shrink: 0');
+  assert.match(badgeBlock[0], /white-space:\s*nowrap\s*[;}]/, '.badge-tag 必须禁止折行');
+  assert.match(badgeBlock[0], /flex-shrink:\s*0\s*[;}]/, '.badge-tag 必须设置 flex-shrink: 0');
 
   // 2) Toast 宽度自适应，防止窄屏下被压成半屏宽并异常换行
-  const toastBlock = styleCss.match(/\.app-toast \{[\s\S]*?\}/);
+  const toastBlock = styleCss.match(/\.app-toast\s*\{[\s\S]*?\}/);
   assert.ok(toastBlock, '应存在 .app-toast 样式块');
-  assert.ok(toastBlock[0].includes('width: max-content;'), '.app-toast 必须设置 width: max-content');
-  assert.ok(toastBlock[0].includes('box-sizing: border-box;'), '.app-toast 必须设置 box-sizing: border-box');
+  assert.match(toastBlock[0], /width:\s*max-content\s*[;}]/, '.app-toast 必须设置 width: max-content');
+  assert.match(toastBlock[0], /box-sizing:\s*border-box\s*[;}]/, '.app-toast 必须设置 box-sizing: border-box');
 
   // 3) 备份导出按钮防挤压折行与紧贴高度
-  assert.ok(
-    styleCss.includes('.backup-actions .modal-cancel-btn { flex: 1 1 130px; white-space: nowrap; }'),
+  assert.match(
+    styleCss,
+    /\.backup-actions \.modal-cancel-btn\s*\{\s*flex:\s*1 1 130px;\s*white-space:\s*nowrap\s*[;}]/,
     '.backup-actions .modal-cancel-btn 必须设置 min-basis 130px 与 white-space: nowrap'
   );
-  const cancelBlock = styleCss.match(/\.modal-cancel-btn \{[\s\S]*?\}/);
-  assert.ok(cancelBlock && cancelBlock[0].includes('height: auto;') && cancelBlock[0].includes('padding: 8px 12px;'));
+  const cancelBlock = styleCss.match(/\.modal-cancel-btn\s*\{[\s\S]*?\}/);
+  assert.ok(cancelBlock && /height:\s*auto\s*[;}]/.test(cancelBlock[0]) && /padding:\s*8px 12px\s*[;}]/.test(cancelBlock[0]));
 
   assert.ok(!styleCss.includes('.speed-run-hud'), '已下线连刷浮层不保留样式');
 
   // 5) 桌面端布局切换胶囊自适应高度与内边距
-  const desktopBtnBlock = styleCss.match(/\.desktop-layout-btn \{[\s\S]*?\}/);
+  const desktopBtnBlock = styleCss.match(/\.desktop-layout-btn\s*\{[\s\S]*?\}/);
   assert.ok(desktopBtnBlock, '应存在 .desktop-layout-btn 样式块');
-  assert.ok(desktopBtnBlock[0].includes('height: auto !important;'));
-  assert.ok(desktopBtnBlock[0].includes('padding: 5px 11px !important;'));
+  assert.match(desktopBtnBlock[0], /height:\s*auto\s*!important/);
+  assert.match(desktopBtnBlock[0], /padding:\s*5px 11px\s*!important/);
 
   // 6) 嵌套数字徽标放大内边距消除 22px 特大字贴边，同时保留平板测试断言的 min-height: 18px
   const numericBadge = styleCss.match(/\.vocab-pill-badge,[^{}]+\.stats-trend-dot\s*\{([^}]+)\}/);
   assert.ok(numericBadge, '嵌套数字徽标使用同一套弹性尺寸');
-  assert.match(numericBadge[1], /height:\s*auto\s*;/);
-  assert.match(numericBadge[1], /min-height:\s*18px\s*;/);
-  assert.match(numericBadge[1], /padding:\s*3px 7px\s*;/);
+  assert.match(numericBadge[1], /height:\s*auto\s*(?:;|$)/);
+  assert.match(numericBadge[1], /min-height:\s*18px\s*(?:;|$)/);
+  assert.match(numericBadge[1], /padding:\s*3px 7px\s*(?:;|$)/);
 
   // 7) 新增更新中心 / FSRS / 跨科搜索胶囊纳入统一弹性基座，手写按钮宽度自适应
   for (const cls of ['.badge-tag', '.au-ver-pill', '.au-plat-pill', '.au-new-badge', '.fsrs-btn-sm', '.sheet-search-bank-badge', '.lan-sync-tab', '.backup-mode-btn']) {
-    assert.ok(styleCss.includes(cls + ',\n') || styleCss.includes(cls + ' {\n'), '弹性胶囊基座缺少: ' + cls);
+    const escaped = cls.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    assert.match(styleCss, new RegExp(escaped + '\\s*[,{]'), '弹性胶囊基座缺少: ' + cls);
   }
 });
 
 test('2. ui_refine.css 手机窄屏题头胶囊与交互控件恢复垂直内边距与行高', () => {
   const uiRefineCss = readRoot('ui_refine.css');
-  assert.strictEqual(uiRefineCss.includes('padding: 0 6.5px !important;'), false, '英语题库窄屏 .zen-tool-btn 不应将上下 padding 设为 0');
-  assert.strictEqual(uiRefineCss.includes('padding: 0 7px !important;'), false, '≤390px .zen-tool-btn 不应将上下 padding 设为 0');
-  assert.match(uiRefineCss, /\.question-header-zen \.zen-tool-btn\s*\{[^}]*padding: 3px 8px;[^}]*line-height: 1\.25;/);
-  assert.ok(uiRefineCss.includes('padding: 3px 7px !important;'));
-  assert.ok(uiRefineCss.includes('padding: 2px 7px;'));
+  assert.strictEqual(/padding:\s*0 6\.5px\s*!important/.test(uiRefineCss), false, '英语题库窄屏 .zen-tool-btn 不应将上下 padding 设为 0');
+  assert.strictEqual(/padding:\s*0 7px\s*!important/.test(uiRefineCss), false, '≤390px .zen-tool-btn 不应将上下 padding 设为 0');
+  assert.match(uiRefineCss, /\.question-header-zen \.zen-tool-btn\s*\{[^}]*padding:\s*3px 8px;[^}]*line-height:\s*1\.25\s*[;}]/);
+  assert.match(uiRefineCss, /padding:\s*3px 7px\s*!important/);
+  assert.match(uiRefineCss, /padding:\s*2px 7px\s*[;}]/);
 });
 
 test('3. iPadOS 13+ Safari 桌面 UA（Macintosh + maxTouchPoints > 1）不误判为电脑端', () => {

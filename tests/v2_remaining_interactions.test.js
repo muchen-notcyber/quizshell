@@ -41,7 +41,7 @@ function environment() {
   const ctx=vm.createContext({window:win,document:doc,Date:Clock,Math,Number,String,Array,Map,Boolean,Promise,
     setTimeout:(fn,ms)=>{const id=++seq;timers.set(id,{fn,at:now+ms});return id;},clearTimeout:id=>timers.delete(id),
     requestAnimationFrame:fn=>{const id=++seq;timers.set(id,{fn,at:now+16});return id;},cancelAnimationFrame:id=>timers.delete(id)});
-  const UI=vm.runInContext('class UI { '+source('src/app/27_10_ui_interaction_details.js')+source('src/app/20_35_bind_interaction_detail_events.js')+source('src/app/30_30_scope_shuffle_translation.js')+'};UI',ctx);
+  const UI=vm.runInContext(require('./feature_fixture')(source('src/app/27_10_ui_interaction_details.js')+source('src/app/20_35_bind_interaction_detail_events.js')+source('src/app/30_30_scope_shuffle_translation.js')),ctx);
   const app=new UI();app.dom={appToast:new Element(),examSubmitBtn:new Element('button')};
   const advance=ms=>{const end=now+ms;let count=0;while(true){const next=[...timers].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;assert(++count<1000,'定时器不能无界重入');now=next[1].at;timers.delete(next[0]);next[1].fn();}now=end;};
   return {app,win,doc,advance,timers,Element};

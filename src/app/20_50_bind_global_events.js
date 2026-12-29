@@ -1,4 +1,5 @@
 // [分片→app.js] 事件绑定：全局键盘快捷键、自定义快捷键录制弹窗、窗口事件｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindGlobalEvents {
   bindKeyboardGlobalEvents() {
     // 9.5 电脑端专属：自定义键盘快捷键弹窗（打开 / 关闭 / 点击遮罩关闭 / 录制绑定 / 恢复默认）
     const keyboardHelpBtn = document.getElementById('keyboard-help-btn');
@@ -432,3 +433,17 @@
       }
     });
   }
+}, {
+  published: '_shortcutLiveKey _shortcutPreview',
+  inputs: '_visitBusy dom examSession isDesktopShortcuts isReciteMode multiTempSelection',
+  state: '_recordingShortcutAction _shortcutLiveKey _shortcutPreview',
+  elements: 'appNoticeScreen examSheetOverlay settingsDrawerOverlay',
+  services: 'closeSettingsDrawer examNavigate formatShortcutKey getCurrentBankAnswers getCurrentQuestion' + ' ' +
+    'getEffectiveShortcutKey getExamActiveIndex getExamActiveList getQuestionDisplayView handleBackAction' + ' ' +
+    'handleExamOptionClick handleOptionClick isAnyModalOrDrawerOpen isForbiddenShortcutKey' + ' ' +
+    'isMultipleQuestion isQuestionRecordHidden jumpToNextUnanswered jumpToNextWrong matchShortcut' + ' ' +
+    'navigate normalizeShortcutEvent openExamSheet openSheetFullscreen previewShortcutBinding' + ' ' +
+    'redoCurrentQuestion renderKeyboardShortcutsModal resetCustomShortcuts setCustomShortcut' + ' ' +
+    'showPracticeKeys showToast submitExamMultipleChoice submitMultipleChoice toggleAnalysisCollapsed' + ' ' +
+    'toggleCurrentFavorite toggleImmersiveMode toggleReciteMode toggleReciteOptionTrans'
+});

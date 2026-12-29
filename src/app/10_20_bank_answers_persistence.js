@@ -1,4 +1,5 @@
 // [分片→app.js] 作答/收藏/错题次数/错因的读写与延迟落盘、同步元数据与删除记录、错题筛选统计｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BankAnswersPersistence {
   /**
    * 后台延迟预加载完成回调：将 IndexedDB 中的历史记录无损合并进内存（保留启动窗口内新写入作答）并刷新视图。
    */
@@ -436,15 +437,8 @@
   }
 
   getCurrentBankWrongCounts() {
-    const bid = this.currentBankId;
     if (!this.wrongCountsMap) this.wrongCountsMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.wrongCountsMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.wrongCountsMap, bid)) {
-        this.wrongCountsMap[bid] = {};
-      }
-    }
-    return this.wrongCountsMap[bid];
+    return bankRecord(() => this.wrongCountsMap, this.currentBankId, id => this.loadBankData(id));
   }
 
   // ================= 📊 题目难易度估算（题库无难度字段，按题面特征启发式打分） =================
@@ -455,35 +449,7 @@
     const cacheKey = `${this.currentBankId || ''}_${q.id}`;
     if (this._difficultyCache.has(cacheKey)) return this._difficultyCache.get(cacheKey);
 
-    const strip = html => String(html || '').replace(/<[^>]+>/g, '').replace(/\s+/g, '');
-    const stem = strip(q.question);
-    const optionTexts = (q.options || []).map(o => strip(o.text));
-    let score = 30;
-    let calc = false;
-
-    // 数值/计算特征：题干多个数字，或选项全为数值
-    const numbers = stem.match(/\d+(?:\.\d+)?/g) || [];
-    const numericOption = optionTexts.length >= 3 && optionTexts.every(t => /^[-+]?[\d.,%∞±]*$/.test(t) && /\d/.test(t));
-    if (numbers.length >= 2 || numericOption) { score += 40; calc = true; }
-
-    // 长题干
-    if (stem.length > 60) score += 12;
-    if (stem.length > 120) score += 10;
-
-    // 选项干扰度：文字选项长度接近（都像）→ 难；判断式选项 → 易
-    const judgeWords = ['对', '错', '正确', '不正确', '是', '不是', '可以', '不可以', '以上'];
-    const isJudgeLike = optionTexts.length <= 4 && optionTexts.every(t => t.length <= 4 && judgeWords.some(w => t.includes(w)));
-    if (isJudgeLike) {
-      score -= 15;
-    } else if (!numericOption && optionTexts.every(t => t.length >= 4)) {
-      const lens = optionTexts.map(t => t.length);
-      const spread = Math.max(...lens) - Math.min(...lens);
-      if (spread <= 2) score += 14;
-    }
-
-    score = Math.max(0, Math.min(100, score));
-    const level = score < 45 ? 'easy' : (score < 68 ? 'mid' : 'hard');
-    const result = { level, score, calc };
+    const result = QuizDomainServices.review.difficulty(q);
     this._difficultyCache.set(cacheKey, result);
     return result;
   }
@@ -519,15 +485,8 @@
   }
 
   getCurrentBankCauses() {
-    const bid = this.currentBankId;
     if (!this.userCausesMap) this.userCausesMap = {};
-    if (!Object.prototype.hasOwnProperty.call(this.userCausesMap, bid)) {
-      if (bid != null && bid !== '') this.loadBankData(bid);
-      if (!Object.prototype.hasOwnProperty.call(this.userCausesMap, bid)) {
-        this.userCausesMap[bid] = {};
-      }
-    }
-    return this.userCausesMap[bid];
+    return bankRecord(() => this.userCausesMap, this.currentBankId, id => this.loadBankData(id));
   }
 
   getQuestionCause(qId) {
@@ -590,45 +549,13 @@
     const baseList = this.getScopeBaseQuestions(bank);
     const answers = this.getCurrentBankAnswers();
     const causes = this.getCurrentBankCauses();
-    const allWrongList = baseList.filter(q => {
-      const wc = this.getQuestionWrongCount(q.id);
-      const r = answers[q.id];
-      return wc > 0 || (r && r.answered && !r.isCorrect);
-    });
-
-    const countStats = { all: allWrongList.length, once: 0, twice: 0, multi: 0 };
-    allWrongList.forEach(q => {
-      const wc = this.getQuestionWrongCount(q.id);
-      if (wc === 1) countStats.once++;
-      else if (wc === 2) countStats.twice++;
-      else if (wc >= 3) countStats.multi++;
-      else countStats.once++;
-    });
-    this._wrongCountStats = countStats;
-
-    this.wrongCountFilter = this.wrongCountFilter || 'all';
-    let filteredByCount = allWrongList;
-    if (this.wrongCountFilter === '1') {
-      filteredByCount = allWrongList.filter(q => {
-        const wc = this.getQuestionWrongCount(q.id);
-        return wc === 1 || (wc === 0 && answers[q.id] && !answers[q.id].isCorrect);
-      });
-    } else if (this.wrongCountFilter === '2') {
-      filteredByCount = allWrongList.filter(q => this.getQuestionWrongCount(q.id) === 2);
-    } else if (this.wrongCountFilter === '3+') {
-      filteredByCount = allWrongList.filter(q => this.getQuestionWrongCount(q.id) >= 3);
-    }
-
-    const causeCounts = { all: filteredByCount.length, concept: 0, unmemorized: 0, careless: 0, unassigned: 0 };
-    filteredByCount.forEach(q => {
-      const c = causes[q.id] || (answers[q.id] && answers[q.id].cause);
-      if (c === 'concept') causeCounts.concept++;
-      else if (c === 'unmemorized') causeCounts.unmemorized++;
-      else if (c === 'careless') causeCounts.careless++;
-      else causeCounts.unassigned++;
-    });
-    this._wrongCauseCounts = causeCounts;
-    return { allWrongList, filteredByCount, countStats, causeCounts };
+    this.wrongCountFilter || (this.wrongCountFilter = 'all');
+    const result = QuizDomainServices.review.stats(
+      baseList, answers, causes, this.getCurrentBankWrongCounts(), this.wrongCountFilter
+    );
+    this._wrongCountStats = result.countStats;
+    this._wrongCauseCounts = result.causeCounts;
+    return result;
   }
 
   renderWrongCauseFilterBar() {
@@ -653,4 +580,18 @@
       button.querySelector('.wrong-count-badge').textContent = counts[filter] ?? 0;
     }
   }
-
+}, {
+  published: '_saveFsrsTimers _savePlaylistsTimers',
+  inputs: '_answerSummaries _books banks currentBankId currentChapterId currentSectionId currentTheme' + ' ' +
+    'examSession filterMode userAnswersMap userFavoritesMap userFsrsMap userNotesMap userPlaylistsMap',
+  state: '_bankSyncMeta _difficultyCache _saveAnswersTimer _saveAnswersTimers _saveCausesTimer' + ' ' +
+    '_saveCausesTimers _saveDailyStatsTimer _saveFavTimer _saveFavTimers _saveFsrsTimer _saveFsrsTimers' + ' ' +
+    '_saveLearningTimers _saveNotesTimer _saveNotesTimers _savePlaylistsTimer _savePlaylistsTimers' + ' ' +
+    '_saveWrongTimer _saveWrongTimers _userStorePreloadBound _wrongCauseCounts _wrongCountStats' + ' ' +
+    'dailyStatsMap userCausesMap userVocabList wrongCountFilter wrongCountsMap',
+  services: 'applyScopeAndRender clearWrongEntries emit flushInlineNoteDraft flushLastState flushSaveBankFsrs' + ' ' +
+    'flushSaveBankNotes flushSaveBankPlaylists flushSaveDailyStats flushSaveLearningBook getCurrentBank' + ' ' +
+    'getCurrentBankAnswers learningBook loadBankData loadUserVocab markSyncDirty' + ' ' +
+    'maybePromptResumeExamDraft mergeDailyStats mergeLearningBook newStudyId noteSignature' + ' ' +
+    'recoverStudyCards sanitizeBankSyncMeta saveExamDraft saveUserVocab setWrongFrequencyOpen showToast'
+});

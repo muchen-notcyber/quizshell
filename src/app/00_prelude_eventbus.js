@@ -38,7 +38,7 @@ window.addEventListener('unhandledrejection', e => {
 });
 
 // 运行时版本号（与 version.json 对齐；发版时同步更新）
-const APP_VERSION = '1.2.1';
+const APP_VERSION = '1.2.3';
 
 // ================= 💾 safeStorage：localStorage 安全封装（P0 安全网） =================
 // 配额满 / 存储被禁用等异常不再静默：记录诊断并提示用户导出备份。

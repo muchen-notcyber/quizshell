@@ -1,4 +1,5 @@
-// [分片→app.js] FSRS-4.5 记忆调度、考期计划、隐形考官抽测、错题卡导出；QuizApp 类在此收尾并挂到 window｜只改分片；改完 npm run build:app
+// [分片→app.js] FSRS-4.5 记忆调度、考期计划、隐形考官抽测、错题卡导出｜只改分片；改完 npm run build:app
+QuizFeatures.define(class FsrsExamPlanner {
   // ================= 🧠 T3: FSRS-4.5 记忆调度与考期倒计时 =================
   loadExamPlanConfig() {
     const raw = safeStorage.getJSON('quiz_exam_plan_v1', null);
@@ -95,28 +96,7 @@
   }
 
   sanitizeBackupFsrs(obj) {
-    const out = {};
-    if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
-    const fin = (v, min, max, def = 0) => {
-      const n = Number(v);
-      return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
-    };
-    Object.keys(obj).forEach(qid => {
-      const c = obj[qid];
-      if (!c || typeof c !== 'object') return;
-      out[qid] = {
-        state: (c.state === 'learning' || c.state === 'review' || c.state === 'relearning') ? c.state : 'new',
-        stability: fin(c.stability, 0, 36500, 0),
-        difficulty: fin(c.difficulty, 0, 10, 0),
-        elapsedDays: fin(c.elapsedDays, 0, 36500, 0),
-        scheduledDays: fin(c.scheduledDays, 0, 36500, 0),
-        reps: Math.floor(fin(c.reps, 0, 1000000, 0)),
-        lapses: Math.floor(fin(c.lapses, 0, 1000000, 0)),
-        due: fin(c.due, 0, Number.MAX_SAFE_INTEGER, 0),
-        lastReview: fin(c.lastReview, 0, Number.MAX_SAFE_INTEGER, 0)
-      };
-    });
-    return out;
+    return QuizDomainServices.fsrsPlanner.sanitizeBackupFsrs(obj);
   }
 
   getBankExamDate(bankId = this.currentBankId) {
@@ -127,68 +107,29 @@
     const bank = (this.banks && this.banks.find(b => String(b.id) === String(bankId))) || this.getCurrentBank();
     if (!bank || !window.FSRSEngine || typeof window.FSRSEngine.planExamStudy !== 'function') return null;
     if (typeof this.loadBankData === 'function') this.loadBankData(bank.id);
-    const total = this.getBankQuestionCount(bank);
-    const answers = (this.userAnswersMap && this.userAnswersMap[bank.id]) || {};
-    const fsrsMap = this.getBankFsrsMap(bank.id);
-    const now = Date.now();
-    let answered = 0, correct = 0, mastered = 0, due = 0, wrong = 0;
-    const cards = [];
-    // Question updates can remove IDs while preserving their historical data.
-    // Metadata-only banks cannot be checked until their questions are hydrated.
-    const validIds = bank._lazyStub ? null : new Set((bank.questions || []).map(q => String(q.id)));
-    Object.keys(answers).forEach(qid => {
-      if (validIds && !validIds.has(qid)) return;
-      const r = answers[qid];
-      if (r && r.answered) {
-        answered++;
-        if (r.isCorrect) {
-          correct++;
-          mastered++;
-        } else {
-          wrong++;
-        }
-      }
-    });
-    Object.keys(fsrsMap).forEach(qid => {
-      if (validIds && !validIds.has(qid)) return;
-      const c = fsrsMap[qid];
-      if (c && c.lastReview > 0) {
-        cards.push(c);
-        if (c.due > 0 && c.due <= now) due++;
-      }
-    });
-    const recentAcc = answered > 0 ? (correct / answered) : 0.72;
-    return window.FSRSEngine.planExamStudy({
-      totalQuestions: total,
-      answeredCount: answered,
-      masteredCount: mastered,
-      dueCount: due,
-      wrongCount: wrong,
+    const planInput = QuizDomainServices.fsrsPlanner.buildFsrsPlanInput({
+      bank,
+      totalQuestions: this.getBankQuestionCount(bank),
+      answers: (this.userAnswersMap && this.userAnswersMap[bank.id]) || {},
+      fsrsMap: this.getBankFsrsMap(bank.id),
       examDate: this.getBankExamDate(bank.id),
-      recentAccuracy: recentAcc,
-      fsrsCards: cards,
-      now
+      now: Date.now()
     });
+    return window.FSRSEngine.planExamStudy(planInput);
   }
 
   // ---------- 3. 🕵️ “隐形考官”智能抽测 (Stealth Exam) ----------
   pickStealthExamQuestion() {
     const bank = this.getCurrentBank();
     if (!bank || !bank.questions || bank.questions.length < 5) return null;
-    const answers = this.getCurrentBankAnswers();
     const curQ = this.getCurrentQuestion();
-
-    // 候选池：历史答对且置信度为 mastered 或 answered 的题目
-    const candidates = bank.questions.filter(q => {
-      if (curQ && String(q.id) === String(curQ.id)) return false;
-      const ans = answers[q.id];
-      const isGood = (ans && ans.answered && ans.isCorrect);
-      return isGood;
-    });
-
+    const candidates = QuizDomainServices.fsrsPlanner.pickStealthExamCandidates(
+      bank.questions,
+      this.getCurrentBankAnswers(),
+      curQ ? curQ.id : null
+    );
     if (candidates.length === 0) return null;
-    const picked = candidates[Math.floor(Math.random() * candidates.length)];
-    return picked;
+    return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
   triggerStealthExamIfDue() {
@@ -536,7 +477,7 @@
     // 6. 底部格言与时间戳
     ctx.fillStyle = '#64748b';
     ctx.font = '16px "PingFang SC", "Microsoft YaHei", sans-serif';
-    ctx.fillText('把每一次做错，都变成考场上不丢的每一分 · QuizShell 刷题壳', padding, curY + 24);
+    ctx.fillText('把每一次做错，都变成考场上不丢的每一分 · ' + (globalThis.__BRAND_CONFIG__?.appFullTitle || '刷题壳') + ' QuizShell', padding, curY + 24);
 
     const timeStr = new Date().toLocaleDateString();
     ctx.fillText(timeStr, W - padding - ctx.measureText(timeStr).width, curY + 24);
@@ -632,8 +573,13 @@
       this.showToast('请直接点击“保存图片”');
     }
   }
-}
-
-// 确保 QuizApp 在全局作用域可用（防止加壳后闭包隔离导致外部 new QuizApp 报错）
-window.QuizApp = QuizApp;
-
+}, {
+  inputs: 'banks currentBankId currentIndex dom examSession isReciteMode stealthExamEnabled stealthExamInterval' + ' ' +
+    'userAnswersMap userCausesMap',
+  state: '_activeStealthQuestion _saveFsrsTimers _stealthStreak _stealthToastTimer _viewingStealthQuestion' + ' ' +
+    'examPlanConfig userFsrsMap',
+  elements: 'wrongCardCanvas wrongCardLoading wrongCardModal',
+  services: 'activePracticeRound escapeHtml extractAnswerKeySet getBankQuestionCount getCurrentBank' + ' ' +
+    'getCurrentBankAnswers getCurrentQuestion getQuestionCause getQuestionDisplayView learningBook' + ' ' +
+    'loadBankData markSyncDirty renderStatsScreen resolveCanonicalAnswerKeys setQuestionCause showToast'
+});

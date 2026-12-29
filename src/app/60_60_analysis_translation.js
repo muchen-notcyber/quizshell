@@ -1,4 +1,5 @@
 // [分片→app.js] 英语题库的题目汉译、答案翻译、解析详情与解析生词角标｜只改分片；改完 npm run build:app
+QuizFeatures.define(class AnalysisTranslation {
   // ================= 英语题库专属：题目汉译与答案翻译 =================
   // 1. 提取无答案的“题目汉译”（将【...】和中文字符的 [...] 替换为【______】，防止提前剧透做题）
   getStemTranslation(translation) {
@@ -250,4 +251,11 @@
       this.showToast('已开启题目汉译（答完题或背题模式下自动显示）');
     }
   }
-
+}, {
+  inputs: 'currentBankId dom isReciteMode',
+  state: 'showEnglishTranslation',
+  elements: 'analysisContentInner stemTransBadge stemTransBox stemTransText toggleStemTransBtn',
+  services: 'addWordToVocab escapeHtml formatRichText getCurrentBankAnswers getCurrentQuestion getQuestionNote' + ' ' +
+    'isQuestionRecordHidden isWordInVocab removeWordFromVocab renderResultBannerTwin setupImageFallbacks' + ' ' +
+    'showLessonSources showToast speakEnglish stripHtml syncPracticeReadingDesk'
+});

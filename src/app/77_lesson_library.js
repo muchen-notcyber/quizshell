@@ -1,4 +1,5 @@
 // [分片→app.js] 课程资料：词语境与词源、讲解来源对照卡片、材料保存与合并、删除题库时的笔记存档｜只改分片；改完 npm run build:app
+QuizFeatures.define(class LessonLibrary {
   wordContext(q,word,meaning) {
     const bank=this.getCurrentBank();
     const sentence=this.stripHtml(this.readingText(q));
@@ -167,4 +168,8 @@
       if (stale && !this.examSession) this.studyElement(d,'button','保留原文，重新讲解',()=>window.AIAssistant?.onEntryClick());
     }
   }
-
+}, {
+  inputs: '_tool banks currentBankId examSession userAnswersMap wrongCountsMap',
+  services: 'getCurrentBank learningBook loadBankData markStudyHint newStudyId readVocabListForBackup readingText' + ' ' +
+    'saveLearningBook saveUserVocab showToast stripHtml studyElement studyPanel visitBankQuestion'
+});

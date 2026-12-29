@@ -1,4 +1,5 @@
 // [分片→app.js] 全屏答题卡速览、题库/设置抽屉开关、重做本题、清除错题与重置弹窗｜只改分片；改完 npm run build:app
+QuizFeatures.define(class SheetDrawersReset {
   // 更新范围进度。仅翻题且范围未变时复用上次统计。
   updateCompactProgress(opts = null) {
     if (!this.dom) return;
@@ -92,6 +93,7 @@
       clearTimeout(this._tileHoverTimer);
       this._tileHoverTimer = null;
     }
+    this.resetSheetSearch();
     const overlay = this.dom.sheetFullscreenOverlay;
     overlay.classList.remove('open');
     overlay.style?.removeProperty?.('--sheet-drag');
@@ -318,6 +320,7 @@
   }
 
   renderSheetTiles() {
+    if (this.dom.sheetTilePreviewPopover) this.dom.sheetTilePreviewPopover.style.display = 'none';
     const total = this.currentList.length;
     this.dom.sheetFullscreenScopeTip.textContent = `(共 ${total} 题)`;
     this.dom.sheetFilterPills?.forEach(pill => {
@@ -824,4 +827,23 @@
   closeResetModal() {
     this.dom.resetModal.classList.remove('open');
   }
-
+}, {
+  inputs: '_pendingLessons _practiceContext _practiceOptionOrderCache banks currentBankId currentList dom' + ' ' +
+    'examSession isDesktopShortcuts sheetFilter',
+  state: '_compactProgressCache _retryMistap _settingsOrigin _sheetRenderMeta _tileHoverTimer _twinExpanded' + ' ' +
+    'currentChapterId currentIndex currentPlaylistId currentSectionId filterMode multiTempSelection' + ' ' +
+    'revealedRecordsMap sessionRetriedMap sheetGroupByChapter sheetViewMode',
+  elements: 'bankDrawerOverlay banksTabList closeSettingsDrawerBtn closeSheetFullscreenBtn compactProgressBar' + ' ' +
+    'compactProgressText quickAllBtn resetModal settingsDrawerOverlay sheetFilterPills' + ' ' +
+    'sheetFullscreenOverlay sheetFullscreenScopeTip sheetModeHeatmapBtn sheetModeStandardBtn' + ' ' +
+    'sheetSearchInput sheetTileGrid sheetTilePreviewPopover statsCorrectNum statsStarNum' + ' ' +
+    'statsUnansweredNum statsWrongNum treeChaptersList',
+  services: '_clearBankSaveTimer applyScopeAndRender calcChapterBlindspotStats cancelPracticeAdvance' + ' ' +
+    'clearAutoAdvanceTimers clearQuestionWrongRecord clearStealthState clearWrongEntries emit' + ' ' +
+    'endLessonSession endPracticeRound escapeHtml flushSaveBankAnswers getBankQuestionCount' + ' ' +
+    'getBankShortName getCurrentBank getCurrentBankAnswers getCurrentBankCauses getCurrentBankFavorites' + ' ' +
+    'getCurrentBankWrongCounts getCurrentQuestion getQuestionWrongCount guardBulkReset initSherpaVoiceUI' + ' ' +
+    'renderCurrentQuestion resetSheetSearch saveLastState showConfirm showToast switchBank' + ' ' +
+    'syncContentFontButtons syncSheetStatusBar syncSpeechRateButtons updateDrawerFades updateDynamicDock' + ' ' +
+    'updateOrientationButton updateThemeButton'
+});

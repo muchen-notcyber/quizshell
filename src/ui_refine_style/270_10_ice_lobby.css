@@ -1,0 +1,73 @@
+/* [分片→ui_refine.css] V5 冰蓝外部页面。所有材质变量只在外部容器内生效｜改完 npm run build:parts */
+body[data-style="apple"] :is(#abyss-home-view,#stats-screen,#exam-result-screen,#app-splash-screen),body[data-style="apple"]:has(#abyss-home-view.open) :is(#settings-drawer-overlay,#lan-sync-modal,#study-modal,#vocab-modal-overlay,#exam-setup-modal,#bank-drawer-overlay){--ice-edge:rgba(255,255,255,.86);--ice-pane:rgba(255,255,255,.58);--ice-haze:rgba(242,249,255,.91);--ice-sky:rgba(79,162,255,.35);--ice-depth:rgba(30,92,163,.22);--ice-rim:inset 0 1px 2px var(--ice-edge),inset 0 -2px 4px var(--ice-sky),0 10px 26px -13px var(--ice-depth);--ice-panel:linear-gradient(132deg,var(--ice-haze),var(--ice-pane));--ice-water:radial-gradient(ellipse at 85% 12%,var(--ice-sky),transparent 58%),linear-gradient(142deg,var(--ice-pane),transparent 64%,var(--ice-sky))}
+body[data-style="apple"][data-theme="dark"] :is(#abyss-home-view,#stats-screen,#exam-result-screen,#app-splash-screen),body[data-style="apple"][data-theme="dark"]:has(#abyss-home-view.open) :is(#settings-drawer-overlay,#lan-sync-modal,#study-modal,#vocab-modal-overlay,#exam-setup-modal,#bank-drawer-overlay){--ice-edge:rgba(153,207,255,.26);--ice-pane:rgba(17,42,78,.61);--ice-haze:rgba(14,37,69,.92);--ice-sky:rgba(40,126,225,.24);--ice-depth:rgba(0,0,0,.49)}
+body[data-style="apple"] #abyss-home-view .abyss-depth-scene::after{content:"";position:absolute;inset:-8%;pointer-events:none;background:var(--ice-water),var(--ice-swell) center / 100% 100% no-repeat}
+#abyss-home-view{--ice-swell:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1100 230' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='.2' y2='1'%3E%3Cstop stop-color='%23fff' stop-opacity='.82'/%3E%3Cstop offset='.55' stop-color='%2369aeff' stop-opacity='.37'/%3E%3Cstop offset='1' stop-color='%23e5fbff' stop-opacity='.04'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23g)' stroke='white' stroke-opacity='.55'%3E%3Cpath d='M0 110C400 350 640 5 1120 80V300H0Z'/%3E%3Cpath d='M0 80C460 10 660 320 1120 90V300H0Z'/%3E%3C/g%3E%3C/svg%3E")}
+body[data-theme="dark"] #abyss-home-view .abyss-depth-scene::after{opacity:.32}
+body[data-style="apple"] #abyss-home-view .abyss-shell-brand::before{content:"";width:32px;height:34px;flex:none;border-radius:0;background:linear-gradient(155deg,#69d9ff,#1769e1 65%,var(--primary));clip-path:polygon(55% 0,52% 62%,2% 75%,55% 0,64% 18%,99% 73%,61% 62%,64% 18%,55% 0,2% 75%,0 83%,55% 72%,100% 83%,79% 99%,20% 99%,0 83%,2% 75%);box-shadow:none}
+body[data-style="apple"] #abyss-home-view .abyss-hero[aria-label]{background:linear-gradient(110deg,var(--ice-haze),var(--ice-pane) 45%,var(--ice-sky),var(--ice-pane));border:1px solid var(--ice-edge);border-radius:28px;box-shadow:var(--ice-rim),0 16px 36px -18px var(--ice-depth)}
+#abyss-home-view .abyss-hero-main-grid{position:relative;isolation:isolate}
+#abyss-home-view .abyss-hero-main-grid::before{content:"";position:absolute;pointer-events:none;inset:-15% -8%;z-index:-1;background:var(--ice-swell) center/100% 100% no-repeat;-webkit-mask-image:linear-gradient(90deg,transparent 10%,black 70%);mask-image:linear-gradient(90deg,transparent 10%,black 70%)}
+body[data-theme="dark"] #abyss-home-view .abyss-hero-main-grid::before{opacity:.27}
+@keyframes ice-tide{from{transform:translate3d(-3%,2%,0)}
+to{transform:translate3d(3%,-3%,0)}
+}
+@media (prefers-reduced-motion:no-preference){html[data-motion="full"] #abyss-home-view.open .abyss-hero-main-grid::before{animation:ice-tide 9s ease-in-out infinite alternate}
+html[data-motion="full"] #abyss-home-view.open:not([data-aurora-mode="css"]) .abyss-depth-scene::after{animation:ice-tide 16s ease-in-out infinite alternate}
+}
+body[data-style="apple"] #abyss-home-view .abyss-hero .abyss-hero-stats{background:var(--ice-pane);border-top:1px solid var(--ice-edge)}
+body[data-style="apple"] #abyss-home-view #abyss-resume-study{background:linear-gradient(164deg,#58baff -25%,#2373f3 40%,#194cbc);box-shadow:inset 0 2px 2px #ffffff85,0 8px 19px -6px #1e6df880}
+body[data-style="apple"] #abyss-home-view #abyss-open-checkin{background:linear-gradient(140deg,var(--ice-haze),var(--ice-pane));box-shadow:inset 2px 3px 5px var(--ice-edge),inset -3px -4px 6px var(--ice-sky),0 0 0 1px var(--ice-edge),0 14px 22px -9px var(--ice-depth)}
+#abyss-home-view #abyss-open-checkin svg{width:92%;height:92%;inset:4%}
+#abyss-home-view #abyss-open-checkin svg>circle,#abyss-home-view #abyss-open-checkin .daily-arc{stroke-width:7}
+#abyss-open-checkin .daily-stop-core{stop-color:#2263f1}
+#abyss-open-checkin .daily-stop-color{stop-color:#49cdfb}
+#abyss-home-view #abyss-open-checkin .daily-tip-core{r:2.5px;stroke-width:1}
+body[data-style="apple"] #abyss-home-view #abyss-home-content :is(.abyss-quick-btn:not(.is-quiet),.abyss-panel-card,.abyss-data-group,.abyss-data-overview,.study-import-guide,.study-bank-search){background:var(--ice-panel);border:1px solid var(--ice-edge);border-radius:21px;box-shadow:var(--ice-rim)}
+body[data-style="apple"] #abyss-home-view #abyss-home-content .abyss-quick-btn.is-quiet,body[data-style="apple"] #abyss-home-view #abyss-home-content .abyss-quick-btn.is-quiet :is(.abyss-quick-txt,small){opacity:1}
+#abyss-home-view .is-coral{--ice-icon:#df5166}
+#abyss-home-view .is-gold{--ice-icon:#cb8606}
+#abyss-home-view .is-brand{--ice-icon:#855ceb}
+#abyss-home-view .is-jade{--ice-icon:var(--primary)}
+body[data-style="apple"] #abyss-home-view .abyss-quick-strip .abyss-quick-btn:not(.is-quiet) .abyss-quick-ic{color:var(--ice-icon);border-radius:14px;background:var(--ice-pane);background:linear-gradient(135deg,var(--ice-haze),color-mix(in srgb,currentColor 18%,transparent));box-shadow:inset 1px 2px 2px var(--ice-edge),0 4px 9px -3px var(--ice-depth)}
+#abyss-home-view .abyss-shelf-entry{--book-tint:var(--ice-sky)}
+#abyss-home-view .abyss-shelf-entry:nth-child(4n+2){--book-tint:#1ab5aa40}
+#abyss-home-view .abyss-shelf-entry:nth-child(4n+3){--book-tint:#8972e642}
+#abyss-home-view .abyss-shelf-entry:nth-child(4n){--book-tint:#edaf5740}
+body[data-style="apple"] #abyss-home-view .abyss-shelf-entry .abyss-shelf-card{background:linear-gradient(132deg,var(--ice-haze),var(--book-tint)),var(--ice-pane);border-color:var(--ice-edge)}
+body[data-style="apple"] #abyss-home-view .abyss-shelf-entry .abyss-shelf-card.is-current{border-color:var(--answer-line)}
+body[data-style="apple"] #abyss-home-view .abyss-data-group{padding:16px}
+body[data-style="apple"] #abyss-home-view .abyss-data-group .abyss-data-action{background:var(--ice-pane);border-color:var(--ice-edge)}
+body[data-style="apple"]:has(#abyss-home-view.open) :is(#settings-drawer-overlay,#bank-drawer-overlay,#lan-sync-modal,#vocab-modal-overlay,#exam-setup-modal,#study-modal)>:is(.bank-drawer,.modal-dialog,.vocab-modal-window,.exam-setup-dialog),body[data-style="apple"] :is(#stats-screen,#exam-result-screen,#app-splash-screen){background-image:var(--ice-water);background-color:var(--surface)}
+body[data-style="apple"] #stats-screen :is(.stats-week-strip,.stats-hero-card),body[data-style="apple"] #exam-result-screen .exam-report-summary,body[data-style="apple"]:has(#abyss-home-view.open) :is(#settings-drawer-overlay,#bank-drawer-overlay,#exam-setup-modal) :is(.tree-chapter-card,.exam-setup-hero,.settings-action-list){background:var(--ice-panel);border-color:var(--ice-edge);box-shadow:var(--ice-rim)}
+body[data-style="apple"] #stats-screen :is(.stats-total-item,.fsrs-curve-box),body[data-style="apple"]:has(#abyss-home-view.open) :is(#study-modal,#vocab-modal-overlay,#lan-sync-modal) .modal-header{background:var(--ice-panel);border-color:var(--ice-edge);border-radius:18px}
+#abyss-home-view :is(.abyss-hero-body,.abyss-quick-txt,.abyss-shelf-entry,.abyss-data-action){min-width:0;overflow-wrap:anywhere}
+#abyss-home-view #abyss-hero-bank-chip{max-width:100%;overflow-wrap:anywhere}
+#abyss-home-view :is(.abyss-quick-btn,#abyss-resume-study){min-height:44px}
+@media (min-width:961px){#abyss-home-view #abyss-home-content .abyss-hero-stat{flex-direction:row;align-items:center;justify-content:center;gap:12px}
+#abyss-home-view #abyss-home-content .abyss-hero-stat span{margin:0}
+#abyss-home-view .abyss-hero-main-grid{padding-right:clamp(48px,6vw,94px)}
+#abyss-home-view #abyss-home-content .abyss-quick-btn{min-height:80px}
+}
+@media (max-width:740px){#abyss-home-view #abyss-home-content .abyss-hero{border-radius:23px}
+#abyss-home-view #abyss-home-content .abyss-quick-strip{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#abyss-home-view #abyss-home-content .abyss-quick-btn{min-width:0;padding-inline:10px;gap:8px;border-radius:17px}
+#abyss-home-view #abyss-home-content :is(.abyss-quick-txt,.abyss-hero-body,.abyss-data-group){min-width:0;overflow-wrap:anywhere}
+#abyss-home-view #abyss-hero-bank-chip{overflow-wrap:anywhere}
+#abyss-home-view .abyss-home-scroll{scroll-padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+#abyss-home-view .abyss-home-inner{padding-bottom:calc(106px + env(safe-area-inset-bottom))}
+#abyss-home-view .abyss-shell-brand::before{max-width:23px;max-height:24px}
+}
+@media (max-width:360px){#abyss-home-view #abyss-home-content .abyss-quick-btn{padding-inline:6px;gap:5px}
+#abyss-home-view #abyss-home-content .abyss-quick-ic{width:30px;height:32px}
+#abyss-home-view #abyss-home-content .abyss-quick-txt b{font-size:14px}
+}
+@media (max-width:380px){#abyss-home-view #abyss-home-content .abyss-hero-main-grid{grid-template-columns:minmax(0,1fr) 96px;gap:6px;padding-right:12px}
+#abyss-home-view #abyss-home-content .abyss-hero-body{padding:18px 0 18px 14px}
+#abyss-home-view #abyss-open-checkin{width:96px;height:96px;min-width:0}
+#abyss-home-view #abyss-open-checkin strong{font-size:15px}
+#abyss-home-view #abyss-hero-bank-chip{font-size:19px}
+#abyss-home-view #abyss-resume-study{padding-inline:12px;gap:6px;min-width:0;font-size:14px}
+#abyss-home-view #abyss-set-exam-btn{padding-inline:8px;max-width:100%}
+#abyss-home-view .abyss-hero .study-scope{font-size:13px}
+}

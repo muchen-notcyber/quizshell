@@ -1,4 +1,5 @@
 // [分片→app.js] WebDAV 配置与预设、口令加密保存、请求封装、分片构建、连接测试｜只改分片；改完 npm run build:app
+QuizFeatures.define(class WebdavConfigRequest {
   // ================= 🌐 WebDAV 跨网无感增量同步 & iOS 备份守护 =================
 
   /** 返回内置常用 WebDAV 网盘预设列表（坚果云 / Nextcloud / AList / 自定义）。 */
@@ -564,7 +565,7 @@
     this.flushAllPendingSaves();
     const full = this.buildBackupPayload();
     const metaCore = {
-      app: full.app || 'QuizShell 刷题壳',
+      app: full.app || (globalThis.__BRAND_CONFIG__?.appFullTitle || '刷题壳'),
       version: full.version || 2,
       vocab: full.vocab || [],
       vocabByBank: full.vocabByBank || {},
@@ -689,4 +690,8 @@
       this._webdavTesting=false;if(btn)btn.disabled=false;
     }
   }
-
+}, {
+  published: '_webdavConfigRevision',
+  state: '_webdavAsyncSeq _webdavBackoffUntil _webdavConfigRevision _webdavFailStreak _webdavTesting',
+  services: 'buildBackupPayload flushAllPendingSaves setLanSyncStatus'
+});

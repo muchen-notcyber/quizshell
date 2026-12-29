@@ -1,4 +1,5 @@
 // [分片→app.js] 事件绑定：顶栏按钮、题库/设置抽屉、模考界面｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindShellExamEvents {
   bindHeaderDrawerEvents() {
     // 1. 题库选择按钮 -> 打开题库抽屉
     const paper = document.getElementById('diagram-paper');
@@ -41,7 +42,7 @@
       if (this.dom.settingsThemeSeg) {
         this.dom.settingsThemeSeg.querySelectorAll('[data-theme-opt]').forEach(btn => {
           btn.addEventListener('click', () => {
-            if (!window.AbyssUI?.transitionTheme?.(this, btn.dataset.themeOpt, btn)) this.setTheme(btn.dataset.themeOpt);
+            if (!this.$transition?.(btn.dataset.themeOpt, btn)) this.setTheme(btn.dataset.themeOpt);
           });
         });
       }
@@ -361,3 +362,33 @@
       });
     }
   }
+}, {
+  inputs: '_syncToastLayout dom examConfig examSession practiceAnalysisMode',
+  state: '_toastResizeFrame currentChapterId currentSectionId examHistoryFilter examResultListFilter' + ' ' +
+    'stealthExamEnabled stealthExamInterval',
+  elements: 'bankDrawerOverlay bankSelectorBtn closeBankDrawerBtn closeSettingsDrawerBtn examAutoNext' + ' ' +
+    'examChapterClear examChapterSelectAll examCountChips examDiscardDraftBtn examDurationChips' + ' ' +
+    'examExitBtn examHistoryCloseBtn examHistoryFilters examHistoryList examHistoryNewBtn' + ' ' +
+    'examHistorySummary examInstantFeedback examLastResultLine examMultiSubmitBtn examNextBtn examPrevBtn' + ' ' +
+    'examQuitBtn examResultHistoryBtn examResultListTabs examResultQList examResumeDraftBtn' + ' ' +
+    'examReviewAllBtn examReviewModeSwitch examReviewWrongBtn examScopeChips examSetupCancel' + ' ' +
+    'examSetupCloseBtn examSetupModal examSetupStart examSetupTabs examSheetBtn examSheetCloseBtn' + ' ' +
+    'examSheetOverlay examSheetTiles examSpeakBtn examSubmitBtn exportMistakeCardBtn' + ' ' +
+    'questionCardExportBtn quickAllBtn quickExamBtn scopeChangeBtn settingStealthExamToggle' + ' ' +
+    'settingStealthIntervalSelect settingsActClearWrong settingsActDiag settingsActExport' + ' ' +
+    'settingsActImport settingsActNotice settingsActOnboarding settingsActRedo settingsActReset' + ' ' +
+    'settingsActStats settingsBtn settingsDrawerOverlay settingsThemeSeg wrongCardCloseBtn' + ' ' +
+    'wrongCardCopyBtn wrongCardDownloadBtn wrongCardModal',
+  services: '$transition applyOrientation applyOrientationWithLayout clearExamChapters closeBankDrawer' + ' ' +
+    'closeExamSetup closeExamSheet closeSettingsDrawer confirmDeleteExamRecord confirmQuitExam' + ' ' +
+    'confirmSubmitExam copyWrongCardImage discardExamDraftWithFeedback downloadWrongCardImage' + ' ' +
+    'enterExamReview examNavigate exitExam exitExamToHistory exportDiagnostics getCurrentQuestion' + ' ' +
+    'getExamActiveIndex getExamActiveList jumpToExamReviewQuestion openAllHistoryWrongReview' + ' ' +
+    'openBackupExport openBackupImport openBankDrawer openExamRecord openExamSetup openExamSheet' + ' ' +
+    'openNoticeScreen openOnboarding openResetModal openSettingsDrawer openStatsScreen openWrongCardModal' + ' ' +
+    'positionTextTransCard readingText redoCurrentQuestion renderExamHistoryList renderExamQuestion' + ' ' +
+    'renderExamResultQuestionList resetCurrentBankWrongQuestions resumeExamFromDraft saveExamConfig' + ' ' +
+    'selectAllExamChapters setExamActiveIndex setFilter setPracticeAnalysisMode setTheme' + ' ' +
+    'showExamResultScreen showToast speakEnglish startExam submitExamMultipleChoice switchExamSetupTab' + ' ' +
+    'syncExamSetupChips toggleExamReviewFilter'
+});

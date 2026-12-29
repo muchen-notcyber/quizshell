@@ -47,8 +47,17 @@ module.exports = async ({ cdp, evaluate, saveShot, delay, pageErrors, out, viewp
       assert.equal((await run(inspectOption)).glow,0,'取消复选必须熄灭光');
       await run(() => {app.handleOptionClick('A');app.handleOptionClick('B');document.querySelector('#multi-submit-btn').click();});
       await delay(350);
-      const correct=await run(inspectOption);assert(correct.className.includes('correct') && correct.edge>.8,JSON.stringify(correct));
+      const feedback=await run(inspectOption);
+      assert(feedback.className.includes('correct') && feedback.edge>.8,JSON.stringify(feedback));
+      // 判对光波持续 480ms，提交后 350ms 仍在播放。另验计时器清理和判分保留。
+      let correct=feedback;
+      const deadline=Date.now()+650;
+      while (correct.animation!=='none' && Date.now()<deadline) {
+        await delay(40);
+        correct=await run(inspectOption);
+      }
       assert.equal(correct.animation,'none','确认动画必须结束');
+      assert(correct.className.includes('correct') && !correct.className.includes('mm-correct-pop'));
       await saveShot(prefix+'-answered.png');
 
       await run(() => {const bank=app.getCurrentBank();bank.questions[0]={...bank.questions[0],id:'optical-wrong-'+Date.now(),type:'single',answer:'B'};

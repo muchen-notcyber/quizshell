@@ -36,7 +36,7 @@ const css = fs.readFileSync(path.join(__dirname, '../style.css'), 'utf8');
 assert.ok(css.includes('.companion-search-btn'), '缺少伴侣区搜题按钮样式');
 assert.ok(css.includes('.ai-ask-footer'), '缺少常驻底部提问栏样式');
 assert.ok(css.includes('.ai-note-picker-dialog'), '缺少自选笔记弹窗样式');
-assert.ok(css.includes('max-width: 860px'), '缺少大屏/平板端 AI 面板限宽样式');
+assert.match(css, /max-width:\s*860px/, '缺少大屏/平板端 AI 面板限宽样式');
 console.log('✓ 平板伴侣区搜题高亮、AI 提问栏居中限宽、笔记弹窗响应式样式均完备');
 
 // 3. JS 语法与逻辑检查

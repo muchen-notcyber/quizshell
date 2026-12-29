@@ -106,6 +106,13 @@ def session_check():
     print('PASS Windows real HTTP, stale upload, cancelled quick pairing, new PIN')
 
 
+def build_webview_probe_script():
+    parts = ''.join(next((ROOT/'src/app').glob(key+'*.js')).read_text('utf8')
+                    for key in ('27_20', '50_20', '50_30'))
+    registry = (ROOT/'src/app/07_10_features.js').read_text('utf8')
+    return '(function(){' + registry + '\n' + parts + '\nclass Probe {}\nQuizFeatures.install(Probe); window.Probe=Probe;})();'
+
+
 def webview_check():
     import webview
     from desktop import bridge_js
@@ -121,8 +128,6 @@ def webview_check():
     result = []
     ui = webview.create_window('Synthetic LAN', html='<div id="lan-sync-pin-box"></div>',
                                js_api=Api(), hidden=True, focus=False)
-    parts = ''.join(next((ROOT/'src/app').glob(key+'*.js')).read_text('utf8')
-                    for key in ('27_20', '50_20', '50_30'))
     with patch.object(bridge_js, 'get_initial_bridge_payload', lambda: ('null','{}','""')):
         bridge = bridge_js.build_desktop_bridge_js()
 
@@ -130,7 +135,8 @@ def webview_check():
         try:
             ui.events.loaded.wait(10)
             ui.run_js(bridge)
-            ui.run_js('window.Probe = class {' + parts + '};')
+            installed = ui.evaluate_js(build_webview_probe_script() + '\ntypeof window.Probe.prototype.startLanSyncHost === \"function\"')
+            assert installed is True, 'Current LAN features were not installed in WebView2'
             ui.run_js(r'''
                 (async()=>{
                   const a=window.probe=new Probe();

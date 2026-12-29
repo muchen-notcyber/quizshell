@@ -1,4 +1,5 @@
 // [分片→app.js] WebDAV 按题库分片增量双向同步、手动与静默自动同步｜只改分片；改完 npm run build:app
+QuizFeatures.define(class WebdavSync {
   /**
    * 执行 WebDAV 按题库分片增量双向同步：
    * 1) 拉取远端 manifest.json（无本地脏改动时带 If-None-Match 享 304 秒级短路）
@@ -162,7 +163,7 @@
 
         if (needPullMeta || bankKeysToPull.length > 0) {
           const pullPayload = {
-            app: 'QuizShell 刷题壳',
+            app: (globalThis.__BRAND_CONFIG__?.appFullTitle || '刷题壳'),
             version: 2,
             exportedAt: Date.now(),
             banks: Object.create(null)
@@ -476,4 +477,16 @@
       }
     }, intervalMs);
   }
-
+}, {
+  published: '_webdavBackoffUntil _webdavFailStreak _webdavApplyingRemote',
+  inputs: '_lastTransfer _webdavConfigRevision banks examSession',
+  state: '_davStaged _davUploadRevision _davUploadTarget _webdavApplyingRemote _webdavBackoffUntil' + ' ' +
+    '_webdavDebounceTimer _webdavDirtyBanks _webdavDirtyRevision _webdavDirtySince _webdavFailStreak' + ' ' +
+    '_webdavHasAnyDirty _webdavIntervalTimer _webdavListenersBound _webdavStartupTimer' + ' ' +
+    '_webdavSyncInFlight',
+  services: '_ensureWebdavRemoteDir _readWebdavShard _webdavRequest applyBackupBankRemap backupAnswerSerial' + ' ' +
+    'buildBackupBankRemap buildWebdavShards emit flushLanSyncUserStore getLanDeviceName' + ' ' +
+    'getWebdavPlainPassword loadWebdavConfig prepareTransfer receiveTransfer recordBackupCheckpoint' + ' ' +
+    'saveWebdavConfig saveWebdavFormConfig setLanSyncStatus showToast transferSummary' + ' ' +
+    'validateBackupPayload'
+});

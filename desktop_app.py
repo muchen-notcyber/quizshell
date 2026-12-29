@@ -24,7 +24,8 @@ import winreg
 import webview
 
 import desktop_security
-import desktop_updater
+from desktop import updater_compat
+desktop_updater = updater_compat.get_real_updater()
 
 # 从模块化子包 re-export 全部公开/测试符号以保持向后兼容
 from desktop.migration import (  # noqa: F401
@@ -127,7 +128,7 @@ def get_machine_device_id():
 ROOT_DIR = get_root_dir()
 BUILTIN_WWW_DIR = os.path.join(ROOT_DIR, 'www') if os.path.exists(os.path.join(ROOT_DIR, 'www')) else ROOT_DIR
 STORAGE_DIR = get_storage_dir()
-_ACTIVE_WWW_INFO = desktop_updater.resolve_active_www_dir(BUILTIN_WWW_DIR, STORAGE_DIR)
+_ACTIVE_WWW_INFO = updater_compat.resolve_active_www_dir(BUILTIN_WWW_DIR, STORAGE_DIR)
 WWW_DIR = _ACTIVE_WWW_INFO.get('wwwDir') or BUILTIN_WWW_DIR
 DEVICE_ID = get_machine_device_id()
 ACTIVATION_FILE = os.path.join(STORAGE_DIR, 'activation_state.json')
@@ -222,7 +223,7 @@ def get_updater_mgr():
     if _UPDATER_MGR is None:
         with _UPDATER_LOCK:
             if _UPDATER_MGR is None:
-                _UPDATER_MGR = desktop_updater.DesktopUpdateManager(
+                _UPDATER_MGR = updater_compat.create_updater_manager(
                     builtin_www_dir=BUILTIN_WWW_DIR,
                     storage_dir=STORAGE_DIR,
                     js_evaluator=_JS_NOTIFIER
@@ -267,6 +268,7 @@ def consume_pending_update_file():
 _PENDING_IMPORT_PATH = None
 _PENDING_IMPORT_META = None
 _PENDING_IMPORT_TOKEN = 0
+_PENDING_IMPORT_QUEUE = []
 _PENDING_IMPORT_LOCK = threading.Lock()
 _APP_WINDOW = None
 
@@ -290,13 +292,16 @@ def set_pending_import(file_path):
         return False
     with _PENDING_IMPORT_LOCK:
         _PENDING_IMPORT_TOKEN += 1
-        _PENDING_IMPORT_PATH = abs_path
-        _PENDING_IMPORT_META = {
+        meta = {
             "name": os.path.basename(abs_path),
             "size": size,
             "chunk": 262143,
             "token": _PENDING_IMPORT_TOKEN
         }
+        if _PENDING_IMPORT_META:
+            _PENDING_IMPORT_QUEUE.append((abs_path, meta))
+        else:
+            _PENDING_IMPORT_PATH, _PENDING_IMPORT_META = abs_path, meta
     return True
 
 
@@ -304,12 +309,12 @@ def get_pending_import_info_json():
     with _PENDING_IMPORT_LOCK:
         if not _PENDING_IMPORT_META or not _PENDING_IMPORT_PATH:
             return ""
-        return json.dumps(_PENDING_IMPORT_META, ensure_ascii=False)
+        return json.dumps(dict(_PENDING_IMPORT_META, hasNext=bool(_PENDING_IMPORT_QUEUE)), ensure_ascii=False)
 
 
 def read_pending_import_chunk_b64(offset, length, token=0):
     with _PENDING_IMPORT_LOCK:
-        if token and int(token) != _PENDING_IMPORT_TOKEN:
+        if token and (not _PENDING_IMPORT_META or int(token) != _PENDING_IMPORT_META["token"]):
             return ""
         path = _PENDING_IMPORT_PATH
         meta = _PENDING_IMPORT_META
@@ -330,10 +335,12 @@ def read_pending_import_chunk_b64(offset, length, token=0):
 def consume_pending_import(token=0):
     global _PENDING_IMPORT_PATH, _PENDING_IMPORT_META
     with _PENDING_IMPORT_LOCK:
-        if token and int(token) != _PENDING_IMPORT_TOKEN:
+        if token and (not _PENDING_IMPORT_META or int(token) != _PENDING_IMPORT_META["token"]):
             return False
-        _PENDING_IMPORT_PATH = None
-        _PENDING_IMPORT_META = None
+        if _PENDING_IMPORT_QUEUE:
+            _PENDING_IMPORT_PATH, _PENDING_IMPORT_META = _PENDING_IMPORT_QUEUE.pop(0)
+        else:
+            _PENDING_IMPORT_PATH = _PENDING_IMPORT_META = None
     return True
 
 
@@ -660,9 +667,9 @@ def main():
     except Exception:
         pass
 
-    desktop_title = 'QuizShell · 桌面版'
+    desktop_title = '刷题壳'
     try:
-        b_obj = desktop_updater.read_brand_config_from_www(WWW_DIR)
+        b_obj = updater_compat.read_brand_config_from_www(WWW_DIR)
         if isinstance(b_obj, dict) and b_obj:
             desktop_title = str(b_obj.get('desktopTitle') or b_obj.get('appName') or desktop_title).strip() or desktop_title
     except Exception:

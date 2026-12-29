@@ -1,4 +1,5 @@
 // [分片→app.js] V2 交互事件：长按交卷、Toast、答题卡悬停、导入拖放、键帽与抽屉遮罩｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindInteractionDetailEvents {
   bindInteractionDetailEvents() {
     if (this._v2DetailEventsBound) return;
     this._v2DetailEventsBound=true;
@@ -42,17 +43,32 @@
     }
     const grid=this.dom.sheetTileGrid;
     if (grid?.addEventListener) {
-      let hide;
-      grid.addEventListener('pointerover',event=>{
-        if(event.pointerType==='touch')return;
-        const tile=event.target.closest('.sheet-tile');if(!tile)return;
-        clearTimeout(hide);this.showSheetHoverPreview(tile);
+      // 悬停只显示轻量浮窗，完整预览由热力图点击打开。
+      const dismiss = () => {
+        clearTimeout(this._tileHoverTimer);
+        this._tileHoverTimer = null;
+        const pop = this.dom.sheetTilePreviewPopover;
+        if (pop?.classList.contains('is-hover-preview')) pop.style.display = 'none';
+      };
+      grid.addEventListener('pointerover', event => {
+        if (event.pointerType === 'touch') return;
+        const tile = event.target.closest('.sheet-tile');
+        if (!tile || tile.contains(event.relatedTarget)) return;
+        dismiss();
+        this._tileHoverTimer = setTimeout(() => {
+          this._tileHoverTimer = null;
+          if (grid.contains(tile) && grid.style.display !== 'none') this.showSheetHoverPreview(tile);
+        }, 50);
       });
-      grid.addEventListener('focusin',event=>{const tile=event.target.closest('.sheet-tile');if(tile)this.showSheetHoverPreview(tile);});
-      const dismiss=()=>{hide=setTimeout(()=>{const pop=this.dom.sheetTilePreviewPopover;if(pop?.classList.contains('is-hover-preview'))pop.style.display='none';},180);};
-      grid.addEventListener('pointerleave',dismiss);
-      this.dom.sheetTilePreviewPopover?.addEventListener('pointerenter',()=>clearTimeout(hide));
-      this.dom.sheetTilePreviewPopover?.addEventListener('pointerleave',dismiss);
+      grid.addEventListener('pointerout', event => {
+        const tile = event.target.closest('.sheet-tile');
+        if (tile && !tile.contains(event.relatedTarget)) dismiss();
+      });
+      grid.addEventListener('focusin', event => {
+        const tile = event.target.closest('.sheet-tile');
+        if (tile) this.showSheetHoverPreview(tile);
+      });
+      grid.addEventListener('focusout', dismiss);
     }
     document.querySelectorAll('#bank-drawer-overlay .drawer-body, #settings-drawer-overlay .drawer-body').forEach(body=>{
       body.addEventListener('scroll',()=>this.updateDrawerFades(body),{passive:true});
@@ -231,3 +247,13 @@
       this.toggleResultTwinPanel();
     });
   }
+}, {
+  published: '_tileHoverTimer cancelExamHold',
+  inputs: '_practiceTrail dom examSession',
+  state: '_tileHoverTimer _dropImportBusy _toastFocused _toastHovered _toastPointerHeld _v2DetailEventsBound cancelExamHold',
+  elements: 'appToast examSubmitBtn noteModal questionFavBtn sheetTileGrid sheetTilePreviewPopover',
+  services: 'bindStatsChartEvents clearAutoAdvanceTimers confirmSubmitExam importDroppedFile' + ' ' +
+    'isAnyModalOrDrawerOpen loadNoteVersion normalizeShortcutEvent openNoteModal refreshToastMotion' + ' ' +
+    'returnToPractice setToastExpanded setUiEdition setUiSkin showSheetHoverPreview showToast' + ' ' +
+    'toggleAiTrace toggleAnalysisSection toggleCurrentFavorite toggleResultTwinPanel updateDrawerFades'
+});

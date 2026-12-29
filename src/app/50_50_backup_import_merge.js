@@ -1,4 +1,5 @@
 // [分片→app.js] 备份文件校验、题库 ID 重映射、逐类记录清洗与合并｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BackupImportMerge {
   updateBackupImportButton() {
     if (!this.dom.backupImportConfirm) return;
     const hasText = this.dom.backupImportText && this.dom.backupImportText.value.trim().length > 0;
@@ -59,64 +60,7 @@
   // 旧版原程序内置题库用数字 id（如 464），刷题壳里同名的题库包导入后是
   // imp_+名称哈希 的动态 id——不做名称重映射，老用户的答题记录永远接不上。
   buildBackupBankRemap(payload) {
-    const remap = {};
-    const ids = Object.keys(payload.banks || {});
-    const known = new Set(this.banks.map(b => String(b.id)));
-    const normName = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
-    // 去除末尾 4~8 位日期/版本数字（如 1031 / 20261031）做唯一兜底匹配
-    const stripVer = (s) => normName(s).replace(/\d{4,8}$/, '');
-    const byName = Object.create(null);
-    const byStripped = {};
-    const byStrippedCount = {};
-    const byShort = {};
-    const byShortCount = {};
-    this.banks.forEach(b => {
-      const bid = String(b.id);
-      const k = normName(b.name);
-      if (b.stableBankId) return;
-      if (k) byName[k] = Object.hasOwn(byName,k) ? null : bid;
-      const sk = stripVer(b.name);
-      if (sk) {
-        byStrippedCount[sk] = (byStrippedCount[sk] || 0) + 1;
-        byStripped[sk] = bid;
-      }
-      const sh = normName(b.shortName);
-      if (sh) {
-        byShortCount[sh] = (byShortCount[sh] || 0) + 1;
-        byShort[sh] = bid;
-      }
-    });
-    let direct = 0, byNameCount = 0;
-    ids.forEach(id => {
-      if (known.has(String(id))) { direct++; return; }
-      const rec = payload.banks[id] || {};
-      if (rec.stableBankId) {
-        const matches=this.banks.filter(b=>b.stableBankId===rec.stableBankId);
-        if (matches.length===1 && !ids.includes(String(matches[0].id))) {
-          remap[id]=String(matches[0].id);
-          byNameCount++;
-        }
-        return;
-      }
-      const name = normName(rec.name);
-      if (name && byName[name]) {
-        remap[id] = byName[name];
-        byNameCount++;
-        return;
-      }
-      const sName = stripVer(rec.name);
-      if (sName && byStrippedCount[sName] === 1 && byStripped[sName]) {
-        remap[id] = byStripped[sName];
-        byNameCount++;
-        return;
-      }
-      const shName = normName(rec.shortName);
-      if (shName && byShortCount[shName] === 1 && byShort[shName]) {
-        remap[id] = byShort[shName];
-        byNameCount++;
-      }
-    });
-    return { remap, direct, byName: byNameCount, total: ids.length };
+    return QuizDomainServices.backupMerge.buildBackupBankRemap(payload, this.banks);
   }
 
   /**
@@ -124,40 +68,7 @@
    * 仅标记生疏/置信度但未实际选过选项（selected 为 null/空）的记录，绝不覆盖另一端真实选过的选项。
    */
   mergeSingleAnswerRecord(localRec, remoteRec) {
-    const scrub=rec=>{if(!rec)return rec;const clean={...rec};delete clean.confidence;delete clean.confidenceTime;return clean;};
-    localRec=scrub(localRec);remoteRec=scrub(remoteRec);
-    if (!localRec) return Object.assign({}, remoteRec);
-    if (!remoteRec) return Object.assign({}, localRec);
-    const hasRealSelected = (rec) => Boolean(
-      rec && typeof rec.selected === 'string' && rec.selected.trim() && !/^rp_/i.test(rec.selected.trim())
-    );
-    const lHasSel = hasRealSelected(localRec);
-    const rHasSel = hasRealSelected(remoteRec);
-    const maxWrong = Math.max(localRec.wrongCount || 0, remoteRec.wrongCount || 0);
-    if (lHasSel && !rHasSel) {
-      return Object.assign({}, localRec, {
-        wrongCount: maxWrong
-      });
-    }
-    if (rHasSel && !lHasSel) {
-      return Object.assign({}, remoteRec, {
-        wrongCount: maxWrong
-      });
-    }
-
-    const ltAns = Number(localRec.updatedAt || 0);
-    const rtAns = Number(remoteRec.updatedAt || 0);
-    const ltEff = ltAns;
-    const rtEff = rtAns;
-    const preferRemote = (ltAns || rtAns)
-      ? (rtAns > ltAns || (rtAns === ltAns && ((!localRec.answered && remoteRec.answered) || (!lHasSel && rHasSel))))
-      : (rtEff > ltEff || (rtEff === ltEff && !localRec.answered && remoteRec.answered));
-
-    const tie=ltEff===rtEff && localRec.attemptId && remoteRec.attemptId;
-    const winner = (tie ? remoteRec.attemptId>localRec.attemptId : preferRemote) ? remoteRec : localRec;
-    return Object.assign({}, winner, {
-      wrongCount: maxWrong
-    });
+    return QuizDomainServices.backupMerge.mergeSingleAnswerRecord(localRec, remoteRec);
   }
 
   // 把按名称匹配到的备份记录搬到当前题库 id 下（覆盖式，与备份导入语义一致）；
@@ -432,4 +343,9 @@
     });
     return result;
   }
-
+}, {
+  inputs: 'backupImportMode banks dom',
+  elements: 'backupFileInput backupImportConfirm backupImportStatus backupImportText',
+  services: 'closeBackupImport decompressGzipToText inspectTransfer isGzipBytes mergeLearningBook mergeNoteHeads' + ' ' +
+    'mergeWordContexts normalizeAnswerKeys openRestoreSelection'
+});

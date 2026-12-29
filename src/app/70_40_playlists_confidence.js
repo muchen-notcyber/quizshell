@@ -1,9 +1,5 @@
 // [分片→app.js] 题单数据的读取与保存（题单由 AI 诊断创建，没有手动管理入口）｜只改分片；改完 npm run build:app
-// ==========================================================================
-  // 阶段三核心实现：自主题单、隐形考官抽测、一键精致错题卡
-  // ==========================================================================
-
-  // ---------- 1. 🎵 自定义题单 (Playlists) ----------
+QuizFeatures.define(class Playlists {
   getBankPlaylists(bankId = this.currentBankId) {
     if (!bankId) return [];
     if (!this.userPlaylistsMap) this.userPlaylistsMap = {};
@@ -36,4 +32,8 @@
     }
     userStoreBridge.write(`playlists:${bankId}`, this.userPlaylistsMap[bankId] || [], `quiz_playlists_v1_${bankId}`);
   }
-
+}, {
+  inputs: 'currentBankId',
+  state: '_savePlaylistsTimers userPlaylistsMap',
+  services: 'loadBankData'
+});

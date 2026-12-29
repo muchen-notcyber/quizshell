@@ -1,4 +1,5 @@
 // [分片→app.js] 新手引导；模考配置、模考记录存取、组卷草稿保存与恢复｜只改分片；改完 npm run build:app
+QuizFeatures.define(class OnboardingExamSetup {
   // ================= ✨ 新手引导 (三步横滑卡) =================
   maybeShowOnboarding() {
     if (safeStorage.get('quiz_onboarding_done') === 'true') return;
@@ -538,4 +539,18 @@
       this.dom.examSetupCloseBtn?.focus?.({ preventScroll: true });
     }
   }
-
+}, {
+  published: '_examDraftGeneration _examSetupOrigin _saveExamDraftTimer',
+  inputs: 'banks currentBankId currentChapterId dom examConfig',
+  state: '_activeStealthQuestion _examDraftGeneration _examDraftPromptedBank _examSetupOrigin _practiceContext' + ' ' +
+    '_saveExamDraftTimer _viewingStealthQuestion examSelectedChapters examSession examSetupActiveTab' + ' ' +
+    'onboardingPage',
+  elements: 'appNoticeScreen examDraftBanner examDraftMeta examHistoryActions examLastResultLine examResultScreen' + ' ' +
+    'examScreen examSetupActions examSetupCloseBtn examSetupModal examSetupTabHistory examSetupTabSetup' + ' ' +
+    'examSetupTabs examSheetOverlay onboardingDoneText onboardingDots onboardingScreen onboardingTrack',
+  services: 'cleanPaper clearAutoAdvanceTimers closeBankDrawer closeExamSetup endLessonSession escapeHtml' + ' ' +
+    'formatExamClock getBankShortName getCurrentBank initPaperSettings isExamAnswerCorrect' + ' ' +
+    'objectiveQuestion openExamRecord renderExamChapterPicker renderExamHistoryList renderExamQuestion' + ' ' +
+    'restorePaperOrder showConfirm showToast startExamTimer stopSpeaking syncExamSetupChips' + ' ' +
+    'syncExamTimerNow trackExamTime uiMotionAllowed'
+});

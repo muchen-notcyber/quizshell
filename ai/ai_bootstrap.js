@@ -103,6 +103,40 @@
     return err;
   }
 
+  /**
+   * 优先查询当前提示词版本缓存；未命中时按顺序回退查询历史兼容版本缓存。
+   *
+   * 参数:
+   *   ctx: 题目上下文对象
+   *   activeMode: 当前讲解模式
+   *   isAborted: 取消判定回调，返回 true 时立即抛出取消错误
+   * 返回:
+   *   命中时返回 { hit, legacyCache }，未命中返回 null
+   */
+  async function lookupCachedExplanation(ctx, activeMode, isAborted) {
+    const currentVer = (window.AIPrompts && window.AIPrompts.VERSION) || '';
+    const k = window.AICache.key(ctx, activeMode);
+    const hit = await window.AICache.get(k);
+    if (isAborted && isAborted()) throw createAbortError('请求已取消');
+    if (hit && hit.promptVersion === currentVer && hasExplanation(hit.json)) {
+      return { hit, legacyCache: false };
+    }
+    const legacyVersions = (window.AIPrompts && Array.isArray(window.AIPrompts.LEGACY_VERSIONS))
+      ? window.AIPrompts.LEGACY_VERSIONS
+      : [];
+    for (let i = 0; i < legacyVersions.length; i++) {
+      const ver = legacyVersions[i];
+      if (!ver || ver === currentVer) continue;
+      const legacyKey = window.AICache.key(ctx, activeMode, ver);
+      const legacyHit = await window.AICache.get(legacyKey);
+      if (isAborted && isAborted()) throw createAbortError('请求已取消');
+      if (legacyHit && hasExplanation(legacyHit.json)) {
+        return { hit: legacyHit, legacyCache: true };
+      }
+    }
+    return null;
+  }
+
   function hasExplanation(json) {
     if (!json || typeof json !== 'object' || Array.isArray(json)) return false;
     const text = value => {
@@ -388,15 +422,21 @@
       this._conversation = [];
       this._lastExplanation = null;
 
-      // 先查本地缓存（命中缓存不消耗每日额度，即使已达今日上限仍可查看已缓存精讲）
+      // 先查本地缓存（优先当前版本，其次兼容旧版缓存；命中缓存不消耗每日额度，也不自动按新标准重生成）
       const k = window.AICache.key(ctx, activeMode);
       if (!opts.force) {
-        const hit = await window.AICache.get(k);
-        if (myToken !== this._explainToken) throw createAbortError('请求已取消');
-        if (hit && hit.promptVersion === window.AIPrompts.VERSION && hasExplanation(hit.json)) {
-          if (ctx.sourceRecord) ctx.generatedAt=hit.createdAt;
-          this._lastExplanation = hit.json;
-          return { json: hit.json, raw: hit.raw, fromCache: true, cachedAt: hit.createdAt, ctx };
+        const found = await lookupCachedExplanation(ctx, activeMode, () => myToken !== this._explainToken);
+        if (found) {
+          if (ctx.sourceRecord) ctx.generatedAt = found.hit.createdAt;
+          this._lastExplanation = found.hit.json;
+          return {
+            json: found.hit.json,
+            raw: found.hit.raw,
+            fromCache: true,
+            legacyCache: found.legacyCache,
+            cachedAt: found.hit.createdAt,
+            ctx
+          };
         }
       }
       if (myToken !== this._explainToken) throw createAbortError('请求已取消');
@@ -486,11 +526,14 @@
       if (used >= this.cfg.dailyLimit) throw new Error(`已达今日上限（${used}/${this.cfg.dailyLimit}）`);
       let prevJson = '';
       const activeMode = mode || this._lastMode || this.cfg.defaultMode || 'standard';
-      const k = this.setConversationContext(ctx, activeMode);
+      this.setConversationContext(ctx, activeMode);
       this._lastCtx = ctx;
-      const hit = await window.AICache.get(k);
+      let srcJson = this._lastExplanation || fallbackJson || null;
+      if (!srcJson) {
+        const found = await lookupCachedExplanation(ctx, activeMode, () => myToken !== this._followupToken);
+        if (found && found.hit) srcJson = found.hit.json;
+      }
       if (myToken !== this._followupToken) throw createAbortError('请求已取消');
-      const srcJson = this._lastExplanation || fallbackJson || (hit && hit.json) || null;
       if (srcJson) {
         try { prevJson = JSON.stringify(srcJson).slice(0, 6000); } catch (e) { prevJson = ''; }
       }

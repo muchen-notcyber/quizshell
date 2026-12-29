@@ -1,4 +1,5 @@
 // [分片→app.js] 学习记录备份的构建、统计、导出（JSON / .qsbak / gzip）与导入界面｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BackupExportImport {
   // ================= 💾 学习记录备份与恢复 =================
   readJSON(key, fallback) {
     return safeStorage.getJSON(key, fallback);
@@ -96,7 +97,7 @@
 
   buildBackupPayload(opts = {}) {
     const payload = {
-      app: 'QuizShell 刷题壳',
+      app: (globalThis.__BRAND_CONFIG__?.appFullTitle || '刷题壳'),
       version: 2,
       exportedAt: Date.now(),
       transfer: { schema:1, device:this.transferDevice() },
@@ -115,7 +116,8 @@
         hideReciteOptionTrans: Boolean(this.hideReciteOptionTrans),
         shuffle: this.practiceShuffle,
         optionShuffle: this.optionShuffle,
-        dailyGoal: this.dailyGoal
+        dailyGoal: this.dailyGoal,
+        dailyGoalUpdatedAt: this.dailyGoalUpdatedAt || 0
       }
     };
 
@@ -389,7 +391,7 @@
     const pad = n => String(n).padStart(2, '0');
     const brandPrefix = (typeof window !== 'undefined' && window.__BRAND_CONFIG__ && window.__BRAND_CONFIG__.backupFilePrefix)
       ? String(window.__BRAND_CONFIG__.backupFilePrefix).trim()
-      : 'QuizShell-学习记录';
+      : '刷题壳-学习记录';
     const name = `${brandPrefix}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
     const result = await this.downloadTextFile(name, text, 'application/json');
     if (result === 'saved' || result === 'downloaded') {
@@ -500,7 +502,7 @@
     const pad = n => String(n).padStart(2, '0');
     const brandPrefix = (typeof window !== 'undefined' && window.__BRAND_CONFIG__ && window.__BRAND_CONFIG__.backupFilePrefix)
       ? String(window.__BRAND_CONFIG__.backupFilePrefix).trim()
-      : 'QuizShell-学习记录';
+      : '刷题壳-学习记录';
     const name = `${brandPrefix}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.qsbak`;
 
     try {
@@ -545,4 +547,15 @@
   closeBackupImport() {
     if (this.dom.backupImportModal) this.dom.backupImportModal.classList.remove('open');
   }
-
+}, {
+  published: 'backupImportMode',
+  inputs: 'banks currentBankId currentTheme dailyGoal dailyGoalUpdatedAt dailyStatsMap dom examConfig examPlanConfig' + ' ' +
+    'hideReciteOptionTrans hideRecordsMode isReciteMode optionShuffle practiceShuffle' + ' ' +
+    'showEnglishTranslation userAnswersMap userCausesMap userFavoritesMap userFsrsMap userNotesMap' + ' ' +
+    'userPlaylistsMap userVocabList wrongCountsMap',
+  state: 'backupImportMode',
+  elements: 'backupExportModal backupExportStats backupExportText backupImportModal backupImportText',
+  services: 'flushAllPendingSaves getBankSyncMeta learningBook loadBankData mergeWordContexts prepareTransfer' + ' ' +
+    'readLessonArchive recordBackupCheckpoint runHook sanitizeBackupAnswers setBackupImportStatus' + ' ' +
+    'showConfirm showToast transferDevice transferPosition updateBackupImportButton'
+});

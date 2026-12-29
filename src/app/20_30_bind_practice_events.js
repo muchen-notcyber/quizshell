@@ -1,4 +1,5 @@
 // [分片→app.js] 事件绑定：刷题工具条（乱序/背题/沉浸/极速）、答题卡格子、笔记与顶栏下拉｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindPracticeEvents {
   bindPracticeToolbarEvents() {
     // 🎲 随机乱序与选项乱序开关
     if (this.dom.practiceShuffleToggle) {
@@ -17,15 +18,7 @@
       this.dom.sheetSearchInput.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
         e.preventDefault();
-        const raw = this.dom.sheetSearchInput.value.trim();
-        if (/^\d+$/.test(raw) && this.sheetSearchScope !== 'all') {
-          this.visitScopeIndex(parseInt(raw, 10) - 1);
-          return;
-        }
-        const first = this.dom.sheetSearchResults
-          ? this.dom.sheetSearchResults.querySelector('.sheet-search-result')
-          : null;
-        if (first) first.click();
+        this.submitSheetSearch();
       });
     }
     if (this.dom.sheetSearchClearBtn) {
@@ -100,6 +93,7 @@
       if (!tile) return;
       const idx = parseInt(tile.dataset.idx, 10);
       if (isNaN(idx)) return;
+      clearTimeout(this._tileHoverTimer);
       this.syncSheetTileFocus(tile);
       if (this.sheetViewMode === 'heatmap') {
         this.showTilePreview(idx);
@@ -114,27 +108,38 @@
       if (!tile) return;
       const tiles = Array.from(this.dom.sheetTileGrid.querySelectorAll('.sheet-tile:not(details:not([open]) *)'));
       const position = tiles.indexOf(tile);
-      const columns = getComputedStyle(tile.parentElement).gridTemplateColumns.split(' ').length;
-      const offsets = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
-      const next = e.key === 'Home' ? 0 : e.key === 'End' ? tiles.length - 1 : position + offsets[e.key];
       e.preventDefault();
+      let next;
+      if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tiles.length - 1;
+      else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        next = position + (e.key === 'ArrowLeft' ? -1 : 1);
+      } else {
+        // 每个分块和章节独立排版，末行可能不足一行。
+        const columns = grid => getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+        const grid = tile.parentElement;
+        const width = columns(grid);
+        const local = Array.prototype.indexOf.call(grid.children, tile);
+        const col = local % width;
+        const start = position - local;
+        const end = start + grid.children.length;
+        if (e.key === 'ArrowDown') {
+          const row = Math.min(position - col + width, end);
+          if (row >= tiles.length) return;
+          const limit = row < end ? end : row + tiles[row].parentElement.children.length;
+          next = Math.min(row + col, limit - 1);
+        } else if (local >= width) {
+          next = position - width;
+        } else {
+          if (!start) return;
+          const previous = tiles[start - 1].parentElement;
+          const count = (previous.children.length - 1) % columns(previous) + 1;
+          next = start - count + Math.min(col, count - 1);
+        }
+      }
       if (!tiles[next]) return;
       this.syncSheetTileFocus(tiles[next]);
       tiles[next].focus();
-    });
-
-    // 平板与PC端 hover 即时预览题目（标准模式与热力图模式全覆盖）
-    this._tileHoverTimer = null;
-    this.dom.sheetTileGrid.addEventListener('mouseover', (e) => {
-      const tile = e.target.closest('.sheet-tile');
-      if (!tile) return;
-      const idx = parseInt(tile.dataset.idx, 10);
-      if (!isNaN(idx)) {
-        if (this._tileHoverTimer) clearTimeout(this._tileHoverTimer);
-        this._tileHoverTimer = setTimeout(() => {
-          this.showTilePreview(idx);
-        }, 50);
-      }
     });
   }
 
@@ -525,3 +530,32 @@
       orientBtn.addEventListener('click', () => this.toggleOrientation());
     }
   }
+}, {
+  published: '_immersiveBrowserFullscreen _pendingSearchHighlight _practiceToolbarHover' + ' ' +
+    '_practiceToolbarPointerActive _practiceToolbarTouchOpened sheetFilter',
+  inputs: '_tileHoverTimer _immersiveTransition _practiceToolbarHideTimer _practiceToolbarPinned _previewIdx currentBankId dom' + ' ' +
+    'filterMode sheetSearchQuery sheetViewMode',
+  state: '_immersiveBrowserFullscreen _pendingSearchHighlight _practiceToolbarHover' + ' ' +
+    '_practiceToolbarJustOpenedAt _practiceToolbarLastPointerType _practiceToolbarPointerActive' + ' ' +
+    '_practiceToolbarTouchOpened sheetFilter wrongCountFilter',
+  elements: 'analysisCollapseToggle analysisContent clearWrongBtn closeSheetFullscreenBtn dockActionFirstBtn' + ' ' +
+    'dockActionSecondBtn filterAllBtn filterFavBtn filterWrongBtn globalSearchBtn hideRecordsRestoreBtn' + ' ' +
+    'multiSubmitBtn nextBtn noteCancelBtn noteDeleteBtn noteHeaderDeleteBtn noteModal noteSaveBtn' + ' ' +
+    'noteTextarea openSheetViewBtn optionShuffleToggle practiceShuffleToggle prevBtn questionFavBtn' + ' ' +
+    'questionNoteBtn questionSearchBtn redoSingleBtn sheetFilterPills sheetFullscreenOverlay' + ' ' +
+    'sheetModeHeatmapBtn sheetModeStandardBtn sheetSearchClearBtn sheetSearchInput sheetSearchResults' + ' ' +
+    'sheetTileGrid sheetTilePreviewPopover speakStemBtn themeToggleBtn tilePreviewClose' + ' ' +
+    'tilePreviewJumpBtn toggleHideRecordsBtn toggleImmersiveBtn toggleImmersiveDropdownBtn' + ' ' +
+    'toggleReciteBtn toggleReciteClozeBtn toggleTwinBtn',
+  services: 'applyScopeAndRender bindSheetDragHandle clearCurrentWrongQuestion clearSheetSearch closeNoteModal' + ' ' +
+    'closeSheetFullscreen deleteNoteFromModal getCurrentBank getCurrentQuestion handleDockAction1' + ' ' +
+    'handleDockAction2 handleSheetSearchInput submitSheetSearch jumpToBankQuestion jumpToScopeIndex navigate openNoteModal' + ' ' +
+    'openSheetFullscreen playLesson redoCurrentQuestion renderSheetTiles restoreHiddenRecords retryMistap' + ' ' +
+    'saveNoteFromModal schedulePracticeToolbarHide setAnalysisCollapsed setFilter setPracticeToolbarOpen' + ' ' +
+    'setPracticeToolbarPinned setSheetSearchScope setSheetViewMode setWrongFrequencyOpen showTilePreview' + ' ' +
+    'startInlineNoteEdit submitMultipleChoice syncImmersiveMode syncPracticeToolChoices' + ' ' +
+    'syncSheetTileFocus toggleAnalysisCollapsed toggleCurrentFavorite toggleHideRecords' + ' ' +
+    'toggleImmersiveMode toggleOptionShuffle toggleOrientation togglePracticeShuffle' + ' ' +
+    'toggleReciteClozeMode toggleReciteMode toggleResultTwinPanel toggleTheme updateNoteCharCount' + ' ' +
+    'visitBankQuestion visitScopeIndex'
+});

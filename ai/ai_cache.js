@@ -83,8 +83,13 @@
 
   /**
    * 生成包含题库、题目、作答/背题状态、选项乱序、服务模式与模型标识的唯一缓存键。
+   *
+   * 参数:
+   *   ctx: 题目上下文对象
+   *   mode: 讲解模式（quick / standard / deep）
+   *   promptVersion: 可选的提示词版本（用于查询历史版本缓存，未传时默认取当前 AIPrompts.VERSION）
    */
-  function key(ctx, mode) {
+  function key(ctx, mode, promptVersion) {
     const bank = ctx.bankId || 'default';
     const ansState = ctx.answered ? (ctx.reciteMode ? 'recite' : 'ans') : 'guide';
     const ord = ctx.optionOrderSig || 'orig';
@@ -96,7 +101,9 @@
     const modelSig = pMode === 'gw'
       ? `gw:${hashStem(cfg.gatewayUrl || '')}:${cfg.model || ''}`
       : `${cfg.model || ''}:${hashStem(cfg.baseUrl || '')}`;
-    const pVer = (window.AIPrompts && window.AIPrompts.VERSION) || 'v1';
+    const pVer = (promptVersion != null && promptVersion !== '')
+      ? String(promptVersion)
+      : ((window.AIPrompts && window.AIPrompts.VERSION) || 'v1');
     const ans = ctx.correctAnswer != null ? String(ctx.correctAnswer) : '';
     return 'lesson-v1:'+JSON.stringify([bank,ctx.questionId,mode,ansState,ord,sel,stemSig,pMode,modelSig,pVer,ans,
       ctx.bankRevision,ctx.sourceRecord?.revision,ctx.sourceRecord?.stamp,ctx.imageCount,ctx.hintLevel||0,

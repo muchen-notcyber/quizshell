@@ -52,7 +52,7 @@
           || jsonNames.find(n => /^(题库|题库包|manifest|questions)\.json$/i.test(n))
           || (jsonNames.length === 1 ? jsonNames[0] : null);
         if (!preferred) {
-          throw new Error('题库包里没有找到 bank.json（需放在压缩包根目录）');
+          throw new Error('题库包里没有找到 bank.json（需放在压缩包根目录）。普通附件请先在本机解压，再单独选择文档');
         }
         const jsonEnt = files.get(preferred);
         const jsonBytes = jsonEnt.method === 8
@@ -124,7 +124,16 @@
         if (parsedJson.format==='quiz-answer-delta-1') return importAnswerDelta(parsedJson,opts);
         bank = normalizeBank(parsedJson, filename.replace(/\.(bank|zip|json)$/i, ''));
         bank = await inlineImages(bank, null);
-        cleanLegacyBank(bank);
+        if(!opts[localDocument])cleanLegacyBank(bank);
+      }
+    }
+    if(opts[privateJson]&&!bank.stableBankId)bank.localJson=true;
+    if(opts[localDocument]){
+      bank.documentDraft=opts[localDocument];
+      if(opts[privateJson]){
+        bank.id=opts[privateJson].id;
+        delete bank.stableBankId;
+        bank.localJson=true;
       }
     }
     bank.imported = true;
@@ -139,6 +148,16 @@
     if (opts.legacyTargetId && !bank.stableBankId) moveLegacyImages(bank,imgs,String(opts.legacyTargetId));
     if (_app?.examSession) throw new Error('请先结束模考再导入题库');
     const existing=await dbGetFrom(STORE,bank.id);
+    if(opts[privateJson]?.id){
+      const prior=await decodeBankRecord(existing,false);
+      if(!prior?.localJson||prior.stableBankId||prior.importedAt!==opts[privateJson].at||revisionKey(prior)!==bank.baseRevision)
+        throw Error('本机题库已变化，请重新打开校对');
+    }
+    if(opts[localDocument]&&existing&&!opts[privateJson]){
+      const prior=await decodeBankRecord(existing,false);
+      if(!prior?.documentDraft)throw Error('该题库不可直接修改');
+    }
+    if(opts[localDocument] && !!bank.baseRevision!==!!existing)throw Error('本机题库已变化，请重新打开校对');
     if (opts.legacyTargetId && (!existing || bank.stableBankId)) throw new Error('请在原库中选择对应的旧格式全量包');
     if (bank.stableBankId || existing) {
       bank.imageHashes=imageHashes(imgs);
@@ -157,7 +176,7 @@
     const prefix=bank.id+'::';
     bank.id=target;
     for (const i of imgs) { i.key=target+'::'+i.key.slice(prefix.length); i.bankId=target; }
-    const replace=html=>String(html||'').replaceAll('data-qzimg="'+prefix,'data-qzimg="'+target+'::');
+    const replace=html=>String(html||'').split('data-qzimg="'+prefix).join('data-qzimg="'+target+'::');
     for (const q of bank.questions) {
       q.question=replace(q.question); q.analysis=replace(q.analysis);
       for (const o of q.options) o.text=replace(o.text);
@@ -170,6 +189,15 @@
     }
     const meta = extractBankMeta(bank, { id: bank.id, name: bank.name, importedAt: bank.importedAt, count: bank.questionCount });
     const rec = await encodeBankRecord(bank, meta);
+    if(bank.documentDraft){
+      // A fresh document has no binary images. Commit all required stores together.
+      const index=ShellSearchIndex.buildIndexForBank(bank,false);
+      await idbTxStore([STORE,META_STORE,INDEX_STORE],'readwrite',([banks,metadata,indices])=>{
+        banks.add(rec);metadata.put(meta);if(index)indices.put(index);
+      });
+      ShellSearchIndex.clearMemoryCache();
+      return bank;
+    }
     await dbPutBankAndMeta(rec, meta);
     await ShellImageStore.deleteBankImages(bank.id, new Set(imgs.map(it => String(it.key))));
     await ShellSearchIndex.savePrebuiltIndex(bank, prebuiltSearchIndex);
@@ -186,6 +214,7 @@
     if (!bank.id) bank.id = 'imp_' + fnv1a(bank.name || '导入题库');
     bank.imported = true;
     bank.importedAt = Date.now();
+    delete bank.localJson;delete bank.documentDraft;
     cleanLegacyBank(bank);
     if (await dbGetFrom(STORE,bank.id)) throw new Error('已有题库请通过全量导入预览更新');
 
@@ -230,7 +259,7 @@
       importedAt: bank.importedAt || (fallbackRec && fallbackRec.importedAt) || Date.now(),
       questionCount: count,
       patchVersion: String(bank.patchVersion || (fallbackRec && fallbackRec.patchVersion) || ''),
-      _srcName: bank._srcName || ''
+      localJson:bank.localJson, editableDocument:!!bank.documentDraft, _srcName: bank._srcName || ''
     };
   }
 
@@ -503,6 +532,7 @@
 
   // 旧格式题库清洗：analysis 烘焙卡 → 结构化字段（bank_cleaner.js 提供实现）
   function cleanLegacyBank(bank) {
+    if(bank?.documentDraft)return;
     try {
       const stats = window.BankCleaner && window.BankCleaner.cleanBank(bank);
       if (stats && stats.questionsChanged) console.info('[shell] 已清洗旧格式题库「' + bank.name + '」:', stats);

@@ -2038,7 +2038,7 @@ var abyssCmdkVisBound = false;
     var brandEl = $('abyss-shell-brand-text');
     if (brandEl) {
       var titleStr = (typeof document !== 'undefined' && document.title) ? String(document.title).trim() : '';
-      brandEl.textContent = titleStr || 'QuizShell 刷题壳';
+      brandEl.textContent = titleStr || window.__APP_NAME || '刷题壳';
       brandEl.parentElement.title = brandEl.textContent;
     }
     if (app && typeof app.updateThemeButton === 'function') app.updateThemeButton();
@@ -2078,6 +2078,7 @@ var abyssCmdkVisBound = false;
           '</nav>' +
           '<div class="abyss-shell-actions">' +
             '<button type="button" class="abyss-back-practice-btn" id="abyss-shell-resume-btn" style="display:none;"><span>返回刷题</span>' + svgIc('i-arrow-right') + '</button>' +
+            '<button type="button" class="abyss-back-practice-btn" data-open-account aria-controls="lan-sync-modal" title="账号登录与同步" aria-label="账号登录与同步">' + svgIc('i-user') + '<span>账号登录</span></button>' +
             '<button type="button" class="abyss-home-icon-btn" id="abyss-home-theme-btn" title="切换日间/夜间主题" aria-label="切换外观主题">' + svgIc('i-moon') + '</button>' +
             '<button type="button" class="abyss-back-practice-btn" id="abyss-mine-settings" aria-controls="settings-drawer-overlay" aria-expanded="false" aria-label="设置">' + svgIc('i-settings') + '<span>设置</span></button>' +
           '</div>' +
@@ -2205,7 +2206,7 @@ var abyssCmdkVisBound = false;
     var failed = bank && bank._lazyStub;
     var title = failed ? '题库读取失败' : bank ? '当前题库暂无题目' : '导入第一套题库';
     host.innerHTML = buildSubTabTopbar(title,
-      bank ? bank.name + ' · ' + app.getBankQuestionCount(bank) + ' 题' : '支持 .bank、.zip 和 .json 题库文件。') +
+      bank ? bank.name + ' · ' + app.getBankQuestionCount(bank) + ' 题' : '导入题库包，或从本机文档逐题校对。') +
       (failed ? '<div class="study-load-actions"><button class="abyss-gold-btn" id="abyss-retry" data-bank-retry="' + escHtml(bank.id) + '" type="button">重试加载</button>' +
         '<span id="abyss-retry-status" role="status"></span></div>' : '') +
       (app?.banks?.length ? '<button type="button" class="abyss-text-link" id="abyss-choose">去题库大厅 ›</button>' : '') +
@@ -2734,12 +2735,12 @@ var abyssCmdkVisBound = false;
         '</button></div>';
     }).join('');
     host.innerHTML =
-      '<div class="study-lobby-head">' + buildSubTabTopbar('题库大厅', banks.length ? '共 ' + banks.length + ' 套题库' : '支持 .bank、.zip 和 .json 题库文件。') +
+      '<div class="study-lobby-head">' + buildSubTabTopbar('题库大厅', banks.length ? '共 ' + banks.length + ' 套题库' : '导入题库包，或从本机文档逐题校对。') +
         bankAccessButtons(!banks.length) + '</div>' +
       (banks.length >= 8 ? '<label class="study-bank-search">' + svgIc('i-search') +
         '<input id="study-bank-search" type="search" aria-label="搜索本地题库" placeholder="搜索本地题库" value="' + escHtml(lobbyQuery) + '"></label>' : '') +
       (banks.length ? '<p class="v4-book-touch-hint">轻点书封预览，再点进入题库</p><div class="abyss-shelf-grid study-bank-list">' + shelfHtml + '</div>' : '') +
-      (banks.length <= 2 ? '<section class="study-import-guide"><h3>添加题库</h3><p>支持 .bank、.zip 和 .json 文件</p>' +
+      (banks.length <= 2 ? '<section class="study-import-guide"><h3>添加题库</h3><p>支持题库包、JSON、TXT、Markdown、CSV、TSV、DOCX、XLSX、HTML/HTM、RTF、ODT、ODS、PPTX、Aiken、PDF 和图片（扫描件可选本机 OCR，需校对）</p>' +
         '<div class="abyss-bank-import-row"><button type="button" class="abyss-import-pill is-primary" data-bank-access="local">导入本地题库</button>' +
         '<button type="button" class="abyss-import-pill" data-bank-access="cloud">在线题库下载</button></div></section>' : '') +
       '<p class="study-bank-empty" id="study-bank-empty" role="status" hidden>没有匹配的题库</p>' +
@@ -4891,7 +4892,7 @@ var abyssCmdkVisBound = false;
     }
     var masteryList = host.querySelector('.abyss-mastery-list');
     if (!masteryList || !masteryList.childElementCount || abyssRevealed.has('mastery')) return;
-    abyssRevealObserver ||= new IntersectionObserver(function (entries, observer) {
+    if (!abyssRevealObserver) abyssRevealObserver = new IntersectionObserver(function (entries, observer) {
       for (var entry of entries) {
         var target = entry.target;
         if (!entry.isIntersecting || !target.isConnected) continue;
@@ -5009,7 +5010,7 @@ var abyssCmdkVisBound = false;
     function update() {
       frame = 0;
       var field = document.activeElement;
-      var editing = field?.matches('textarea, input:is([type="text"], [type="url"], [type="password"], [type="number"], :not([type]))') && field.closest(editors);
+      var editing = field?.matches('textarea, input[type="text"], input[type="url"], input[type="password"], input[type="number"], input:not([type])') && field.closest(editors);
       // Pinch zoom also shrinks the visual viewport. Let it pan normally.
       var editorOpen = editing || (root.classList.contains('editor-viewport-active') && document.querySelector(editors));
       var clipped = Boolean(editorOpen && viewport.scale <= 1.01 && window.innerHeight - viewport.height > 80);
@@ -5034,8 +5035,8 @@ var abyssCmdkVisBound = false;
     if (!app || !['light','dark'].includes(theme)) return false;
     app._uiRequestedTheme = theme;
     if (abyssThemeTransition) { abyssPendingTheme = {app:app, theme:theme, origin:origin}; return true; }
-    if (isMobilePerfTier() || !document.startViewTransition || document.hidden || isMicroMotionReduced() || document.body.classList.contains('is-view-transitioning')) {
-      app.setTheme(theme); delete app._uiRequestedTheme; return true;
+    if (app.currentTheme === theme || isMobilePerfTier() || !document.startViewTransition || document.hidden || isMicroMotionReduced() || document.body.classList.contains('is-view-transitioning')) {
+      app.setTheme(theme); app._uiRequestedTheme = null; return true;
     }
     var root = document.documentElement;
     var rect = origin?.getBoundingClientRect?.();
@@ -5043,21 +5044,45 @@ var abyssCmdkVisBound = false;
     var y = rect ? rect.top + rect.height / 2 : innerHeight / 2;
     var radius = Math.hypot(Math.max(x,innerWidth-x), Math.max(y,innerHeight-y));
     var applied = false;
+    var settled = false;
+    var guardTimer = 0;
+    var transition = null;
     var finish = function () {
-      root.classList.remove('v2-theme-transition'); abyssThemeTransition = null;
+      if (settled) return;
+      settled = true;
+      if (guardTimer) { clearTimeout(guardTimer); guardTimer = 0; }
+      if (!applied) { app.setTheme(theme); applied = true; }
+      root.classList.remove('v2-theme-transition');
+      if (abyssThemeTransition === transition) abyssThemeTransition = null;
       var pending = abyssPendingTheme; abyssPendingTheme = null;
       if (pending) transitionAbyssTheme(pending.app,pending.theme,pending.origin);
-      else delete app._uiRequestedTheme;
+      else app._uiRequestedTheme = null;
     };
     root.classList.add('v2-theme-transition');
     try {
-      var transition = document.startViewTransition(function () {app.setTheme(theme);applied=true;});
+      transition = document.startViewTransition(function () {
+        // 跳过动画后浏览器仍可能调用 update，此时可能已处理下一次切换。
+        if (settled || applied) return;
+        app.setTheme(theme);
+        applied = true;
+      });
       abyssThemeTransition = transition;
+      guardTimer = setTimeout(function () {
+        try { transition?.skipTransition?.(); } catch (_) {}
+        finish();
+      }, 1500);
       transition.ready.then(function () {
+        if (settled) return;
         root.animate({clipPath:['circle(0px at '+x+'px '+y+'px)','circle('+radius+'px at '+x+'px '+y+'px)']}, {duration:620,easing:'cubic-bezier(0.22,1,0.36,1)',pseudoElement:'::view-transition-new(root)'});
-      }).catch(function () { if (!applied) app.setTheme(theme); });
-      transition.finished.then(finish,finish);
-    } catch (_) { if (!applied) app.setTheme(theme); finish(); }
+      }).catch(function () {
+        if (settled) return;
+        if (!applied) { app.setTheme(theme); applied = true; }
+        try { transition?.skipTransition?.(); } catch (_) {}
+      });
+      transition.finished.then(finish, finish);
+    } catch (_) {
+      finish();
+    }
     return true;
   }
 

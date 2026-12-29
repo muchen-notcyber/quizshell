@@ -10,12 +10,10 @@ test('电脑端4项紧急Bug修复专项回归测试', async (t) => {
   const sherpaPy = fs.readFileSync(path.join(rootDir, 'sherpa_desktop.py'), 'utf8').replace(/\r\n/g, '\n');
 
   await t.test('1. 工具点不开卡死防御：CSS 层级强化与下拉菜单置顶', () => {
-    assert(styleCss.includes('.question-header-row {\n  position: relative;\n  z-index: 20;'), 'question-header-row 必须建立高于 canvas(z-index:6) 的独立层叠上下文');
+    assert(/\.question-header-row\s*\{\s*position:\s*relative;\s*z-index:\s*20\s*[;}]/.test(styleCss), 'question-header-row 必须建立高于 canvas(z-index:6) 的独立层叠上下文');
     assert(
-      styleCss.includes('--z-dropdown: 300;') && (
-        styleCss.includes('.zen-more-dropdown {\n  position: absolute;\n  top: calc(100% + 6px);\n  right: 0;\n  z-index: 300 !important;') ||
-        styleCss.includes('.zen-more-dropdown {\n  position: absolute;\n  top: calc(100% + 6px);\n  right: 0;\n  z-index: var(--z-dropdown, 300) !important;')
-      ),
+      /--z-dropdown:\s*300\s*[;}]/.test(styleCss) &&
+      /\.zen-more-dropdown\s*\{\s*position:\s*absolute;\s*top:\s*calc\(100%\s*\+\s*6px\);\s*right:\s*0;\s*z-index:\s*(?:300|var\(--z-dropdown,\s*300\))\s*!important/.test(styleCss),
       'zen-more-dropdown 必须具备顶级 z-index 确保弹出不被截断或遮挡'
     );
   });

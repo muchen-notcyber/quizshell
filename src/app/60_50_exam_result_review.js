@@ -1,4 +1,5 @@
 // [分片→app.js] 模考作答与提交、模考答题卡、交卷/退出确认、成绩单与错题回顾｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ExamResultReview {
   // 逐题模式的多选草稿只更新选中态，确认后才计入作答。
   handleExamOptionClick(key) {
     const s = this.examSession;
@@ -262,13 +263,15 @@
       confirmText: '确认交卷',
       confirmClass: 'primary',
       onConfirm: () => {
-        if (!this.examSession || this.examSession.view !== 'running') return;
+        if (this.examSession !== s || s.view !== 'running' || s.status !== 'running') return;
         this.submitExam(false);
       }
     });
   }
 
   confirmQuitExam() {
+    const s = this.examSession;
+    if (!s || s.view !== 'running' || s.status !== 'running') return;
     this.showConfirm({
       title: '放弃本次考试',
       message: '考试尚未交卷，放弃后本次作答将不作任何记录 (也不会计入错题本)。\n确定要放弃考试并返回练习吗？',
@@ -276,7 +279,7 @@
       confirmText: '放弃考试',
       confirmClass: 'danger',
       onConfirm: () => {
-        if (!this.examSession || this.examSession.view !== 'running') return;
+        if (this.examSession !== s || s.view !== 'running' || s.status !== 'running') return;
         this.exitExam();
         this.showToast('已放弃本次模考，未记录任何作答');
       }
@@ -327,8 +330,13 @@
         const bankWrongCounts = this.wrongCountsMap[targetBankId];
         wrongQuestions.forEach(q => {
           // 之前的提交可能仅写成了错题记录，恢复同一试卷后不要再次累加。
-          const repeated = s.paper?.id && bankAnswers[q.id]?.attemptId === s.paper.id + '_' + q.id;
-          const wc = repeated ? Math.max(1, bankWrongCounts[q.id] || 0) : (bankWrongCounts[q.id] || 0) + 1;
+          const attemptId = s.paper?.id && s.paper.id + '_' + q.id;
+          const repeated = attemptId && (bankAnswers[q.id]?.attemptId === attemptId ||
+            this.learningBook(targetBankId).history[q.id]?.some(a => a.attemptId === attemptId));
+          // A retained draft can be submitted after further practice or a wrong-list removal.
+          // Its score still needs saving, but the original attempt must not overwrite newer work.
+          if (repeated) return;
+          const wc = (bankWrongCounts[q.id] || 0) + 1;
           bankWrongCounts[q.id] = wc;
           bankAnswers[q.id] = Object.assign({}, bankAnswers[q.id] || {}, {
             selected: s.answers[q.id],
@@ -617,4 +625,22 @@
     // 模考错题可能已写入平时记录，刷新练习视图统计
     this.applyScopeAndRender(Boolean(this.currentList[this.currentIndex]));
   }
-
+}, {
+  inputs: '_examDraftGeneration _saveExamDraftTimer cancelExamHold currentBankId currentIndex currentList dom' + ' ' +
+    'userAnswersMap wrongCountsMap',
+  state: '_textSelDismissAt _textSelEverActive examResultListFilter examSession',
+  elements: 'examAnsweredTag examCard examModeLabel examMultiSubmitBtn examMultiTip examNextBtn examOptionsList' + ' ' +
+    'examPrevBtn examProgressFill examProgressText examQuitBtn examResultListSection examResultListTabs' + ' ' +
+    'examResultMeta examResultQList examResultScreen examResultTitle examReviewModeSwitch' + ' ' +
+    'examReviewWrongBtn examScopeName examScoreCircle examScoreNum examScoreVerdict examScreen' + ' ' +
+    'examSheetOverlay examSheetScopeTip examSheetStatsInner examSheetTiles examStatBlank examStatCorrect' + ' ' +
+    'examStatTime examStatTotal examStatWrong examSubmitBtn examWrongNote',
+  services: '_estimateSheetChunkHeight applyScopeAndRender buildExamHistoryRecord canAnswerExam' + ' ' +
+    'captureExamAttempts clearExamDraft clearTextSelection closeConfirmModal escapeHtml examChecks' + ' ' +
+    'extractAnswerKeySet flushSaveBankAnswers flushSaveBankWrongCounts formatExamClock' + ' ' +
+    'formatExamTimestamp getExamActiveIndex getExamActiveList getExamHistory getQuestionDisplayView' + ' ' +
+    'hideTextTransCard isExamAnswerCorrect isMultipleQuestion learningBook rememberExamChoice' + ' ' +
+    'renderExamChecks renderExamQuestion renderPaperResults resolveCanonicalAnswerKeys saveExamDraft' + ' ' +
+    'saveExamHistory scheduleSaveExamDraft setExamActiveIndex showConfirm showToast stopExamTimer' + ' ' +
+    'stopSpeaking trackExamTime unpinQuestionImage updateExamTimerUI updateMultiSummary'
+});

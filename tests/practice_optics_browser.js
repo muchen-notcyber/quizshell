@@ -49,8 +49,7 @@ withBrowserAudit(out, async ({ cdp, evaluate, baseUrl, pageErrors }) => {
       assert(m.metaIndependent && m.metaVisible,JSON.stringify(m));
       assert(m.metaGap>=0 && m.toolGap>=0,JSON.stringify(m));
       assert(m.pillGap<2,JSON.stringify(m));
-      if(theme==='dark' && width<768) assert.equal(m.headerBg,'rgb(21, 27, 35)');
-      if(theme==='dark' && width===768) assert.equal(m.headerBg,'rgb(21, 27, 35)');
+      if(theme==='dark' && width<=768) assert.equal(m.headerBg,'rgb(18, 29, 51)');
       results.push({theme,...m});
       if(width===390 || width===1440) {
         const {data}=await cdp('Page.captureScreenshot',{format:'png'});

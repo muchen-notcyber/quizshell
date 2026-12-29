@@ -2,14 +2,14 @@
 // 刷题壳 (QuizShell) 离线 Service Worker (iOS PWA / 离线断网支持)
 // ==========================================================================
 
-const CACHE_NAME = 'quizshell-v1.2.1';
+const CACHE_NAME = 'quizshell-v1.2.3';
 // CacheStorage is shared by every application on an origin, including separate
 // installations under different paths. Own only this registration's namespace.
 const CACHE_NAMESPACE = 'quizshell-scope-' + encodeURIComponent(
   self.registration ? self.registration.scope : self.location.origin + '/'
 ) + ':';
 // Refresh installed shells when bundled assets change within an app version.
-const ACTIVE_CACHE_NAME = CACHE_NAMESPACE + 'ui-v5-spatial-20261225.3-datafix2:' + CACHE_NAME;
+const ACTIVE_CACHE_NAME = CACHE_NAMESPACE + 'ocr-v3-office-v2-pdf-v3-documents-v5-mobile-polish-v3-dock-v2-account-login-v4-20261229-ui-v5-spatial-20261227-rc-data3:' + CACHE_NAME;
 
 const PRECACHE_ASSETS = [
   './',
@@ -21,6 +21,10 @@ const PRECACHE_ASSETS = [
   './security_crypto.js',
   './bank_cleaner.js',
   './shell_importer.js',
+  './pdf_reader.js',
+  './pdf_core.js',
+  './pdf_worker.js',
+  './pdf_maps.js',
   './shell_bootstrap.js',
   './bank_cloud.js',
   './app_updater.js',
@@ -180,7 +184,7 @@ self.addEventListener('fetch', (event) => {
   // installed set. A failed addAll must not feed half an update into the old cache.
   const core = self.registration?.scope && PRECACHE_ASSETS.some(rel =>
     new URL(rel,self.registration.scope).pathname === url.pathname);
-  if (core && (req.destination === 'document' || req.destination === 'script' || req.destination === 'style')) {
+  if (core && (req.destination === 'worker' || req.destination === 'document' || req.destination === 'script' || req.destination === 'style')) {
     event.respondWith(caches.open(ACTIVE_CACHE_NAME).then(async cache => {
       const installed = await cache.match(url.origin + url.pathname);
       return installed || fetchWithTimeout(req, NETWORK_TIMEOUT_MS);

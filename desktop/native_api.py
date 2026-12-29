@@ -15,8 +15,7 @@ import urllib.request
 import webview
 
 import desktop_security
-import desktop_updater
-from desktop import _resolve_app_attr
+from desktop import _resolve_app_attr, updater_compat
 from desktop.lan_sync import _gunzip_limited
 from desktop.migration import (
     _has_legacy_idb_data,
@@ -46,7 +45,7 @@ class DesktopNativeApi:
         self._trusted_update_paths = set()
         self._bank_downloads = LanBankDownloads(
             lambda u: _resolve_app_attr('_is_allowed_lan_proxy_url', _is_allowed_lan_proxy_url)(u),
-            desktop_updater._validate_http_url
+            updater_compat.validate_http_url
         )
 
     def _register_trusted_update_path(self, file_path):
@@ -149,7 +148,7 @@ class DesktopNativeApi:
             if len(data_bytes) > 50 * 1024 * 1024:
                 return {'ok': False, 'status': 0, 'error': 'payload_too_large'}
         timeout_sec = max(0.3, min(120.0, float(timeout_ms or 5000) / 1000.0))
-        safe_url = desktop_updater._validate_http_url(str(url))
+        safe_url = updater_compat.validate_http_url(str(url))
 
         class _SafeLanRedirect(urllib.request.HTTPRedirectHandler):
             http_error_308 = urllib.request.HTTPRedirectHandler.http_error_307
@@ -185,7 +184,7 @@ class DesktopNativeApi:
                         continue
                     next_headers[hk] = hv
                 return urllib.request.Request(
-                    desktop_updater._validate_http_url(abs_target),
+                    updater_compat.validate_http_url(abs_target),
                     data=next_data,
                     headers=next_headers,
                     origin_req_host=req_obj.origin_req_host,
@@ -257,7 +256,7 @@ class DesktopNativeApi:
         if len(data_bytes) > 4 * 1024 * 1024:
             return {'ok': False, 'status': 0, 'error': 'payload_too_large'}
         timeout_sec = max(1.0, min(60.0, float(timeout_ms or 15000) / 1000.0))
-        safe_url = desktop_updater._validate_http_url(str(url))
+        safe_url = updater_compat.validate_http_url(str(url))
 
         class _SafeCloudRedirect(urllib.request.HTTPRedirectHandler):
             http_error_308 = urllib.request.HTTPRedirectHandler.http_error_307
@@ -293,7 +292,7 @@ class DesktopNativeApi:
                         continue
                     next_headers[hk] = hv
                 return urllib.request.Request(
-                    desktop_updater._validate_http_url(abs_target),
+                    updater_compat.validate_http_url(abs_target),
                     data=next_data,
                     headers=next_headers,
                     origin_req_host=req_obj.origin_req_host,
@@ -521,7 +520,8 @@ class DesktopNativeApi:
         """返回 Windows 桌面端当前版本、热更新状态、安装目录与默认更新清单地址。"""
         www_dir = _resolve_app_attr('WWW_DIR')
         active_info = _resolve_app_attr('_ACTIVE_WWW_INFO')
-        brand = desktop_updater.read_brand_config_from_www(www_dir)
+        brand = updater_compat.read_brand_config_from_www(www_dir)
+        has_upd = updater_compat.has_desktop_updater()
         return {
             'ok': True,
             'platform': 'windows',
@@ -529,16 +529,16 @@ class DesktopNativeApi:
             'activeVersion': active_info.get('activeVersion') or '0.0.0',
             'isHotPatched': bool(active_info.get('isHotPatched')),
             'rolledBack': bool(active_info.get('rolledBack')),
-            'installDir': desktop_updater.detect_install_dir(),
+            'installDir': updater_compat.detect_install_dir(),
             'defaultManifestUrl': str(brand.get('updateManifestUrl') or '').strip(),
-            'canHotPatch': True,
-            'canSetupUpgrade': True,
-            'canRelaunch': True,
+            'canHotPatch': has_upd,
+            'canSetupUpgrade': has_upd,
+            'canRelaunch': has_upd,
         }
 
     def fetch_update_manifest(self, url):
         try:
-            return desktop_updater.fetch_update_manifest(url)
+            return updater_compat.fetch_update_manifest(url)
         except Exception as err:
             return {'ok': False, 'error': str(err)}
 
@@ -577,14 +577,14 @@ class DesktopNativeApi:
         self._register_trusted_update_path(target_path)
         active_info = _resolve_app_attr('_ACTIVE_WWW_INFO')
         cur_ver = active_info.get('activeVersion') or '0.0.0'
-        return desktop_updater.inspect_update_file(target_path, current_version=cur_ver)
+        return updater_compat.inspect_update_file(target_path, current_version=cur_ver)
 
     def inspect_update_file(self, file_path):
         if not self._is_trusted_update_path(file_path):
             return {'ok': False, 'error': 'untrusted_update_path'}
         active_info = _resolve_app_attr('_ACTIVE_WWW_INFO')
         cur_ver = active_info.get('activeVersion') or '0.0.0'
-        return desktop_updater.inspect_update_file(file_path, current_version=cur_ver)
+        return updater_compat.inspect_update_file(file_path, current_version=cur_ver)
 
     def apply_local_update_file(self, file_path):
         """解析并执行由原生对话框或系统唤醒授信的本地 .qsup 热更新包或 Setup .exe 安装包。"""
@@ -599,11 +599,11 @@ class DesktopNativeApi:
         storage_dir = _resolve_app_attr('STORAGE_DIR')
         builtin_www = _resolve_app_attr('BUILTIN_WWW_DIR')
         if ext == '.exe':
-            res = desktop_updater.launch_setup_upgrade(raw, storage_dir)
+            res = updater_compat.launch_setup_upgrade(raw, storage_dir)
             if res.get('ok'):
                 threading.Timer(0.6, self.exit_app).start()
             return res
-        return desktop_updater.apply_qsup_file(raw, builtin_www, storage_dir)
+        return updater_compat.apply_qsup_file(raw, builtin_www, storage_dir)
 
     def apply_qsup_bytes_b64(self, b64_str, file_name='update.qsup'):
         """支持前端拖拽上传 .qsup 二进制字节并直接解析安装。"""
@@ -611,7 +611,7 @@ class DesktopNativeApi:
             raw = base64.b64decode(str(b64_str or ''))
         except Exception as err:
             return {'ok': False, 'error': f'解码更新包失败：{err}'}
-        if not raw or len(raw) > desktop_updater.MAX_QSUP_BYTES:
+        if not raw or len(raw) > updater_compat.get_max_qsup_bytes():
             return {'ok': False, 'error': '更新包为空或超过体积限制'}
         storage_dir = _resolve_app_attr('STORAGE_DIR')
         builtin_www = _resolve_app_attr('BUILTIN_WWW_DIR')
@@ -621,7 +621,7 @@ class DesktopNativeApi:
         try:
             with open(tmp_path, 'wb') as f:
                 f.write(raw)
-            return desktop_updater.apply_qsup_file(tmp_path, builtin_www, storage_dir)
+            return updater_compat.apply_qsup_file(tmp_path, builtin_www, storage_dir)
         finally:
             try:
                 if os.path.exists(tmp_path):
@@ -651,16 +651,16 @@ class DesktopNativeApi:
                 os.remove(ipc_lock_file)
         except Exception:
             pass
-        ok = desktop_updater.relaunch_current_app()
+        ok = updater_compat.relaunch_current_app()
         if ok:
             threading.Timer(0.25, self.exit_app).start()
         return {'ok': bool(ok)}
 
     def rollback_hot_update(self):
-        return desktop_updater.rollback_hot_update(_resolve_app_attr('STORAGE_DIR'))
+        return updater_compat.rollback_hot_update(_resolve_app_attr('STORAGE_DIR'))
 
     def confirm_update_healthy(self):
-        return desktop_updater.confirm_update_healthy(_resolve_app_attr('STORAGE_DIR'))
+        return updater_compat.confirm_update_healthy(_resolve_app_attr('STORAGE_DIR'))
 
     def consume_pending_update_file(self):
         pending = _resolve_app_attr('consume_pending_update_file')()

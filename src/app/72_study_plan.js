@@ -1,22 +1,15 @@
 // [分片→app.js] 每日计划候选题的计算：日期校验、作答速度、复习阶段、学习偏好保存、时间配额拆分｜只改分片；改完 npm run build:app
+QuizFeatures.define(class StudyPlan {
   validPlanDate(value) {
-    if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\d$/.test(value) || value.startsWith('0000')) return false;
-    const d = new Date(value+'T12:00:00Z');
-    return Number.isFinite(+d) && d.toISOString().startsWith(value);
+    return QuizDomainServices.studyPlan.validPlanDate(value);
   }
 
   studySpeed(bankId = this.currentBankId) {
-    const values = Object.values(this.learningBook(bankId).history).flat()
-      .filter(a=>a.mode==='practice' && a.assistance==='none' && a.durationMs>=1000 && a.durationMs<=300000)
-      .sort((a,b)=>b.answeredAt-a.answeredAt).slice(0,40).map(a=>a.durationMs).sort((a,b)=>a-b);
-    const n=values.length;
-    return { count:n, ms:n<3 ? 0 : (values[Math.floor(n/2)]+values[Math.floor((n-1)/2)])/2 };
+    return QuizDomainServices.studyPlan.computeStudySpeed(this.learningBook(bankId).history);
   }
 
   planStage(bankId, today, prefs=this.learningBook(bankId).prefs) {
-    if (prefs.stage && prefs.stage !== 'auto') return prefs.stage;
-    const days=(Date.parse(prefs.date || this.examPlanConfig?.examDate)-Date.parse(today))/86400000;
-    return days>=0 && days<=1 ? 'short' : days>1 && days<=7 ? 'weak' : 'cover';
+    return QuizDomainServices.studyPlan.resolvePlanStage(today, prefs, this.examPlanConfig?.examDate);
   }
 
   studyCandidates(bank, today, target, prefs=this.learningBook(bank.id).prefs) {
@@ -59,13 +52,7 @@
   }
 
   cleanPlanMeta(raw,ids) {
-    const reasons=Object.create(null);
-    for (const id of ids) {
-      const values=raw.reasons?.[id];
-      if (Array.isArray(values)) reasons[id]=[...new Set(values.filter(v=>['revision','carry','due','wrong','fuzzy','fresh','other'].includes(v)))];
-    }
-    return { reasons, minutes:[5,15,30].includes(raw.minutes)?raw.minutes:0,
-      stage:['weak','short','cover'].includes(raw.stage)?raw.stage:'cover' };
+    return QuizDomainServices.studyPlan.cleanPlanMeta(raw, ids);
   }
 
   saveStudyPrefs(changes) {
@@ -76,12 +63,9 @@
   }
 
   splitQuota(total,weights) {
-    const sum=weights.reduce((s,n)=>s+n,0);
-    if (!sum) return weights.map(()=>0);
-    const exact=weights.map(n=>total*n/sum);
-    const result=exact.map(Math.floor);
-    const order=exact.map((n,i)=>({i,f:n-result[i]})).sort((a,b)=>b.f-a.f || a.i-b.i);
-    for (const row of order.slice(0,total-result.reduce((s,n)=>s+n,0))) result[row.i]++;
-    return result;
+    return QuizDomainServices.studyPlan.splitQuota(total, weights);
   }
-
+}, {
+  inputs: 'currentBankId examPlanConfig userAnswersMap wrongCountsMap',
+  services: 'getBankFsrsMap getDailyTaskTarget learningBook learningState saveLearningBook'
+});

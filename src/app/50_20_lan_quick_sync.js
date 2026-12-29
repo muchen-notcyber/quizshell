@@ -1,4 +1,5 @@
 // [分片→app.js] 热点/局域网双机免流量同步：对端发现、确认卡、同步负载构建｜只改分片；改完 npm run build:app
+QuizFeatures.define(class LanQuickSync {
   // ================= 📶 热点 / 局域网双机免流量双向同步 =================
   async getLanDeviceName() {
     const bridge = window.__SecurityEngine;
@@ -121,6 +122,9 @@
   openLanSyncModal() {
     const modal = document.getElementById('lan-sync-modal');
     if (!modal) return;
+    modal.classList.remove('account-focus');
+    modal.setAttribute?.('aria-labelledby','qs-sync-title');
+    document.getElementById('qs-account')?.querySelector?.('summary')?.removeAttribute('tabindex');
     this.stopLanQuickSync(true);
     this.stopLanSyncHost(true);
     this.switchLanSyncTab('host');
@@ -203,7 +207,14 @@
     this.stopLanQuickSync(false);
     this.stopLanSyncHost(false);
     const modal = document.getElementById('lan-sync-modal');
-    if (modal) modal.classList.remove('open');
+    if (modal) {
+      modal.classList.remove('open','account-focus');
+      modal.setAttribute?.('aria-labelledby','qs-sync-title');
+      document.getElementById('qs-account')?.querySelector?.('summary')?.removeAttribute('tabindex');
+      const returnFocus = modal._accountReturnFocus;
+      delete modal._accountReturnFocus;
+      if (returnFocus?.isConnected) returnFocus.focus({preventScroll:true});
+    }
   }
 
   // 一键与配对码共用同一个原生监听。首个调用仍同步发出，随后依次等待桥接返回。
@@ -353,8 +364,8 @@
   }
 
   async findLanSyncPeer(probe, signal, scanPort = 28795, opts = {}) {
-    const hint = await QuizApp.readLanDiscoveryHint(window.__SecurityEngine);
-    const recent = QuizApp.localLanOrigin(safeStorage.get('quiz_lan_last_sync_origin'));
+    const hint = await this.$static.readLanDiscoveryHint(window.__SecurityEngine);
+    const recent = this.$static.localLanOrigin(safeStorage.get('quiz_lan_last_sync_origin'));
     const localIps = new Set(hint.localIps);
     const toUrl = (ip, port = 28795) => `http://${ip}:${port}`;
     const gateways = [hint.gateway, ...hint.prefixes.map(prefix => prefix + '.1'),
@@ -370,7 +381,7 @@
       if (!ip || localIps.has(ip)) continue;
       for (let port = 28795; port <= 28805; port++) candidates.add(toUrl(ip, port));
     }
-    for (const ip of QuizApp.lanSubnetAddresses(hint.prefixes.slice(0, 4))) {
+    for (const ip of this.$static.lanSubnetAddresses(hint.prefixes.slice(0, 4))) {
       if (!localIps.has(ip)) {
         candidates.add(toUrl(ip));
         if (scanPort !== 28795) candidates.add(toUrl(ip, scanPort));
@@ -409,7 +420,7 @@
       }
     }
     const limit = useNativeProxy ? 6 : 48;
-    return QuizApp.firstLanDiscoveryMatch(candidateList, probe, { signal, limit });
+    return this.$static.firstLanDiscoveryMatch(candidateList, probe, { signal, limit });
   }
 
   async discoverLanQuickPeer(excludeToken, seqCheck, signal) {
@@ -676,4 +687,14 @@
       this.setLanQuickStatus('本机已就绪，正在等待同一 Wi-Fi / 热点下的另一台设备点击「一键自动同步」（2 分钟有效）…', '');
     }
   }
-
+}, {
+  published: '_lanPeerGzipMap',
+  state: '_lanJoinSession _lanListenerPending _lanPeerGzipMap _lanPendingAskDevice _lanPendingAskId' + ' ' +
+    '_lanQuickActive _lanQuickDiscovery _lanQuickExpireTimer _lanQuickLastPeerName _lanQuickPollTimer' + ' ' +
+    '_lanQuickSeq _lanQuickSession',
+  services: '_lanHttpFetch _sendLanExchange applyBackupBankRemap buildBackupBankRemap buildBackupPayload' + ' ' +
+    'downloadBackupQsbak flushAllPendingSaves prepareTransfer receiveTransfer refreshCloudSyncForm' + ' ' +
+    'refreshWebdavForm rememberLanSyncPeer setLanSyncStatus showToast stopLanSyncHost switchLanSyncTab' + ' ' +
+    'syncStatusIndicator transferSummary validateBackupPayload',
+  statics: 'firstLanDiscoveryMatch lanSubnetAddresses localLanOrigin readLanDiscoveryHint'
+});

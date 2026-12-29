@@ -1,4 +1,5 @@
 'use strict';
+const featureFixture = require('./feature_fixture');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -7,7 +8,7 @@ const vm=require('node:vm');
 const read=f=>fs.readFileSync(path.join(__dirname,'..',f),'utf8');
 function load(files,globals={}){
  const context=vm.createContext({console,Date,Math,...globals});
- const App=vm.runInContext('class App {'+files.map(read).join('\n')+'};App',context);
+ const App=vm.runInContext(featureFixture(files.map(read).join('\n')),context);
  return {app:new App(),context};
 }
 test('离线报告的词典与缓存核验失败不丢失已读容量，也不把未知容量写成零',async()=>{

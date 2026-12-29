@@ -62,8 +62,24 @@ function measureMobileCanvas(home) {
 async function main() {
   await withBrowserAudit(OUT, async ({ cdp, evaluate, pageErrors, baseUrl }) => {
     let shotCount = 0;
+    const comparisons = {};
+    const { readBaseline, compareStyles } = require('./css_baseline_compare');
+    const baseline = process.env.QUIZSHELL_CSS_BASELINE && readBaseline(process.env.QUIZSHELL_CSS_BASELINE);
+    const candidate = baseline && readBaseline(ROOT);
+    // 专项路径会提前返回，独立报告避免覆盖常规矩阵的基线结果。
+    const verifyBaseline = (suite = '') => {
+      if (!baseline) return;
+      const file = suite ? 'baseline-' + suite + '.json' : 'baseline.json';
+      fs.writeFileSync(path.join(OUT, file), JSON.stringify(comparisons, null, 2));
+      const changed = Object.keys(comparisons).filter(name => comparisons[name].changes.length);
+      assert.deepEqual(changed, [], '样式与布局差异详见 ' + file);
+    };
     const saveShot = async (filename) => {
       const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
+      if (baseline) {
+        const key = Object.hasOwn(comparisons, filename) ? filename + '#' + (shotCount + 1) : filename;
+        comparisons[key] = await evaluate('(' + compareStyles.toString() + ')(' + JSON.stringify(baseline) + ',' + JSON.stringify(candidate) + ')');
+      }
       shotCount++;
       const filePath = path.join(OUT, filename);
       fs.writeFileSync(filePath, Buffer.from(data, 'base64'));
@@ -73,7 +89,18 @@ async function main() {
     // 先验证开发期组件预览台无报错、无横向溢出
     await cdp('Emulation.setDeviceMetricsOverride', VIEWPORTS[0]);
     await cdp('Page.navigate', { url: `${baseUrl}/tools/ui_playground.html` });
-    await delay(600);
+    // 并行回归时导航完成与两份 CSS 加载完成可能相隔数帧。
+    const ready = () => location.pathname.endsWith('/tools/ui_playground.html') &&
+      document.readyState === 'complete' &&
+      ['style.css', 'ui_refine.css'].every(file =>
+        [...document.querySelectorAll('link[rel="stylesheet"]')].some(link =>
+          link.sheet && new URL(link.href).pathname.endsWith('/' + file)));
+    const deadline = Date.now() + 10000;
+    while (!await evaluate('(' + ready + ')()')) {
+      assert(Date.now() < deadline, '组件预览台或样式表加载超时');
+      await delay(100);
+    }
+    await delay(100);
     const pgMetrics = await evaluate(`(() => ({
       scrollW: document.documentElement.scrollWidth,
       innerW: window.innerWidth,
@@ -147,20 +174,78 @@ async function main() {
       return true;
     })()`);
 
+    if (process.argv.includes('--safe-area')) {
+      for (const [width,height,safe] of [[390,844,59],[360,740,32],[390,844,0],[320,568,59]]) {
+        await cdp('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:2,mobile:true});
+        await evaluate(`document.documentElement.style.setProperty('--safe-top','${safe}px');
+          app.setPracticeToolbarPinned(true);true`);
+        await delay(300);
+        const top = await evaluate("document.querySelector('#bank-selector-btn').getBoundingClientRect().top");
+        assert(top>=safe && top<safe+24,JSON.stringify({width,safe,top}));
+        await evaluate('app.setPracticeToolbarPinned(false);true');
+        await delay(150);
+        const original = await evaluate("document.querySelector('#practice-main').getBoundingClientRect().top");
+        assert(original>=safe);
+        if (width===390 && safe===59) {
+          // Answer the sample question correctly in wrong-answer review to trigger a real toast.
+          await evaluate("app.filterMode='wrong';document.querySelector('#options-list [data-key=B]').click();true");
+          assert(await evaluate("document.querySelector('#result-banner').classList.contains('is-correct') && app._toastStack.length>0"));
+        } else {
+          await evaluate("app.showToast('multi-line message '.repeat(4),5000);true");
+        }
+        const clear = () => evaluate(`(() => {
+          const rect=s=>document.querySelector(s).getBoundingClientRect();
+          const toast=rect('#app-toast'), main=rect('#practice-main');
+          return toast.height>0 && toast.bottom<=main.top && main.height>150 &&
+            ['#question-title','#options-list','#analysis-panel'].every(s=>!rect(s).height || rect(s).top>=toast.bottom);
+        })()`);
+        assert(await clear(),'toast overlaps practice at '+width);
+        await evaluate("app.showToast('second',5000);app.showToast('third',5000);app._toastExpanded=true;app._syncToastLayout();true");
+        assert(await clear(),'expanded stack overlaps practice at '+width);
+        await evaluate("document.querySelector('#exam-screen').classList.add('open');true");
+        assert(await evaluate("document.querySelector('#exam-timer').getBoundingClientRect().top>=document.querySelector('#app-toast').getBoundingClientRect().bottom"));
+        await evaluate("document.querySelector('#exam-screen').classList.remove('open');app._toastStack.slice().forEach(t=>t.remove(true));true");
+        assert.equal(await evaluate("document.querySelector('#practice-main').getBoundingClientRect().top"),original);
+        for(const selector of ['#exam-screen .exam-header-row','#bank-cloud-screen .bc-header button',
+          '#ai-note-picker-modal .modal-header button','#exam-setup-modal .exam-setup-hero h3']) {
+          const y=await evaluate(`(() => {
+            const el=document.querySelector('${selector}'),screen=el.closest('.modal-overlay,.bank-cloud-screen,.exam-screen');
+            screen.classList.add('open');
+            screen.style.display='flex';
+            const y=el.getBoundingClientRect().top;
+            screen.classList.remove('open');
+            screen.style.removeProperty('display');
+            return y;
+          })()`);
+          assert(y>=safe,selector+' '+y+' < '+safe);
+        }
+      }
+      assert.deepEqual(pageErrors,[]);
+      console.log('Safe area and answer toast checks passed');
+      return;
+    }
+    if (process.argv.includes('--routes')) {
+      await require('./lobby_routes_browser')({ cdp, evaluate, delay, pageErrors, saveShot });
+      return verifyBaseline('routes');
+    }
+    if (process.argv.includes('--ice')) {
+      await require('./ice_lobby_browser')({ cdp, evaluate, saveShot, delay, pageErrors });
+      return verifyBaseline('ice');
+    }
     if (process.argv.includes('--toolbar')) {
       await require('./full_canvas_toolbar_browser')({ cdp, evaluate, saveShot, delay, pageErrors, out: OUT });
-      return;
+      return verifyBaseline('toolbar');
     }
     // 常规矩阵固定展开工具栏以验收全部入口；默认收起另由 --toolbar 验收。
     await evaluate('app.setPracticeToolbarPinned(true);true');
     if (process.argv.includes('--optics')) {
       await require('./optical_controls_browser')({ cdp, evaluate, saveShot, delay, pageErrors, out: OUT, viewports: VIEWPORTS });
-      return;
+      return verifyBaseline('optics');
     }
     if (process.argv.includes('--flows')) {
       await require('./practice_home_flows')({ cdp, evaluate, baseUrl, saveShot, delay, pageErrors,
         out: OUT, root: ROOT, viewports: VIEWPORTS });
-      return;
+      return verifyBaseline('flows');
     }
 
     const matrixResults = [];
@@ -307,7 +392,11 @@ async function main() {
             const rect = document.querySelector('#options-list').getBoundingClientRect();
             const outer = document.querySelector('.card-main-col').getBoundingClientRect();
             const side = document.querySelector('#practice-main .dl-pane-analysis').getBoundingClientRect();
-            const centered = innerWidth < 960 || (rect.width <= 721 && Math.abs(side.left-rect.right-24)<1);
+            // 当前题面支持通栏上下排列及左右分栏，按实际容器校验间距与边界。
+            const stacked = Math.abs(side.left-rect.left)<1 && Math.abs(side.width-rect.width)<1 &&
+              Math.abs(side.top-rect.bottom-24)<1;
+            const split = Math.abs(side.left-rect.right-24)<1 && side.width>0 && side.right<=outer.right+1;
+            const centered = innerWidth < 960 || (Math.abs(rect.left-outer.left)<1 && (stacked || split));
             return {
               badge: document.querySelector(multi ? '.missed .option-missed-badge' : '.correct .option-correct-badge')?.textContent,
               wrong: !!document.querySelector('#options-list .wrong.user-selected'),
@@ -325,7 +414,7 @@ async function main() {
             contrastChecks.push({prefix, ...contrast});
           }
           const feedback = await evaluate(`(() => {
-            const box = selector => document.querySelector(selector).getBoundingClientRect();
+            const box = selector => document.querySelector(selector).getBoundingClientRect().toJSON();
             const aligned = (a, b) => Math.abs((a.top + a.bottom) - (b.top + b.bottom)) < 4;
             const status = box('#result-banner');
             const dock = box('.bottom-dock-inner');
@@ -333,14 +422,20 @@ async function main() {
             if (innerWidth >= 768) return aligned(box('.dock-sheet-text'), box('.dock-sheet-progress'));
             const main = document.querySelector('#practice-main'), previous = main.scrollTop;
             const visibleAligned = selector => { const r = box(selector); return r.height === 0 || aligned(status, r); };
-            const labelsAligned = visibleAligned('.correct-answer-display') && visibleAligned('#practice-result-more');
+            const labelsAligned = visibleAligned('.correct-answer-display') && aligned(box('#practice-reading-actions'), box('#practice-result-more'));
             // 工具栏展开会减小滚动区；验证最后一项可滚到安全区域，不要求长内容强塞进首屏。
-            if (note.bottom + 16 > dock.top) main.scrollTop += note.bottom + 16 - dock.top;
-            const reachable = box('.analysis-note-empty-card').bottom + 12 <= box('.bottom-dock-inner').top;
-            main.scrollTop = previous;
-            return note.height > 0 && reachable && labelsAligned;
+            if (note.bottom + 16 > dock.top) main.scrollTo({top:previous + note.bottom + 16 - dock.top,behavior:'instant'});
+            // scrollTop 取整，12px 安全间距最多允许不足一个 CSS 像素的舍入误差。
+            const reachable = box('.bottom-dock-inner').top - box('.analysis-note-empty-card').bottom > 12 - 1;
+            const gap = box('.bottom-dock-inner').top - box('.analysis-note-empty-card').bottom;
+            main.scrollTo({top:previous,behavior:'instant'});
+            if (note.height > 0 && reachable && labelsAligned) return true;
+            return {gap, labelsAligned, status, note, dock, answer:box('.correct-answer-display'),
+              reading:box('#practice-reading-actions'), more:box('#practice-result-more'),
+              scrollHeight:main.scrollHeight, clientHeight:main.clientHeight};
           })()`);
-          assert(feedback, prefix + ' ' + kind + ' feedback/dock geometry');
+          if (feedback !== true) await saveShot(prefix + '_geometry_failure.png');
+          assert.equal(feedback, true, prefix + ' ' + kind + ' feedback/dock geometry ' + JSON.stringify(feedback));
           if (kind === 'wrong') {
             const correct = await evaluate("(() => { const s = getComputedStyle(document.querySelector('#options-list .option-item.correct')); return { bg: s.backgroundColor, border: s.borderTopColor }; })()");
             assert.equal(correct.bg, theme === 'dark' ? 'rgba(79, 148, 249, 0.14)' : 'rgb(234, 242, 255)', prefix + ' 正确项应使用 DESIGN v2.2 的 answer-fill');
@@ -598,6 +693,7 @@ async function main() {
 
     assert.equal(pageErrors.length, 0, '视觉验收期间出现未捕获页面异常:\n' + pageErrors.join('\n'));
 
+    verifyBaseline();
     const reportPath = path.join(OUT, 'report.json');
     fs.writeFileSync(reportPath, JSON.stringify({
       ok: true,

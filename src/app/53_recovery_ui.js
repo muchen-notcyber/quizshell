@@ -1,4 +1,5 @@
 // [分片→app.js] 恢复中心界面：状态文案、恢复面板、笔记版本对比、还原选择｜只改分片；改完 npm run build:app
+QuizFeatures.define(class RecoveryUi {
   backupStatusText() {
     const s=this.loadBackupGuardState();
     return '数据与恢复 · '+(s.pointAt?'本机副本 '+new Date(s.pointAt).toLocaleDateString()+' 后答 '+(s.pointAnswers||0)+' 题':
@@ -232,4 +233,13 @@
     });
     button('退出本机体验并保留副本',()=>{this.saveBackupGuardState({trialAt:0});return this.openRecoveryHub();});
   }
-
+}, {
+  inputs: '_lastTransfer _tool banks currentBankId examSession userNotesMap',
+  state: '_failedTransfer',
+  services: 'createRecovery decompressGzipToText downloadTextFile flushLanSyncUserStore getBankSyncMeta' + ' ' +
+    'getCurrentBank inspectTransfer isGzipBytes jumpToBankQuestion loadBackupGuardState loadBankData' + ' ' +
+    'loadWebdavConfig openBackupExport openBackupImport openSegmentTransfer openStorageReport' + ' ' +
+    'planTransfer prepareTransfer readRecovery receiveTransfer recoveryStore renderCurrentQuestion' + ' ' +
+    'saveBackupGuardState saveLastState saveNoteFromInline showConfirm spaceLabel stageTransfer' + ' ' +
+    'studyElement studyPanel switchBank transferFields transferFingerprint transferSummary'
+});

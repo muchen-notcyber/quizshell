@@ -8,7 +8,7 @@
     const content=[summary,evidence || '本次未提供独立依据',pitfalls || '本次未提供易错辨析'];
     const labels=['结论','依据','易错辨析'];
     const stack='<section class="v4-ai-stack v4-only" aria-label="分层讲解"><div role="tablist" aria-label="讲解切片">'+labels.map((label,i)=>
-      '<section class="v4-ai-slice'+(!i?' is-front':'')+'"><button type="button" role="tab" tabindex="'+(i===0?'0':'-1')+'" id="ai-slice-'+i+'" data-ai-slice="'+i+'" aria-controls="ai-slice-panel-'+i+'" aria-selected="'+(i===0)+'">'+label+'</button>'+ 
+      '<section class="v4-ai-slice'+(!i?' is-front':'')+'"><button type="button" role="tab" tabindex="'+(i===0?'0':'-1')+'" id="ai-slice-'+i+'" data-ai-slice="'+i+'" aria-controls="ai-slice-panel-'+i+'" aria-selected="'+(i===0)+'">'+label+'</button>'+
       '<div role="tabpanel" id="ai-slice-panel-'+i+'" data-ai-slice-panel="'+i+'" aria-labelledby="ai-slice-'+i+'"'+(i?' hidden':'')+'>'+miniMd(content[i])+'</div></section>').join('')+'</div></section>';
     const rejected=guide?'先自行判断干扰项':(Array.isArray(data.optionAnalysis)?data.optionAnalysis:[]).filter(o=>['wrong','incorrect','false'].includes(String(o?.verdict).toLowerCase())).map(o=>asText(o.key)+' · '+asText(o.reason)).join('\n');
     const steps=[['SIGNAL','审题抓词',asList(ep.clues).join('\n')||asText(ep.tag)],['RULE OUT','排除干扰',rejected],['MATCH','命中结论',guide?'作答后查看结论':asText(data.correctReason)||summary],['TAKEAWAY','总结口诀',asText(data.mnemonic)||asList(data.nextTime).join('\n')]];
@@ -24,9 +24,9 @@
     const isStreaming = Boolean(streamMeta);
     const activeField = isStreaming ? (streamMeta.activeField || '') : '';
     const cursorHtml = '<span class="ai-stream-cursor" aria-hidden="true"></span>';
-    const detailCard = (label, html, expanded) => isStreaming
+    const detailCard = (label, html, expanded, metaText) => isStreaming
       ? `<div class="ai-card ai-detail-stream"><div class="ai-card-label">${label}</div>${html}</div>`
-      : `<details class="ai-detail-section"${expanded || _currentMode === 'deep' ? ' open' : ''}><summary>${label}<span>展开查看</span></summary><div class="ai-detail-content">${html}</div></details>`;
+      : `<details class="ai-detail-section"${expanded || _currentMode === 'deep' ? ' open' : ''}><summary>${label}<span>${metaText || '展开查看'}</span></summary><div class="ai-detail-content">${html}</div></details>`;
 
     const uncertainList = asList(data.uncertain);
     if (uncertainList.length) {
@@ -45,7 +45,7 @@
         <div class="ai-card ai-card-point">
           <div class="ai-card-label ai-label-point">本题考点</div>
           ${epTag ? `<div class="ai-point-tag">${esc(epTag)}${(!epWhy && !epClues.length) ? epCursor : ''}</div>` : ''}
-          ${epWhy ? `<div class="ai-point-why">${esc(epWhy)}${!epClues.length ? epCursor : ''}</div>` : ''}
+          ${epWhy ? `<div class="ai-point-why">${renderInlineText(epWhy)}${!epClues.length ? epCursor : ''}</div>` : ''}
           ${epClues.length ? `<div class="ai-clues">${epClues.map((cl, idx) => `<span class="ai-chip ai-chip-clue">题眼：${esc(cl)}</span>${idx === epClues.length - 1 ? epCursor : ''}`).join('')}</div>` : ''}
         </div>`;
     }
@@ -70,6 +70,16 @@
       parts.push(`<div class="ai-card"><div class="ai-card-label">先用白话讲</div><div class="ai-section-body">${miniMd(plainText)}${cursor}</div></div>`);
     }
 
+    const principleText = isGuideMode ? '' : asText(data.principle).trim();
+    if (principleText) {
+      const prCursor = isStreaming && activeField === 'principle' ? cursorHtml : '';
+      parts.push(`
+        <div class="ai-card ai-card-principle">
+          <div class="ai-card-label">原理与公式</div>
+          <div class="ai-section-body">${miniMd(principleText)}${prCursor}</div>
+        </div>`);
+    }
+
     const correctReasonText = isGuideMode ? '' : asText(data.correctReason).trim();
     if (correctReasonText) {
       const crCursor = isStreaming && activeField === 'correctReason' ? cursorHtml : '';
@@ -80,25 +90,14 @@
         </div>`);
     }
 
-    if (examPointHtml) parts.push(examPointHtml);
-
-    const exampleText = isGuideMode ? '' : asText(data.workedExample).trim();
-    if (exampleText) {
-      const cursor = isStreaming && activeField === 'workedExample' ? cursorHtml : '';
-      parts.push(`<div class="ai-card"><div class="ai-card-label">举个具体例子</div><div class="ai-section-body">${miniMd(exampleText)}${cursor}</div></div>`);
-    }
-    const nextSteps = asList(data.nextTime);
-    if (nextSteps.length) {
-      parts.push(`<div class="ai-card"><div class="ai-card-label">下次遇到同类题</div>${nextSteps.map((step, index) =>
-        `<div class="ai-li">${index + 1}. ${esc(step)}${isStreaming && activeField === 'nextTime' && index === nextSteps.length - 1 ? cursorHtml : ''}</div>`).join('')}</div>`);
-    }
-
     const optsList = Array.isArray(data.optionAnalysis) ? data.optionAnalysis : [];
+    let validOptCount = 0;
     if (optsList.length) {
       const isJudge = Boolean(c && c.type === 'judge');
       const selNorm = normAnswerKeys(c.selected, { isJudge });
       const rows = optsList.map((o, idx) => {
         if (!o || typeof o !== 'object') return '';
+        validOptCount++;
         const rawVerdict = String(o.verdict || '').toLowerCase().trim();
         const isOk = !isGuideMode && (rawVerdict === 'correct' || rawVerdict === 'right' || rawVerdict === 'true');
         const isNo = rawVerdict === 'wrong' || rawVerdict === 'incorrect' || rawVerdict === 'false';
@@ -119,13 +118,26 @@
             ${isUserPick ? '<span class="ai-opt-mine-tag">你选的</span>' : ''}
           </div>`;
       }).filter(Boolean).join('');
-      if (rows) parts.push(detailCard('逐项辨析', rows, Boolean(c.answered && !c.isCorrect && c.selected)));
+      if (rows) parts.push(detailCard('逐项辨析', rows, true, `共 ${validOptCount} 项`));
+    }
+
+    if (examPointHtml) parts.push(examPointHtml);
+
+    const exampleText = isGuideMode ? '' : asText(data.workedExample).trim();
+    if (exampleText) {
+      const cursor = isStreaming && activeField === 'workedExample' ? cursorHtml : '';
+      parts.push(`<div class="ai-card"><div class="ai-card-label">举个具体例子</div><div class="ai-section-body">${miniMd(exampleText)}${cursor}</div></div>`);
+    }
+    const nextSteps = asList(data.nextTime);
+    if (nextSteps.length) {
+      parts.push(`<div class="ai-card"><div class="ai-card-label">下次遇到同类题</div>${nextSteps.map((step, index) =>
+        `<div class="ai-li">${index + 1}. ${renderInlineText(step)}${isStreaming && activeField === 'nextTime' && index === nextSteps.length - 1 ? cursorHtml : ''}</div>`).join('')}</div>`);
     }
 
     const pitfallsList = asList(data.pitfalls);
     if (pitfallsList.length) {
       const pfCursor = isStreaming && activeField === 'pitfalls' ? cursorHtml : '';
-      parts.push(detailCard('容易混淆的地方', pitfallsList.map((p, idx) => `<div class="ai-li ai-li-warn">${esc(p)}${idx === pitfallsList.length - 1 ? pfCursor : ''}</div>`).join('')));
+      parts.push(detailCard('容易混淆的地方', pitfallsList.map((p, idx) => `<div class="ai-li ai-li-warn">${renderInlineText(p)}${idx === pitfallsList.length - 1 ? pfCursor : ''}</div>`).join('')));
     }
 
     const kpList = asList(data.knowledgePoints);
@@ -133,20 +145,15 @@
       parts.push(`<div class="ai-chips-row">${kpList.map(k => `<span class="ai-chip">${esc(k)}</span>`).join('')}</div>`);
     }
 
-    const principleText = asText(data.principle).trim();
-    if (principleText) {
-      const prCursor = isStreaming && activeField === 'principle' ? cursorHtml : '';
-      parts.push(detailCard('原理与公式', `<div class="ai-section-body">${miniMd(principleText)}${prCursor}</div>`));
-    }
     const relatedList = asList(data.relatedPoints);
     if (relatedList.length) {
       const rlCursor = isStreaming && activeField === 'relatedPoints' ? cursorHtml : '';
-      parts.push(detailCard('相关知识', relatedList.map((p, idx) => `<div class="ai-li">${esc(p)}${idx === relatedList.length - 1 ? rlCursor : ''}</div>`).join('')));
+      parts.push(detailCard('相关知识', relatedList.map((p, idx) => `<div class="ai-li">${renderInlineText(p)}${idx === relatedList.length - 1 ? rlCursor : ''}</div>`).join('')));
     }
     const mnemonicText = asText(data.mnemonic).trim();
     if (mnemonicText) {
       const mnCursor = isStreaming && activeField === 'mnemonic' ? cursorHtml : '';
-      parts.push(`<div class="ai-mnemonic">🧠 记忆口诀<br><b>${esc(mnemonicText)}</b>${mnCursor}</div>`);
+      parts.push(`<div class="ai-mnemonic">🧠 记忆口诀<br><b>${renderInlineText(mnemonicText)}</b>${mnCursor}</div>`);
     }
 
     if (!isStreaming) return [buildSpatialExplanation(data,c), '<div class="v4-classic-only">', ...parts, '</div>', '<details class="v4-only v4-ai-full"><summary>查看完整逐项讲解</summary>'+parts.join('')+'</details>'];
@@ -288,7 +295,10 @@
 
     if (res && res.fromCache) {
       const d = new Date(res.cachedAt || Date.now());
-      parts.push(`<div class="ai-cache-note">缓存于 ${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} · 点「重新生成」可刷新</div>`);
+      const stamp = `${d.getMonth() + 1}月${d.getDate()}日 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      parts.push(res.legacyCache
+        ? `<div class="ai-cache-note">已命中旧版缓存 · 缓存于 ${stamp} · 点「重新生成」可按新版标准刷新</div>`
+        : `<div class="ai-cache-note">缓存于 ${stamp} · 点「重新生成」可刷新</div>`);
     }
     if (res && res.rawFallback) {
       parts.push(`<div class="ai-cache-note">以下保留模型的原文讲解。</div>`);

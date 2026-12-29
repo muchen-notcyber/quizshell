@@ -1,4 +1,5 @@
 // [分片→app.js] 图片灯箱放大查看、识图题「钉住附图」浮动面板｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ImagePreview {
   // 为容器内的图片添加防破图、点击重试与【点击全屏放大查看】机制
   setupImageFallbacks(container) {
     if (!container) return;
@@ -840,4 +841,16 @@
       }
     }
   }
-
+}, {
+  inputs: '_practiceDisplay currentBankId dom examSession',
+  state: '_lightboxDragged _lightboxMeta _lightboxTapTimer _pinnedImgState lightboxDragStartX' + ' ' +
+    'lightboxDragStartY lightboxInitialPinchDistance lightboxInitialPinchScale lightboxInitialTranslateX' + ' ' +
+    'lightboxInitialTranslateY lightboxIsDragging lightboxLastTapTime lightboxScale lightboxTranslateX' + ' ' +
+    'lightboxTranslateY',
+  elements: 'analysisContentInner examOptionsList examQuestionTitle examScreen imageLightboxImg imageModal' + ' ' +
+    'imageViewport imageZoomBadge optionsList pinnedImageDock pinnedImageHeader pinnedImageImg' + ' ' +
+    'pinnedImageViewport pinnedImgCounter pinnedImgModeBtn pinnedImgNavGroup pinnedImgSizeBtn' + ' ' +
+    'pinnedImgZoomBadge questionTitle',
+  services: 'cancelPracticeAdvance getCurrentQuestion getExamActiveQuestion openRevisionHub stopSpeaking' + ' ' +
+    'studyElement'
+});

@@ -1,4 +1,5 @@
 // [分片→app.js] 语言课辅导：开关与记录、朗读、汉译、课内练习模式与听写｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Language {
   // Per display assistance is captured once, at submission. It is never inferred from a grade.
   lessonEnabled(key) {
     return safeStorage.get('quiz_lesson_'+key)!=='off';
@@ -39,7 +40,7 @@
     const c=this._practiceContext;
     if (!c) return {};
     if (!c.lesson) {
-      this._pendingLessons ||= new WeakMap();
+      this._pendingLessons || (this._pendingLessons = new WeakMap());
       c.lesson=this._pendingLessons.get(c.q)||{mode:this._languageMode||'solo',plays:0,level:0,translated:false,read:false};
       if (c.q) this._pendingLessons.set(c.q,c.lesson);
       if (c.lesson.translated || c.lesson.word || c.lesson.level || c.lesson.dictation) c.hint=true;
@@ -279,4 +280,13 @@
     });
     play();
   }
-
+}, {
+  published: '_lessonSpeech _listenCovered _pendingLessons',
+  inputs: '_practiceContext _recallHidden _tool dom examSession isReciteMode',
+  state: '_languageMode _lessonSpeech _lessonSpeechProgress _listenCovered _pendingLessons',
+  elements: 'optionsList questionTitle submitBtnWrap',
+  services: 'getCurrentBank getCurrentBankAnswers getCurrentQuestion getQuestionDisplayView getStemTranslation' + ' ' +
+    'isQuestionRecordHidden learningBook markStudyHint objectiveQuestion openDiagram renderLessonCassette' + ' ' +
+    'showToast speakEnglish speakEnglishQueue startPracticeRound stopSpeaking stripHtml studyElement' + ' ' +
+    'studyPanel'
+});

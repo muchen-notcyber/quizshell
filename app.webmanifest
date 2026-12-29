@@ -1,7 +1,7 @@
 {
-  "name": "QuizShell 刷题壳",
-  "short_name": "QuizShell",
-  "description": "开源、零后端、本地优先的通用离线刷题引擎（PWA）",
+  "name": "刷题壳",
+  "short_name": "刷题壳",
+  "description": "离线高频刷题、手写批注与 AI 助教学习助手",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

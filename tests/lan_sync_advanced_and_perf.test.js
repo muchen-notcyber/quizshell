@@ -293,26 +293,26 @@ test('无线同步高级面板 CSS 布局与合成层性能静态断言', () => 
 
   // 1. 无线同步高级面板 Flexbox 防裁切
   const quickHeroBlock = styleCss.match(/\.lan-quick-hero\s*\{[\s\S]*?\}/);
-  assert.ok(quickHeroBlock && quickHeroBlock[0].includes('flex-shrink: 0;'), '.lan-quick-hero 必须设置 flex-shrink: 0');
+  assert.ok(quickHeroBlock && /flex-shrink:\s*0\s*[;}]/.test(quickHeroBlock[0]), '.lan-quick-hero 必须设置 flex-shrink: 0');
   const advBlock = styleCss.match(/\.lan-advanced-details\s*\{[\s\S]*?\}/);
-  assert.ok(advBlock && advBlock[0].includes('flex-shrink: 0;'), '.lan-advanced-details 必须设置 flex-shrink: 0');
-  assert.ok(/\.lan-advanced-details\[open\]\s*\{[\s\S]*?overflow:\s*visible;/.test(styleCss), '.lan-advanced-details[open] 必须放开 overflow: visible 避免裁切按钮');
+  assert.ok(advBlock && /flex-shrink:\s*0\s*[;}]/.test(advBlock[0]), '.lan-advanced-details 必须设置 flex-shrink: 0');
+  assert.ok(/\.lan-advanced-details\[open\]\s*\{[\s\S]*?overflow:\s*visible\s*[;}]/.test(styleCss), '.lan-advanced-details[open] 必须放开 overflow: visible 避免裁切按钮');
 
   // 2. GPU 合成层与后台无限动画优化
   const cardRule = styleCss.match(/\.question-card\s*\{\s*background:\s*var\(--surface\);[\s\S]*?\}/);
   assert.ok(cardRule && !cardRule[0].includes('will-change'), '.question-card 不应常驻 will-change');
-  assert.ok(/\.question-card\.slide-left\s*\{[\s\S]*?will-change:\s*transform,\s*opacity;/.test(styleCss), '仅应在切题动画类上临时启用 will-change');
+  assert.ok(/\.question-card\.slide-left\s*\{[\s\S]*?will-change:\s*transform,\s*opacity\s*[;}]/.test(styleCss), '仅应在切题动画类上临时启用 will-change');
 
   const drawerRule = styleCss.match(/\.bank-drawer\s*\{\s*background:[\s\S]*?\}/);
   assert.ok(drawerRule && !drawerRule[0].includes('backdrop-filter'), '.bank-drawer 不应使用重度 backdrop-filter');
-  const modalRule = styleCss.match(/\/\*\s*----------\s*模态弹窗\s*----------\s*\*\/\s*\.modal-overlay\s*\{[\s\S]*?\}/);
+  const modalRule = styleCss.match(/\.modal-overlay\s*\{\s*position:\s*fixed;[\s\S]*?\}/);
   assert.ok(modalRule && !modalRule[0].includes('backdrop-filter'), '.modal-overlay 不应使用全屏 backdrop-filter');
 
-  assert.ok(!styleCss.includes('animation: progressSheen'), '必须移除无限循环 progressSheen 动画');
-  assert.ok(!styleCss.includes('animation: reciteBreath'), '必须移除无限循环 reciteBreath 动画');
-  assert.ok(!styleCss.includes('animation: pulse-current-tile'), '必须移除无限循环 pulse-current-tile 动画');
-  assert.ok(!styleCss.includes('animation: tileBreath'), '必须移除无限循环 tileBreath 动画');
-  assert.ok(/\.sheet-tile-chunk\s*\{[\s\S]*?content-visibility:\s*auto;/.test(styleCss), '.sheet-tile-chunk 应启用分块 content-visibility: auto');
+  assert.ok(!/animation:\s*progressSheen/.test(styleCss), '必须移除无限循环 progressSheen 动画');
+  assert.ok(!/animation:\s*reciteBreath/.test(styleCss), '必须移除无限循环 reciteBreath 动画');
+  assert.ok(!/animation:\s*pulse-current-tile/.test(styleCss), '必须移除无限循环 pulse-current-tile 动画');
+  assert.ok(!/animation:\s*tileBreath/.test(styleCss), '必须移除无限循环 tileBreath 动画');
+  assert.ok(/\.sheet-tile-chunk\s*\{[\s\S]*?content-visibility:\s*auto\s*[;}]/.test(styleCss), '.sheet-tile-chunk 应启用分块 content-visibility: auto');
 });
 
 test('startLanSyncHost 状态机健壮性：切换一键同步、异常兜底、无桥提示、关闭重开重置', async () => {

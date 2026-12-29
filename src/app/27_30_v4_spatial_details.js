@@ -1,4 +1,5 @@
 // [分片→app.js] V4 双样式偏好、离线容量可视化、英语磁带与快捷键冲突预览｜只改分片；改完 npm run build:app
+QuizFeatures.define(class V4SpatialDetails {
   setUiEdition(edition) {
     edition=edition==='classic'?'classic':'spatial';
     document.documentElement.dataset.uiEdition=edition;
@@ -111,3 +112,10 @@
     content.style.maxHeight=opening?content.scrollHeight+'px':'0px';
     details._v4TraceTimer=setTimeout(finish,300);
   }
+}, {
+  inputs: '_edgeAudio _lessonSpeech _lessonSpeechProgress _lessonSpeechToken _recordingShortcutAction speaking' + ' ' +
+    'speakingVia speechToken',
+  state: '_shortcutPreview',
+  services: 'getCurrentQuestion lessonTranslation listenAvailable playLesson renderKeyboardShortcutsModal' + ' ' +
+    'renderLesson setLessonMode spaceLabel stopSpeaking studyElement uiMotionAllowed'
+});

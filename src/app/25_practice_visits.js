@@ -1,4 +1,5 @@
 // [分片→app.js] 临时访问题目（从统计/检索跳入）不改动已保存的练习位置，可返回原位置｜只改分片；改完 npm run build:app
+QuizFeatures.define(class PracticeVisits {
   // Temporary visits never move the saved practice cursor. Store IDs only for
   // the ordered list, since an inactive bank may be unloaded from memory.
   practiceReadingPositions() {
@@ -29,7 +30,7 @@
     state.multiTempSelection = [...(this.multiTempSelection || [])];
     state.sessionRetriedMap = { ...this.sessionRetriedMap };
     state.revealedRecordsMap = { ...this.revealedRecordsMap };
-    const trail = this._practiceTrail ||= [];
+    const trail = this._practiceTrail || (this._practiceTrail = []);
     trail.push({
       bankId: this.currentBankId, state, id: String(q.id), signature: this.practiceQuestionSignature(q),
       order: this.currentList.map(item => String(item.id)), scroll: this.practiceReadingPositions(),
@@ -167,4 +168,17 @@
       this.showToast('目标题目已不存在');
     }
   }
-
+}, {
+  published: '_practiceTrail _visitBusy _returningVisit',
+  inputs: '_currentTwinPair _practiceDisplay _practiceOptionOrderCache _practiceScratch banks currentBankId dom' + ' ' +
+    'examSession',
+  state: '_activeStealthQuestion _analysisCollapsed _practiceContext _practiceRound _practiceTrail' + ' ' +
+    '_retryMistap _returningVisit _roundPrefs _stealthStreak _stopReadingRestore _twinExpanded' + ' ' +
+    '_viewingStealthQuestion _visitBusy causeFilterMode currentChapterId currentIndex currentList' + ' ' +
+    'currentPlaylistId currentSectionId filterMode multiTempSelection revealedRecordsMap' + ' ' +
+    'sessionRetriedMap showAllWrongRecords wrongCountFilter',
+  elements: 'cardContainer',
+  services: 'applyScopeAndRender clearAutoAdvanceTimers clearStealthState closeSheetFullscreen' + ' ' +
+    'flushInlineNoteDraft getCurrentBank getCurrentQuestion jumpToBankQuestion jumpToScopeIndex' + ' ' +
+    'saveLastState setAnalysisCollapsed showToast switchBank syncPracticeTools toggleResultTwinPanel'
+});

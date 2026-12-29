@@ -1,4 +1,5 @@
 // [分片→app.js] 恢复副本与迁移片段的暂存、读取、校验（不进 user_kv 与云同步）｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Recovery {
   // Recovery copies and transfer fragments stay out of user_kv and all cloud payloads.
   async recoveryStore(action,key,value) {
     const db=await new Promise((resolve,reject)=>{
@@ -75,10 +76,16 @@
 
   stageTransfer(plan) {
     const store=window.ShellUserStore;
-    const shadow=Object.create(this), settings=new Map();
+    const shadow=this.$preview(), settings=new Map();
     const maps=['userAnswersMap','userFavoritesMap','userNotesMap','userCausesMap',
       'userFsrsMap','wrongCountsMap','userPlaylistsMap','_bankSyncMeta','_books','userVocabList','dailyStatsMap'];
-    for (const name of maps) shadow[name]=structuredClone(this[name]);
+    // 旧版 WebView 只需复制可持久化的学习记录，保留 _books 的 Map 结构。
+    const cloneRecord = value => {
+      if (typeof structuredClone === 'function') return structuredClone(value);
+      if (value instanceof Map) return new Map(Array.from(value, ([id, data]) => [id, cloneRecord(data)]));
+      return value == null ? value : JSON.parse(JSON.stringify(value));
+    };
+    for (const name of maps) shadow[name] = cloneRecord(this[name]);
     shadow._transferShadow=true;
     for (const fn of ['loadBankData','flushAllPendingSaves','clearAutoAdvanceTimers','clearPendingSaveTimers',
         'endPracticeRound','applyScopeAndRender','renderBankDrawerContent','updateVocabBadge','clearStealthState',
@@ -152,7 +159,7 @@
       }
       if (plan.out.dailyStats) this.dailyStatsMap=shadow.dailyStatsMap;
       for (const key of ['_dailyStatsSource','examPlanConfig','examConfig','currentTheme','isReciteMode','hideRecordsMode',
-          'showEnglishTranslation','hideReciteOptionTrans','practiceShuffle','optionShuffle','dailyGoal']) {
+          'showEnglishTranslation','hideReciteOptionTrans','practiceShuffle','optionShuffle','dailyGoal','dailyGoalUpdatedAt']) {
         if (Object.hasOwn(shadow,key)) this[key]=shadow[key];
       }
       this.clearAutoAdvanceTimers();
@@ -166,6 +173,9 @@
       this.updateVocabBadge?.();
       this.applyScopeAndRender();
       this.renderBankDrawerContent?.();
+      if ((plan.out.dailyStats || settings.has('quiz_daily_goal_v1')) && this.dom.statsScreen?.classList.contains('open')) {
+        this.renderStatsScreen({shared:this.dom.statsScreen.classList.contains('uses-shared-entry')});
+      }
       this.emit('backup:applied',{app:this,payload:plan.out,result,isMerge:plan.mode==='merge'});
     };
     return {rows,settings,result,publish,summary};
@@ -187,16 +197,31 @@
     try {
       await this.prepareTransfer();
       const plan=this.planTransfer(payload,options);
+      // The exporter has deterministic field order. Avoid sorting/hashing every record
+      // again inside IndexedDB callbacks; compare the immutable serialized snapshot.
+      const localSnapshot=JSON.stringify({...plan.local,exportedAt:0});
+      const assertLocalSnapshot=()=>{
+        if (JSON.stringify({...this.buildBackupPayload(),exportedAt:0})!==localSnapshot) {
+          throw Error('学习记录或设置已变化，请重新预览后重试');
+        }
+      };
       for (const pending of plan.pending) await this.keepRecovery(pending.error,pending.payload,'pending');
       if (!plan.rows.length && !Object.keys(plan.out).some(k=>!['banks','vocabByBank'].includes(k))) throw Error('没有匹配的题库，已保存待匹配副本');
       await store.flush();
       if (options.preview && options.preview!==this.transferFingerprint(plan.local)) throw Error('本机数据已变动，请重新预览');
+      assertLocalSnapshot();
       const staged=this.stageTransfer(plan);
+      const settingBase=new Map([...staged.settings.keys()].map(key=>[key,safeStorage.get(key)]));
+      let settingsApplied=false;
       if (plan.mode==='overwrite' || options.manual || staged.summary.review.length) {
         await this.keepRecovery('恢复或合并前',plan.local);
       }
       const guard=()=>{
         options.guard?.();
+        assertLocalSnapshot();
+        for (const [key,value] of settingsApplied?staged.settings:settingBase) {
+          if (safeStorage.get(key)!==value) throw Error('本地设置已变化，请重新预览后重试');
+        }
         if (this.examSession || this.dom.noteModal?.classList.contains('open') ||
             plan.rows.some(({id})=>!this.banks.some(b=>String(b.id)===id && b.contentStamp===plan.local.banks[id].contentStamp))) {
           throw Error('练习状态或题库版本已改变，请重新预览');
@@ -209,9 +234,13 @@
           prior.set(key,safeStorage.get(key));
           if (!(v===null?safeStorage.remove(key):safeStorage.set(key,v))) throw Error('本机设置空间不足');
         }
+        settingsApplied=true;
         await store.commitChanges(staged.rows,guard);
       } catch(e) {
-        for (const [k,v] of prior) v===null?safeStorage.remove(k):safeStorage.set(k,v);
+        // Roll back only values still owned by this restore; retain any later user edit.
+        for (const [k,v] of prior) if (safeStorage.get(k)===staged.settings.get(k)) {
+          v===null?safeStorage.remove(k):safeStorage.set(k,v);
+        }
         throw e;
       }
       this._failedTransfer=null;
@@ -221,11 +250,24 @@
       staged.publish();
       if (options.manual) this.saveBackupGuardState({verifiedAt:Date.now()});
       if (!options.silent) this.showToast(this.transferSummary(staged.summary)+' · 设置 → 数据与恢复',5000);
-      return {...staged.result,summary:staged.summary};
+      return {...staged.result,summary:staged.summary,unmatchedBankKeys:plan.pending.map(entry=>entry.key)};
     } catch(e) {
       this._lastTransfer={error:e.message};
       if (!options.manual && !options.guard) this._failedTransfer={payload,options};
       throw e;
     } finally { this._transferBusy=false; }
   }
-
+}, {
+  published: '_failedTransfer _lastTransfer',
+  inputs: '_bankSyncMeta _books _practiceOptionOrderCache banks currentBankId dom examSession userAnswersMap' + ' ' +
+    'userCausesMap userFavoritesMap userFsrsMap userNotesMap userPlaylistsMap wrongCountsMap',
+  state: '_dailyStatsSource _failedTransfer _lastTransfer _transferBusy currentTheme dailyGoal dailyGoalUpdatedAt dailyStatsMap' + ' ' +
+    'examConfig examPlanConfig hideReciteOptionTrans hideRecordsMode isReciteMode optionShuffle' + ' ' +
+    'practiceShuffle showEnglishTranslation userVocabList',
+  elements: 'noteModal statsScreen',
+  services: '$preview _webdavFastHash _webdavStableStringify applyBackupPayload applyScopeAndRender' + ' ' +
+    'buildBackupPayload clearAutoAdvanceTimers emit endPracticeRound flushAllPendingSaves' + ' ' +
+    'flushInlineNoteDraft flushLanSyncUserStore getPracticeRangeKey inspectTransfer markSyncDirty' + ' ' +
+    'planTransfer renderStatsScreen refreshVocabReciteQueue renderBankDrawerContent sanitizeBackupFsrs saveBackupGuardState' + ' ' +
+    'showToast transferDevice updateThemeButton updateVocabBadge'
+});

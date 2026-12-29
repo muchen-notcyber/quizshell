@@ -1,4 +1,5 @@
 // [分片→app.js] 题目/选项/解析三段字号、桌面布局与分栏宽度、自定义快捷键的存取与匹配｜只改分片；改完 npm run build:app
+QuizFeatures.define(class DisplayShortcuts {
   // ================= 🅰 字体大小：三段独立滑动变阻器（题目 / 选项 / 解析 分别无级调节） =================
   getContentFontSteps() {
     return [
@@ -903,4 +904,12 @@
     this.renderKeyboardShortcutsModal();
     this.showToast('已将全部快捷键恢复为出厂默认 ↺');
   }
-
+}, {
+  published: 'desktopLayout',
+  inputs: 'currentOrientation dom isDesktopShortcuts',
+  state: '_dlMenuOutsideBound _lastLandscapeLayout _recordingShortcutAction _shortcutPreview contentFontScale' + ' ' +
+    'customShortcuts desktopLayout fontScales',
+  elements: 'examQuestionTitle questionTitle',
+  services: 'applyOrientation fitQuestionFontSize renderKeyboardShortcutsModal showToast syncFontBubble' + ' ' +
+    'syncShortcutBadgesUI updateOrientationButton'
+});

@@ -1,4 +1,5 @@
 // [分片→app.js] 局域网同步弹窗页签、主机托管/加入、对端探测｜只改分片；改完 npm run build:app
+QuizFeatures.define(class LanSyncHostJoin {
   switchLanSyncTab(tab) {
     const mode = (tab === 'join' || tab === 'cloud' || tab === 'webdav') ? tab : 'host';
     if (mode !== 'join') {
@@ -397,17 +398,17 @@
       const addresses = Array.from({ length: 11 }, (_, i) => `${hostOnly}:${28795 + i}`);
       const probe = (url, signal) => this.probeLanSyncUrl(url, 1800, signal);
       if (normalized !== hostOnly) {
-        const exact = await QuizApp.firstLanDiscoveryMatch([normalized], probe, { signal });
+        const exact = await this.$static.firstLanDiscoveryMatch([normalized], probe, { signal });
         if (exact) return exact;
       }
-      return QuizApp.firstLanDiscoveryMatch(addresses.filter(url => url !== normalized), probe, { signal });
+      return this.$static.firstLanDiscoveryMatch(addresses.filter(url => url !== normalized), probe, { signal });
     }
 
     return this.findLanSyncPeer((url, probeSignal) => this.probeLanSyncUrl(url, 600, probeSignal), signal);
   }
 
   rememberLanSyncPeer(url) {
-    const origin = QuizApp.localLanOrigin(url);
+    const origin = this.$static.localLanOrigin(url);
     if (origin) safeStorage.set('quiz_lan_last_sync_origin', origin);
   }
 
@@ -501,4 +502,14 @@
       }
     }
   }
-
+}, {
+  published: '_lanJoinSession',
+  state: '_lanJoinSession _lanPeerGzipMap _lanSyncHostSeq _lanSyncPollTimer',
+  services: 'applyBackupBankRemap buildBackupBankRemap buildLanSyncPayloadJsonSync closeLanSyncModal' + ' ' +
+    'compressTextToGzip decompressGzipToText findLanSyncPeer flushLanSyncUserStore formatLanSyncSummary' + ' ' +
+    'handleCloudSyncAction handleWebdavManualSync isGzipBytes lanTransferOptions' + ' ' +
+    'prepareLanSyncPayloadJson queueLanListener receiveTransfer recordBackupCheckpoint' + ' ' +
+    'refreshCloudSyncForm refreshWebdavForm renderLanPairCode showToast stopLanQuickSync' + ' ' +
+    'stopNativeLanListener syncStatusIndicator validateBackupPayload',
+  statics: 'firstLanDiscoveryMatch localLanOrigin'
+});

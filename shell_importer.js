@@ -550,7 +550,7 @@ window.ShellImporter = (function () {
           }
 
           if (dirtyMap.size > 0) {
-            migrationMeta ||= await readMigrationMetas();
+            migrationMeta || (migrationMeta = await readMigrationMetas());
             // Retain the pre-migration localStorage side, including conflicting
             // entries skipped when IndexedDB already contains the same key.
             const portable={version:2,exportedAt:Date.now(),banks:Object.create(null),vocabByBank:Object.create(null)};
@@ -565,7 +565,7 @@ window.ShellImporter = (function () {
               const id=key.slice(pair[0].length),value=JSON.parse(localStorage.getItem(key));
               if (!id || !value || typeof value!=='object') continue;
               const {name,stableBankId,revision,mappingStamp,contentStamp}=migrationMeta.get(id)||{};
-              const bank=portable.banks[id]??={name:name||id,stableBankId,revision,mappingStamp,contentStamp};
+              const bank=portable.banks[id] ?? (portable.banks[id] = {name:name||id,stableBankId,revision,mappingStamp,contentStamp});
               if (pair[1]==='vocab') portable.vocabByBank[id]=value;
               else bank[pair[1]]=value;
             }
@@ -729,6 +729,8 @@ window.ShellImporter = (function () {
       async commitChanges(rows,guard) {
         let failure;
         await idbTxStore(KV_STORE,'readwrite',(store,tx)=>{
+          // Preferences-only restores have no rows; they still need their transaction guard.
+          try { guard?.(); } catch (e) { failure=e;tx.abort();return; }
           let checked=false;
           for (const row of rows) {
             const req=store.get(row.key);
@@ -1103,7 +1105,7 @@ window.ShellImporter = (function () {
   const MAX_ZIP_TOTAL_BYTES = 256 * 1024 * 1024;
   const MAX_ZIP_ENTRIES = 50000;
 
-  async function readZip(bufferOrU8) {
+  async function readZip(bufferOrU8, strict=false) {
     const isView = bufferOrU8 instanceof Uint8Array;
     const u8 = isView ? bufferOrU8 : new Uint8Array(bufferOrU8);
     if (u8.length < 22) throw new Error('无效的 ZIP 压缩包（文件过短）');
@@ -1177,6 +1179,7 @@ window.ShellImporter = (function () {
       const raw = u8.subarray(dataStart, dataStart + compSize);
       files.set(name.replace(/\\/g, '/'), { method, raw, crc, uncompSize });
     }
+    if(strict&&files.size!==entryCount)throw Error('文档目录重复或损坏');
     return files;
   }
 
@@ -1193,7 +1196,7 @@ window.ShellImporter = (function () {
     }
   }
 
-  async function inflate(raw, uncompSize, crc) {
+  async function inflate(raw, uncompSize, crc, cap=MAX_ZIP_ENTRY_BYTES) {
     if (typeof DecompressionStream === 'undefined') {
       throw new Error('当前 WebView 过旧且无解压能力，请改用 .json 题库或升级系统 WebView');
     }
@@ -1226,7 +1229,7 @@ window.ShellImporter = (function () {
         const val = step.value;
         if (!val || !val.byteLength) continue;
         total += val.byteLength;
-        if (total > MAX_ZIP_ENTRY_BYTES) {
+        if (total > cap) {
           try { await reader.cancel(); } catch (_) {}
           throw new Error('ZIP 单文件解压体积超出 128MB 安全上限（防解压炸弹拦截）');
         }
@@ -1240,6 +1243,7 @@ window.ShellImporter = (function () {
       }
       return out;
     }
+    if(cap<MAX_ZIP_ENTRY_BYTES)throw Error('当前环境无法限量解压');
     const buf = await new Response(stream).arrayBuffer();
     if (buf.byteLength > MAX_ZIP_ENTRY_BYTES) {
       throw new Error('ZIP 单文件解压体积超出 128MB 安全上限（防解压炸弹拦截）');
@@ -1712,7 +1716,7 @@ window.ShellImporter = (function () {
       if (!section) {
         // 增量包可在已有章节下新增小节，保留原目录顺序并按首次出现追加。
         section = { id, title: q.sectionTitle || '小节 ' + id, questionCount: 0 };
-        (group.chapter.sections ||= []).push(section);
+        (group.chapter.sections || (group.chapter.sections = [])).push(section);
         group.sections.set(id, section);
       }
       section.questionCount++;
@@ -2895,7 +2899,7 @@ window.ShellImporter = (function () {
     '      var jsonNames = [];',
     '      for (var entry of files.keys()) { if (/\\.json$/i.test(entry) && entry.indexOf("/") === -1 && !/^(?:deep_analysis|ai_analysis)\\.json$/i.test(entry)) jsonNames.push(entry); }',
     '      var preferred = jsonNames.find(function (n) { return /^bank\\.json$/i.test(n); }) || jsonNames.find(function (n) { return /^(题库|题库包|manifest|questions)\\.json$/i.test(n); }) || (jsonNames.length === 1 ? jsonNames[0] : null);',
-    '      if (!preferred) throw makeFatal("题库包里没有找到 bank.json（需放在压缩包根目录）");',
+    '      if (!preferred) throw makeFatal("题库包里没有找到 bank.json（需放在压缩包根目录）。普通附件请先在本机解压，再单独选择文档");',
     '      var jsonEnt = files.get(preferred);',
     '      var jsonBytes = jsonEnt.method === 8 ? await inflate(jsonEnt.raw, jsonEnt.uncompSize, jsonEnt.crc) : jsonEnt.raw;',
     '      var text = new TextDecoder("utf-8").decode(jsonBytes);',
@@ -3330,20 +3334,29 @@ window.ShellImporter = (function () {
     };
     const left=unique(before),right=unique(after);
     const trusted=!!old.stableBankId && old.stableBankId===bank.stableBankId;
+    // Only local editor records carry the draft. Never trust a publisher flag.
+    const editing=bank.documentDraft?.version===1&&((trusted&&old.documentDraft?.version===1)||
+      (old.localJson&&bank.localJson&&!old.stableBankId&&!bank.stableBankId));
+    const localIds=editing&&new Map(before.map(x=>[x.q.id,x]));
+    const restored=new Set();
     const matched=new Set(), reserved=new Set([...old.questions.map(q=>q.id),...(old.retired||[]).map(q=>q.id)]);
     const changes=[],remap=Object.create(null),aliases=Object.create(null),retest=[],affected=[];
     const line=(kind,q,prior,detail='')=>changes.push({kind,id:q.id,oldId:prior?.id,
       title:plainStem(q.question).slice(0,140),detail});
     for (const item of after) {
       const q=item.q, incoming=packageId(q);
-      const candidate=trusted ? byId.get(incoming) : right.get(item.signature) && left.get(item.signature);
+      const candidate=editing ? localIds.get(incoming) : trusted ? byId.get(incoming) : right.get(item.signature) && left.get(item.signature);
       const prev=candidate?.q;
       // Ambiguous options and substituted stems are quarantined, even when a publisher reused an ID.
       const sameOptions=prev && item.choices.length===candidate.choices.length &&
         new Set(item.choices).size===item.choices.length && item.choices.every(t=>t && candidate.choices.includes(t));
-      const safe=prev && prev.type===q.type && sameOptions && !item.images.includes('?') &&
+      const localEdit=editing&&prev&&prev.id===incoming;
+      const safe=localEdit || prev && prev.type===q.type && sameOptions && !item.images.includes('?') &&
         (item.stem===candidate.stem || (trusted && q.meta?.reason && q.meta.changedIn===bank.revision));
-      if (!safe) {
+      if(editing&&!prev&&old.retired?.some(r=>r.id===incoming)&&old.documentDraft?.rows.some(r=>r.id===incoming&&r.removed)){
+        restored.add(incoming);q.recheckSince=bank.importedAt;
+        line('恢复',q);affected.push(q.id);retest.push(q.id);
+      } else if (!safe) {
         let id=incoming;
         while (reserved.has(id)) id='new_'+fnv1a(id+bank.contentStamp);
         q.id=id;
@@ -3352,15 +3365,15 @@ window.ShellImporter = (function () {
       } else {
         q.id=prev.id;
         matched.add(prev.id);
-        if (!trusted) line('内容匹配',q,prev,prev.id+' → '+incoming+' · 题干、选项和图片唯一');
-        const map=Object.fromEntries(prev.options.map((o,i)=>[o.key,q.options[item.choices.indexOf(candidate.choices[i])].key]));
+        if (!trusted&&!editing) line('内容匹配',q,prev,prev.id+' → '+incoming+' · 题干、选项和图片唯一');
+        const map=localEdit&&!sameOptions?{}:Object.fromEntries(prev.options.map((o,i)=>[o.key,q.options[item.choices.indexOf(candidate.choices[i])].key]));
         if (Object.keys(map).some(k=>map[k]!==k)) {
           remap[q.id]=map;
           line('换序',q,prev,Object.entries(map).map(([a,b])=>a+'→'+b).join(' '));
         }
         const previous=prev.options.length ? mapLetters(answerString(prev),map) : answerString(prev);
         const correct=answerString(q);
-        const changed=previous!==correct, text=item.stem!==candidate.stem;
+        const changed=previous!==correct, text=item.stem!==candidate.stem||(localEdit&&(!sameOptions||prev.type!==q.type));
         const image=JSON.stringify(item.images)!==JSON.stringify(candidate.images);
         if (changed) line('改答案',q,prev,previous+' → '+correct+' '+(q.meta?.reason||''));
         if (image) line('换图',q,prev);
@@ -3378,7 +3391,7 @@ window.ShellImporter = (function () {
     }
     const removed=old.questions.filter(q=>!matched.has(q.id));
     for (const q of removed) line('移出',q,q,'已删除、撤回或无法唯一对应，保留旧记录');
-    const retired=[...(old.retired||[]),...removed.map(q=>({id:q.id,revision:revisionKey(old),source:q.meta?.source,
+    const retired=[...(old.retired||[]).filter(r=>!restored.has(r.id)),...removed.map(q=>({id:q.id,revision:revisionKey(old),source:q.meta?.source,
       title:plainStem(q.question).slice(0,250),answer:answerString(q)}))];
     return {changes,remap,aliases,retest,affected,retired};
   }
@@ -3726,7 +3739,7 @@ window.ShellImporter = (function () {
           || jsonNames.find(n => /^(题库|题库包|manifest|questions)\.json$/i.test(n))
           || (jsonNames.length === 1 ? jsonNames[0] : null);
         if (!preferred) {
-          throw new Error('题库包里没有找到 bank.json（需放在压缩包根目录）');
+          throw new Error('题库包里没有找到 bank.json（需放在压缩包根目录）。普通附件请先在本机解压，再单独选择文档');
         }
         const jsonEnt = files.get(preferred);
         const jsonBytes = jsonEnt.method === 8
@@ -3798,7 +3811,16 @@ window.ShellImporter = (function () {
         if (parsedJson.format==='quiz-answer-delta-1') return importAnswerDelta(parsedJson,opts);
         bank = normalizeBank(parsedJson, filename.replace(/\.(bank|zip|json)$/i, ''));
         bank = await inlineImages(bank, null);
-        cleanLegacyBank(bank);
+        if(!opts[localDocument])cleanLegacyBank(bank);
+      }
+    }
+    if(opts[privateJson]&&!bank.stableBankId)bank.localJson=true;
+    if(opts[localDocument]){
+      bank.documentDraft=opts[localDocument];
+      if(opts[privateJson]){
+        bank.id=opts[privateJson].id;
+        delete bank.stableBankId;
+        bank.localJson=true;
       }
     }
     bank.imported = true;
@@ -3813,6 +3835,16 @@ window.ShellImporter = (function () {
     if (opts.legacyTargetId && !bank.stableBankId) moveLegacyImages(bank,imgs,String(opts.legacyTargetId));
     if (_app?.examSession) throw new Error('请先结束模考再导入题库');
     const existing=await dbGetFrom(STORE,bank.id);
+    if(opts[privateJson]?.id){
+      const prior=await decodeBankRecord(existing,false);
+      if(!prior?.localJson||prior.stableBankId||prior.importedAt!==opts[privateJson].at||revisionKey(prior)!==bank.baseRevision)
+        throw Error('本机题库已变化，请重新打开校对');
+    }
+    if(opts[localDocument]&&existing&&!opts[privateJson]){
+      const prior=await decodeBankRecord(existing,false);
+      if(!prior?.documentDraft)throw Error('该题库不可直接修改');
+    }
+    if(opts[localDocument] && !!bank.baseRevision!==!!existing)throw Error('本机题库已变化，请重新打开校对');
     if (opts.legacyTargetId && (!existing || bank.stableBankId)) throw new Error('请在原库中选择对应的旧格式全量包');
     if (bank.stableBankId || existing) {
       bank.imageHashes=imageHashes(imgs);
@@ -3831,7 +3863,7 @@ window.ShellImporter = (function () {
     const prefix=bank.id+'::';
     bank.id=target;
     for (const i of imgs) { i.key=target+'::'+i.key.slice(prefix.length); i.bankId=target; }
-    const replace=html=>String(html||'').replaceAll('data-qzimg="'+prefix,'data-qzimg="'+target+'::');
+    const replace=html=>String(html||'').split('data-qzimg="'+prefix).join('data-qzimg="'+target+'::');
     for (const q of bank.questions) {
       q.question=replace(q.question); q.analysis=replace(q.analysis);
       for (const o of q.options) o.text=replace(o.text);
@@ -3844,6 +3876,15 @@ window.ShellImporter = (function () {
     }
     const meta = extractBankMeta(bank, { id: bank.id, name: bank.name, importedAt: bank.importedAt, count: bank.questionCount });
     const rec = await encodeBankRecord(bank, meta);
+    if(bank.documentDraft){
+      // A fresh document has no binary images. Commit all required stores together.
+      const index=ShellSearchIndex.buildIndexForBank(bank,false);
+      await idbTxStore([STORE,META_STORE,INDEX_STORE],'readwrite',([banks,metadata,indices])=>{
+        banks.add(rec);metadata.put(meta);if(index)indices.put(index);
+      });
+      ShellSearchIndex.clearMemoryCache();
+      return bank;
+    }
     await dbPutBankAndMeta(rec, meta);
     await ShellImageStore.deleteBankImages(bank.id, new Set(imgs.map(it => String(it.key))));
     await ShellSearchIndex.savePrebuiltIndex(bank, prebuiltSearchIndex);
@@ -3860,6 +3901,7 @@ window.ShellImporter = (function () {
     if (!bank.id) bank.id = 'imp_' + fnv1a(bank.name || '导入题库');
     bank.imported = true;
     bank.importedAt = Date.now();
+    delete bank.localJson;delete bank.documentDraft;
     cleanLegacyBank(bank);
     if (await dbGetFrom(STORE,bank.id)) throw new Error('已有题库请通过全量导入预览更新');
 
@@ -3904,7 +3946,7 @@ window.ShellImporter = (function () {
       importedAt: bank.importedAt || (fallbackRec && fallbackRec.importedAt) || Date.now(),
       questionCount: count,
       patchVersion: String(bank.patchVersion || (fallbackRec && fallbackRec.patchVersion) || ''),
-      _srcName: bank._srcName || ''
+      localJson:bank.localJson, editableDocument:!!bank.documentDraft, _srcName: bank._srcName || ''
     };
   }
 
@@ -4177,6 +4219,7 @@ window.ShellImporter = (function () {
 
   // 旧格式题库清洗：analysis 烘焙卡 → 结构化字段（bank_cleaner.js 提供实现）
   function cleanLegacyBank(bank) {
+    if(bank?.documentDraft)return;
     try {
       const stats = window.BankCleaner && window.BankCleaner.cleanBank(bank);
       if (stats && stats.questionsChanged) console.info('[shell] 已清洗旧格式题库「' + bank.name + '」:', stats);
@@ -4296,6 +4339,1637 @@ window.ShellImporter = (function () {
     }
   }
 
+// [分片→shell_importer.js] 本地文档题库：保留原始文本与非 UTF-8 原件，显式字段解析与逐题校验｜只改分片；改完 npm run build:parts
+  const DocBank = (() => {
+    const MiB=1024*1024, limit=4*MiB, maxRows=4000, draftLimit=12*MiB;
+    const id=()=> 'doc_'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+    const blank=(source='',line=0)=>({id:id(),source,line,chapter:'',number:'',stem:'',options:[],answer:'',analysis:'',type:'',flags:[],removed:false,checked:false});
+    const aliases=new Map(Object.entries({
+      '题号':'number','编号':'number',number:'number',no:'number','章节':'chapter',chapter:'chapter',
+      '题干':'stem','题目':'stem',question:'stem',stem:'stem','答案':'answer','正确答案':'answer',answer:'answer',
+      '解析':'analysis','答案解析':'analysis',analysis:'analysis',explanation:'analysis','题型':'type',type:'type'
+    }));
+    function typeName(value){
+      const t=value.trim().toLowerCase();
+      return new Map([['单选','single'],['单选题','single'],['多选','multiple'],['多选题','multiple'],['判断','judge'],['判断题','judge']]).get(t)||t;
+    }
+    function* table(text,sep){
+      const rows=[];
+      let cells=[],value='',start=0,line=1,first=1,quoted=false,closed=false;
+      for(let i=0;i<=text.length;i++){
+        if(!(i%32768))yield '读取表格 · '+rows.length+' 行';
+        if(value.length>16000)throw Error('第 '+first+' 行单字段超过 16000 字，请拆分');
+        const c=text[i];
+        if(quoted){
+          if(c===undefined)throw Error('第 '+first+' 行引号没有闭合');
+          if(c==='"'){
+            if(text[i+1]==='"'){value+='"';i++;}else{quoted=false;closed=true;}
+          }else{value+=c;if(c==='\n'||(c==='\r'&&text[i+1]!=='\n'))line++;}
+          continue;
+        }
+        if(c===sep||c==='\n'||c==='\r'||c===undefined){
+          cells.push(value);value='';closed=false;
+          if(cells.length>40)throw Error('表格最多支持 40 列');
+          if(c===sep)continue;
+          if(i>start)rows.push({cells,source:text.slice(start,i),line:first});
+          if(rows.length>maxRows+1)throw Error('一次最多校对 4000 题，请拆分文件');
+          if(c==='\r'&&text[i+1]==='\n')i++;
+          cells=[];start=i+1;first=++line;
+        }else if(!closed&&!value&&c==='"')quoted=true;
+        else if(closed||c==='"')throw Error('第 '+line+' 行引号格式不完整，请检查原表');
+        else value+=c;
+      }
+      const header=rows.shift();
+      if(!header)throw Error('表格为空');
+      const keys=header.cells.map(h=>{
+        const label=h.trim(), option=label.match(/^(?:选项|option\s*)?([a-z])$/i);
+        return option?option[1].toUpperCase():aliases.get(label.toLowerCase());
+      });
+      if(!keys.includes('stem')||new Set(keys.filter(Boolean)).size!==keys.filter(Boolean).length)
+        throw Error('需要唯一的题干列，不能重复列名。示例：题号,题干,A,B,答案,解析,章节');
+      return rows.map(r=>{
+        const q=blank(r.source,r.line);
+        if(r.cells.length!==keys.length)q.flags.push('列数与表头不同');
+        r.cells.forEach((v,i)=>{
+          const k=keys[i];
+          if(!k){if(v)q.flags.push('未识别列 '+(i+1));}
+          else if(k.length===1){if(v!=='')q.options.push({key:k,text:v});}
+          else q[k]=k==='type'?typeName(v):v;
+        });
+        return q;
+      });
+    }
+    function* readBlocks(text){
+      const lines=[];
+      let from=0;
+      for(const m of text.matchAll(/\r\n?|\n/g)){
+        if(lines.length>=48000)throw Error('原文行数过多，请拆分');
+        lines.push(text.slice(from,m.index));from=m.index+m[0].length;
+        if(!(lines.length%4096))yield '读取第 '+lines.length+' 行';
+      }
+      lines.push(text.slice(from));
+      if(lines.some(line=>line.length>16000))throw Error('单行超过 16000 字，请拆分');
+      if(lines.length>48000)throw Error('原文行数过多，请拆分');
+      const rows=[];
+      let chapter='',q=null,part=null,prefix=[],heading='';
+      function finish(){
+        if(!q)return;
+        q.source=lines.slice(q.line-1,q.end).join('\n');
+        if(heading)q.source=heading+'\n'+q.source;
+        if(prefix.length){q.flags.push('题前有未识别文字');q.source=prefix.join('\n')+'\n'+q.source;prefix=[];}
+        delete q.end;rows.push(q);q=null;part=null;
+        if(rows.length>maxRows)throw Error('一次最多校对 4000 题，请拆分文件');
+      }
+      for(let i=0;i<lines.length;i++){
+        if(!(i%512))yield '整理题目 · '+rows.length+' 题';
+        const s=lines[i];if(!s.trim())continue;
+        const start=s.match(/^\s*(?:#{1,6}\s+)?(?:第\s*(\d+)\s*题[：:]?|(\d+)[.．、)）](?!\d)|[（(](\d+)[)）])[\t ]?(.*)$/);
+        const ch=s.match(/^\s*(?:#{1,6}\s+|章节[：:][ \t]?)(.+)$/);
+        if(start){
+          finish();q=blank('',i+1);q.chapter=chapter;q.number=start[1]||start[2]||start[3];q.stem=start[4];part='stem';
+        }else if(ch){finish();if(s.length>240)throw Error('章节标题超过 240 字，请核对');chapter=ch[1];heading=s;continue;}
+        else if(!q){prefix.push(s);continue;}
+        else{
+          const choice=s.match(/^\s*(?:[-*+]\s+)?([A-Z])[.．、:：)）][ \t]?(.*)$/);
+          const field=s.match(/^\s*(?:\*\*)?(答案|正确答案|Answer|解析|Explanation|Analysis|题型|Type)(?:\*\*)?[：:](?:\*\*)?[ \t]?(.*)$/i);
+          if(choice){
+            if(q.answer||q.analysis)q.flags.push('答案或解析后出现选项');
+            q.options.push({key:choice[1],text:choice[2]});part='option';
+          }else if(field){
+            part=aliases.get(field[1].toLowerCase());
+            if(q[part])q.flags.push('重复字段 '+field[1]);
+            q[part]=q[part]?q[part]+'\n'+field[2]:part==='type'?typeName(field[2]):field[2];
+          }else{
+            q.flags.push('第 '+(i+1)+' 行待核对');
+            const dest=part==='option'?q.options.at(-1):q;
+            dest[part==='option'?'text':part]+='\n'+s;
+          }
+        }
+        q.end=i+1;
+        if(q.options.length>26||q.flags.length>100)throw Error('第 '+q.line+' 行起结构过于复杂，请拆分或改用表格');
+      }
+      finish();
+      if(prefix.length||(!rows.length&&text.trim())||(heading&&rows.at(-1)?.chapter!==chapter)){
+        const extra=blank(text,1);extra.flags.push('未识别题目边界，请手动整理');rows.push(extra);
+      }
+      return rows;
+    }
+    function finishSync(job){
+      for(;;){const step=job.next();if(step.done)return step.value;}
+    }
+    const blocks=text=>finishSync(readBlocks(text));
+    const parse=(bytes,name,options)=>finishSync(readDocument(bytes,name,options));
+    async function parseAsync(bytes,name,pause,options){
+      const job=readDocument(bytes,name,options);
+      for(;;){const step=job.next();if(step.done)return step.value;await pause(step.value);}
+    }
+    function hasGb18030FourByte(bytes){
+      for(let i=0;i<bytes.length;i++){
+        const b1=bytes[i];
+        if(b1<=0x80)continue;
+        if(b1>=0x81&&b1<=0xfe){
+          const b2=bytes[i+1];
+          if(b2>=0x30&&b2<=0x39)return true;
+          if((b2>=0x40&&b2<=0x7e)||(b2>=0x80&&b2<=0xfe))i++;
+        }
+      }
+      return false;
+    }
+    function decodeText(bytes,explicitEncoding){
+      if(bytes.byteLength>limit)throw Error('文档上限 4 MiB，请拆分后导入');
+      if(explicitEncoding!=null&&explicitEncoding!==''){
+        const enc=String(explicitEncoding).trim().toLowerCase();
+        if(enc!=='gbk'&&enc!=='gb18030')throw Error('仅支持显式选择 GBK 或 GB18030 编码');
+        let original;
+        try{original=new TextDecoder(enc,{fatal:true,ignoreBOM:true}).decode(bytes);}
+        catch{throw Error('无法按 '+enc.toUpperCase()+' 严格解码，可能编码不匹配或文件损坏');}
+        if(enc==='gbk'&&hasGb18030FourByte(bytes))throw Error('检测到四字节 GB18030 扩展字符，请改选 GB18030 后预览');
+        if(/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(original))throw Error('无法读取二进制文档，请使用纯文本或表格');
+        return {encoding:enc,original};
+      }
+      // 无 BOM 时只接受严格 UTF-8，避免把损坏的字节猜成其他编码。
+      const encoding=bytes[0]===0xff&&bytes[1]===0xfe?'utf-16le':
+        bytes[0]===0xfe&&bytes[1]===0xff?'utf-16be':'utf-8';
+      let original;
+      try{original=new TextDecoder(encoding,{fatal:true,ignoreBOM:true}).decode(bytes);}
+      catch{
+        if(encoding!=='utf-8')throw Error('UTF-16 文档编码错误或不完整，请检查原件');
+        const err=Error('无法按 UTF-8 读取。若为 GBK/GB18030，请显式选择编码预览，或用原编码另存为 UTF-8');
+        err.code='TEXT_ENCODING_REQUIRED';
+        throw err;
+      }
+      if(/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(original))throw Error('无法读取二进制文档，请使用 UTF-8 文本或表格');
+      return {encoding,original};
+    }
+    function detectTabular(text,name){
+      const head=text.split(/[\r\n]/,1)[0];
+      const tabular=/\.(csv|tsv)$/i.test(name)||/^(?:[^,\t]*[,\t]){0,16}"?(题干|题目|stem|question)"?[,\t]/i.test(head);
+      const sep=/\.tsv$/i.test(name)?'\t':/\.csv$/i.test(name)?',':head.includes('\t')?'\t':',';
+      return {tabular,sep};
+    }
+    function sampleTabular(text,sep,maxRowsCount){
+      let quoted=false,closed=false,cellEmpty=true,rowHasContent=false,rows=0;
+      for(let i=0;i<text.length;i++){
+        const c=text[i];
+        if(quoted){
+          if(c==='"'){if(text[i+1]==='"')i++;else{quoted=false;closed=true;}}
+          continue;
+        }
+        if(c===sep){rowHasContent=true;cellEmpty=true;closed=false;continue;}
+        if(c==='\n'||c==='\r'){
+          if(rowHasContent){rows++;if(rows>=maxRowsCount)return text.slice(0,i);}
+          if(c==='\r'&&text[i+1]==='\n')i++;
+          rowHasContent=false;cellEmpty=true;closed=false;continue;
+        }
+        if(!closed&&cellEmpty&&c==='"'){quoted=true;cellEmpty=false;rowHasContent=true;continue;}
+        cellEmpty=false;rowHasContent=true;
+      }
+      return text;
+    }
+    function previewEncoding(bytes,name,encoding){
+      const {encoding:enc,original}=decodeText(bytes,encoding);
+      const text=original.replace(/^\uFEFF/,'');
+      const {tabular,sep}=detectTabular(text,name);
+      let sample=text;
+      if(tabular){
+        sample=sampleTabular(text,sep,6);
+      }else if(text.length>65536){
+        const lines=text.split(/\r\n?|\n/);
+        let out='',count=0;
+        for(const line of lines){
+          const next=out?out+'\n'+line:line;
+          if(count>=200||next.length>65536)break;
+          out=next;count++;
+        }
+        sample=out||text.slice(0,65536);
+      }
+      const rows=finishSync(tabular?table(sample,sep):readBlocks(sample));
+      return {
+        encoding:enc,
+        excerpt:text.split(/\r\n?|\n/).slice(0,12).join('\n').slice(0,800),
+        totalChars:text.length,
+        truncated:sample.length<text.length||rows.length>5,
+        items:rows.slice(0,5).map(q=>({number:q.number,chapter:q.chapter,stem:q.stem,options:q.options.slice(0,6),answer:q.answer,flags:q.flags}))
+      };
+    }
+    function* readDocument(bytes,name,options){
+      const {encoding,original}=decodeText(bytes,options?.encoding);
+      const text=original.replace(/^\uFEFF/,'');
+      const {tabular,sep}=detectTabular(text,name);
+      const rows=yield* (tabular?table(text,sep):readBlocks(text));
+      if(!rows.length||rows.length>maxRows)throw Error('需要 1 到 4000 道题目');
+      const draft={version:1,stableBankId:id(),name:name.replace(/\.[^.]*$/,'')||'文档题库',file:name,original,rows};
+      if(encoding==='utf-8')return draft;
+      draft.encoding=encoding;
+      draft.location=encoding.toUpperCase()+' 原文';
+      return retainDocument(draft,bytes);
+    }
+    const letters=q=>q.answer.trim().split(/[\s,，、;；]+/).join('').split('');
+    function issues(rows){
+      const seen=new Map(),nums=new Map();
+      for(const q of rows)if(!q.removed){
+        const s=q.stem.trim(),n=JSON.stringify([q.chapter,q.number]);
+        seen.set(s,(seen.get(s)||0)+1);nums.set(n,(nums.get(n)||0)+1);
+      }
+      return rows.map(q=>{
+        const errors=[],warnings=[...q.flags];
+        const a=q.answer.length>16000?[]:letters(q),keys=q.options.map(o=>o.key);
+        if(!q.stem.trim())errors.push('缺少题干');
+        if(!q.answer.trim())errors.push('缺少答案');
+        if(!['','single','multiple','judge'].includes(q.type))errors.push('题型未支持，请核对');
+        if(keys.length<2||keys.length>26||q.options.some(o=>!/^[A-Z]$/.test(o.key)||!o.text.trim()))errors.push('需要 2–26 个带大写字母的非空选项');
+        if(new Set(keys).size!==keys.length)errors.push('选项字母重复');
+        if(new Set(q.options.map(o=>o.text.trim())).size!==keys.length)errors.push('选项内容重复');
+        if(q.answer.length<=16000&&q.answer.trim()&&(a.some(k=>!keys.includes(k))||new Set(a).size!==a.length||!/^([A-Z]+)(?:[\s,，、;；]+[A-Z]+)*$/.test(q.answer.trim())))errors.push('请按原文核对答案字母');
+        if(q.type==='judge'&&keys.length!==2||q.type&&q.type!=='multiple'&&a.length>1)errors.push('题型与选项或答案不符');
+        if(seen.get(q.stem.trim())>1)warnings.push('题干重复');
+        if(q.number&&nums.get(JSON.stringify([q.chapter,q.number]))>1)warnings.push('同章题号重复');
+        if(!q.number)warnings.push('无原题号');
+        if(!q.type)warnings.push('原文未标题型，按答案键数判为'+(a.length>1?'多选':'单选'));
+        if(q.type==='multiple'&&a.length===1)warnings.push('多选题仅有一个答案键');
+        if(q.chapter!==q.chapter.trim()||q.chapter.length>240)errors.push('请核对章节首尾空白与长度（最多 240 字）');
+        if(/[\r\n]/.test(q.chapter+q.number+q.answer))errors.push('章节、题号和答案须为单行');
+        if(/!\[|<\s*(?:img|svg|script)|https?:\/\/|\|.*\|/i.test(q.source))warnings.push('图、链接或表格仅保留为文字');
+        if(/[<>]/.test(q.number+q.chapter))errors.push('题号和章节不支持标签');
+        if([q.stem,q.answer,q.analysis,q.chapter,q.number,...q.options.map(o=>o.text)].some(s=>s.length>16000))errors.push('单字段超过 16000 字，请拆分');
+        return {errors,warnings,blocked:!q.removed&&!!(errors.length||warnings.length&&!q.checked)};
+      });
+    }
+    function pack(doc,baseRevision){
+      if(!doc.name.trim()||/[<>]/.test(doc.name)||doc.name.length>100)throw Error('请填写 1–100 字的纯文本题库名');
+      if(doc.rows.length>maxRows||!doc.rows.some(q=>!q.removed)||issues(doc.rows).some(r=>r.blocked))throw Error('请先处理待核题并至少保留一题');
+      if(new Blob([JSON.stringify(doc)]).size>draftLimit)throw Error('校对文档过大，请拆分');
+      let imageBytes=0;
+      const revision=id(),html=s=>{
+        let text=escapeHtml(s).replace(/\r\n?|\n/g,'<br>');
+        if(doc.images?.length)text=text.replace(/【原图(\d+)】/g,(token,n)=>{
+          const src=imageSource(doc,n);
+          if(!src||(imageBytes+=src.length)>MiB)throw Error('原图标记无效或图片引用过多');
+          return '<img alt="'+token+'" src="'+src+'">';
+        });
+        return '<p>'+text+'</p>';
+      };
+      return {stableBankId:doc.stableBankId,name:doc.name,revision,baseRevision,
+        questions:doc.rows.filter(q=>!q.removed).map(q=>({
+          id:q.id,chapterId:q.chapterId&&q.chapter===q.initialChapter?q.chapterId:q.chapter?'ch_doc_'+fnv1a(q.chapter):'ch_doc_none',chapterTitle:q.chapter,bianhao:q.number,question:html(q.stem),analysis:q.analysis?html(q.analysis):'',
+          options:q.options.map(o=>({key:o.key,text:html(o.text)})),answer:letters(q),
+          type:q.type||(letters(q).length>1?'multiple':'single'),
+          meta:{source:{document:doc.file,number:q.number,chapter:q.chapter},reviewStatus:q.checked?'verified':'unchecked',
+            changedIn:revision,reason:baseRevision?'本机文档校订':''}
+        }))};
+    }
+    function imageSource(doc,n){
+      const src=doc.images?.[Number(n)-1]?.src;
+      return typeof src==='string'&&src.length<=MiB&&/^data:image\/(?:png|jpeg);base64,[a-z0-9+/=]+$/i.test(src)?src:'';
+    }
+    return {parse,parseAsync,previewEncoding,MiB,maxRows,draftLimit,pack,issues,blank,limit,letters,blocks,imageSource};
+  })();
+
+// [分片→shell_importer.js] 本地 Office 题库：受限 OOXML 部件、段落及表格、原图与来源｜只改分片；改完 npm run build:parts
+  async function officeDocument(bytes,name,pause){
+    const files=await readZip(bytes,true),word=/\.docx$/i.test(name);
+    const fail=reason=>{throw Error(reason+'，请改用纯文本或 CSV');};
+    const paths=[...files.keys()],limit=DocBank.MiB;
+    if(paths.length>256||paths.reduce((n,k)=>n+files.get(k).uncompSize,0)>12*limit||
+      paths.some(k=>!(/\.pptx$/i.test(name)&&/^ppt\/printerSettings\/printerSettings\d+\.bin$/.test(k))&&/vba|embeddings\/|externalLinks\/|activeX|\.bin$|word\/(?:header|footer|footnotes|endnotes)|macrosheets|connections|queryTables|\.vml$|\.svg|\.js$|\.html?$/i.test(k)))
+      fail('含宏、附件、复杂部件或解压超过 12 MiB');
+    const all=(node,key)=>Array.from(node.getElementsByTagNameNS('*',key));
+    const children=(el,k)=>Array.from(el?.children||[]).filter(x=>x.localName===k);
+    const child=(el,k)=>children(el,k)[0];
+    const has=(el,keys)=>keys.split(' ').some(k=>el.getElementsByTagNameNS('*',k).length);
+    const attr=(el,k)=>el?.getAttribute(k);
+    const val=el=>attr(el,'w:val');
+    const encode=s=>new TextEncoder().encode(s);
+    let decoded=0;
+    async function read(key){
+      const entry=files.get(key);
+      if(!entry||entry.uncompSize>(/^(word\/document|xl\/worksheets\/[^/]+)\.xml$/.test(key)?5:2)*limit||(decoded+=entry.uncompSize)>12*limit)fail('缺少或超大部件 '+key);
+      const raw=entry.method===8?await inflate(entry.raw,entry.uncompSize,entry.crc,entry.uncompSize):entry.raw;
+      if(raw.length!==entry.uncompSize||crc32(raw)!==entry.crc)fail('文档校验失败');
+      return raw;
+    }
+    async function xml(key,root){
+      const text=new TextDecoder('utf-8',{fatal:true}).decode(await read(key));
+      if(/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(text))fail('文档包含外部声明');
+      // Bound node creation before DOMParser, including tiny repeated empty tags.
+      let tags=0;
+      for(const token of text.matchAll(/<[^/!?]/g))if(++tags>90000)fail('XML 节点过多');
+      await pause('读取 '+key);
+      const doc=new DOMParser().parseFromString(text,'application/xml');
+      if(doc.documentElement.localName!==root||all(doc,'parsererror').length||doc.getElementsByTagName('*').length>90000)fail('文档结构错误或过大');
+      return doc.documentElement;
+    }
+    const links=new Map();
+    const kind=name.split('.').pop().toLowerCase(),odf=kind==='ods'||kind==='odt';
+    const slides=kind==='pptx';
+    if(odf){
+      const mime='application/vnd.oasis.opendocument.'+(kind==='odt'?'text':'spreadsheet');
+      if(new TextDecoder().decode(await read('mimetype'))!==mime||
+        paths.some(k=>/^(Basic|Scripts|Object|Pictures|Configurations2\/accelerator\/.*\.bin)|\.class$/i.test(k)))fail('ODF 类型或附件不支持');
+      const manifest=await xml('META-INF/manifest.xml','manifest');
+      if(has(manifest,'encryption-data'))fail('不支持加密文档');
+    }else{
+      const types=await xml('[Content_Types].xml','Types');
+      if(/macroEnabled|vba|activeX|oleObject/i.test(new XMLSerializer().serializeToString(types)))fail('含活动部件');
+
+      for(const path of paths.filter(k=>/\.rels$/i.test(k))){
+        const map=new Map();
+        links.set(path,map);
+        for(const el of all(await xml(path,'Relationships'),'Relationship')){
+          const id=attr(el,'Id'),target=attr(el,'Target'),type=attr(el,'Type');
+          if(!id||map.has(id)||!target||!type||!['Internal',null].includes(attr(el,'TargetMode'))||
+             /[:\\?#%]|^\/\//.test(target)||/hyperlink|oleObject|externalLink|attachedTemplate|vba|script/i.test(type))fail('含外链或异常关系');
+          map.set(id,{target,type});
+        }
+      }
+    }
+    function resolve(part,id,kind){
+      const dir=part.slice(0,part.lastIndexOf('/')+1);
+      const rel=links.get(dir+'_rels/'+part.slice(dir.length)+'.rels')?.get(id);
+      if(!rel?.type.endsWith('/'+kind))fail('部件来源不明确');
+      const parts=[];
+      for(const s of (rel.target.startsWith('/')?rel.target.slice(1):dir+rel.target).split('/')){
+        if(s==='..'){if(!parts.pop())fail('部件路径越界');}
+        else if(s&&s!=='.')parts.push(s);
+      }
+      return parts.join('/');
+    }
+    if(!odf){
+      const roots=Array.from(links.get('_rels/.rels')?.values()||[]).filter(r=>r.type.endsWith('/officeDocument'));
+      if(roots.length!==1||roots[0].target.replace(/^\//,'')!==(word?'word/document.xml':slides?'ppt/presentation.xml':'xl/workbook.xml'))fail('主文档关系异常');
+    }
+    const images=[],used=new Set(),media=paths.filter(k=>/\/media\//.test(k));
+    let pixels=0,imageSize=0;
+    function parseJpegSize(b){
+      if(b.length<4||b[0]!==0xff||b[1]!==0xd8)fail('JPEG 文件头异常');
+      const v=new DataView(b.buffer,b.byteOffset,b.length);
+      let pos=2,w=0,h=0,seenSof=false,seenSos=false;
+      while(pos<b.length){
+        if(b[pos]!==0xff)fail('JPEG 段标记异常');
+        while(pos<b.length&&b[pos]===0xff)pos++;
+        if(pos>=b.length)fail('JPEG 截断');
+        const marker=b[pos++];
+        if(marker===0xd9)break;
+        if(marker===0xda){seenSos=true;break;}
+        if(marker===0x01||(marker>=0xd0&&marker<=0xd7))continue;
+        if(pos+2>b.length)fail('JPEG 段长度截断');
+        const len=v.getUint16(pos);
+        if(len<2||pos+len>b.length)fail('JPEG 段长度异常');
+        if(marker===0xe1&&len>=16&&b[pos+2]===0x45&&b[pos+3]===0x78&&b[pos+4]===0x69&&b[pos+5]===0x66&&b[pos+6]===0x00&&b[pos+7]===0x00){
+          const tiff=pos+8,le=b[tiff]===0x49&&b[tiff+1]===0x49,be=b[tiff]===0x4d&&b[tiff+1]===0x4d;
+          if(le||be){
+            const end=pos+len;
+            const u16=o=>v.getUint16(o,le),u32=o=>v.getUint32(o,le);
+            if(tiff+8<=end){
+              const ifd=tiff+u32(tiff+4);
+              if(ifd+2<=end){
+                const cnt=u16(ifd);
+                for(let i=0;i<cnt&&ifd+2+(i+1)*12<=end;i++){
+                  const e=ifd+2+i*12;
+                  if(u16(e)===0x0112&&u16(e+2)===3&&u32(e+4)===1&&u16(e+8)!==1)fail('图片方向异常');
+                }
+              }
+            }
+          }
+        }
+        if(marker===0xc0||marker===0xc1||marker===0xc2){
+          if(seenSof||len<7)fail('JPEG 帧头异常');
+          h=v.getUint16(pos+3);w=v.getUint16(pos+5);seenSof=true;
+        }else if(marker>=0xc3&&marker<=0xcf&&marker!==0xc4&&marker!==0xc8&&marker!==0xcc){
+          fail('不支持此 JPEG 编码');
+        }
+        pos+=len;
+      }
+      if(!seenSof||!seenSos)fail('JPEG 结构不完整');
+      let hasEoi=false;
+      for(let i=b.length-2;i>=pos;i--){if(b[i]===0xff&&b[i+1]===0xd9){hasEoi=true;break;}}
+      if(!hasEoi)fail('JPEG 缺少结束标记');
+      return {w,h};
+    }
+    async function picture(part,drawing){
+      const blips=all(drawing,'blip');
+      if(blips.length!==1||has(drawing,'anchor sp grpSp xfrmEffect')||
+        Array.from(blips[0].children).some(x=>x.localName!=='extLst')||all(drawing,'srcRect').some(e=>e.attributes.length)||
+        all(drawing,'xfrm').some(e=>['rot','flipH','flipV'].some(k=>e.hasAttribute(k))))fail('图片裁切、旋转或定位不明确');
+      const key=resolve(part,attr(blips[0],'r:embed'),'image');
+      if(!/^(word|xl)\/media\/[^/]+\.(?:png|jpe?g)$/i.test(key)||images.length>=24)fail('仅支持最多 24 张内嵌 PNG/JPEG 图片');
+      used.add(key);
+      const isJpeg=/\.jpe?g$/i.test(key),mime=isJpeg?'image/jpeg':'image/png';
+      const b=await read(key),v=new DataView(b.buffer,b.byteOffset,b.length);
+      let w=0,h=0;
+      if(isJpeg){
+        const sz=parseJpegSize(b);w=sz.w;h=sz.h;
+      }else{
+        if(b.length<33||v.getUint32(0)!==0x89504e47||v.getUint32(4)!==0x0d0a1a0a||v.getUint32(8)!==13||v.getUint32(12)!==0x49484452)fail('PNG 文件头异常');
+        w=v.getUint32(16);h=v.getUint32(20);
+        for(let i=8;i<b.length;){
+          if(i+12>b.length||v.getUint32(i+4)===0x6163544c)fail('动态或损坏图片');
+          i+=12+v.getUint32(i);
+          if(i>b.length)fail('图片截断');
+        }
+      }
+      if(!w||!h||Math.max(w,h)>2048||(pixels+=w*h)>4000000)fail('图片像素过多');
+      const bitmap=await createImageBitmap(new Blob([b],{type:mime}));
+      const canvas=document.createElement('canvas');
+      try{
+        if(bitmap.width!==w||bitmap.height!==h)fail('图片方向异常');
+        canvas.width=w;canvas.height=h;
+        canvas.getContext('2d').drawImage(bitmap,0,0);
+        const src=isJpeg?canvas.toDataURL('image/jpeg',0.92):canvas.toDataURL('image/png');
+        const prefix='data:'+mime+';base64,';
+        if((imageSize+=src.length)>limit||!src.startsWith(prefix))fail('预览图片过大');
+        images.push({src,key});
+        return '【原图'+images.length+'】';
+      }finally{bitmap.close();canvas.width=0;}
+    }
+    const rows=[],original=[],answers=new Map();
+    let expanded=0,review=false;
+    function account(s){
+      if(s.length>16000||(expanded+=s.length)>2*limit||/【原图\d+】/.test(s))fail('字段过长、展开过大或含保留图片标记');
+      return s;
+    }
+    function append(q){
+      if(rows.length>=DocBank.maxRows)fail('超过 4000 题');
+      rows.push(q);
+    }
+    async function table(records,label,isKey=false){
+      const header=records[0]?.cells.map(x=>x.trim());
+      if(!header||header.join('').length>1024||records.length<2)fail(label+' 缺少表头或数据');
+      if(header.some(x=>/【原图\d+】/.test(x)))fail('表头含图片');
+      const csv=records.map(r=>Array.from({length:Math.max(header.length,r.cells.length)},(_,i)=>'"'+(r.cells[i]||'').replace(/"/g,'""')+'"').join(','));
+      original.push('—— '+label+' ——',...csv);
+      if(isKey){
+        const n=header.indexOf('题号'),a=header.indexOf('答案'),e=header.indexOf('解析');
+        if(n<0||a<0||header.length!==(e<0?2:3))fail('答案表仅支持题号、答案和可选解析');
+        for(const [i,r] of records.entries()){
+          if(!i)continue;
+          const k=r.cells[n],answer=r.cells[a];
+          if(!k?.trim()||k!==k.trim()||!answer?.trim()||answers.has(k)||r.cells.length>header.length||answers.size>=DocBank.maxRows)fail('答案表题号重复或字段异常');
+          answers.set(k,{answer,analysis:r.cells[e]||'',source:label+' 第 '+r.index+' 行\n'+csv[0]+'\n'+csv[i]});
+        }
+        return;
+      }
+      const parsed=(await DocBank.parseAsync(encode(csv.join('\n')),'sheet.csv',pause)).rows;
+      if(parsed.length!==records.length-1)fail('表格行数不一致');
+      parsed.forEach((q,i)=>{
+        q.line=records[i+1].index;q.officePosition=label+' 第 '+q.line+' 行';
+        q.source=csv[0]+'\n'+q.source;
+        append(q);
+      });
+    }
+    if(odf||slides){
+      review=true;
+      function blocks(lines,label){
+        if(!lines.some(s=>s.trim()))fail(label+' 没有可读正文');
+        const text=lines.join('\n');
+        original.push('—— '+label+' ——',text);
+        for(const q of DocBank.blocks(text)){
+          q.officePosition=label+' 第 '+q.line+' 行';
+          append(q);
+        }
+      }
+      if(slides){
+        const main='ppt/presentation.xml',pres=await xml(main,'presentation'),seen=new Set();
+        const ids=children(child(pres,'sldIdLst'),'sldId');
+        for(const id of ids){
+          const path=resolve(main,attr(id,'r:id'),'slide');
+          if(seen.has(path)||!/^ppt\/slides\/slide\d+\.xml$/.test(path))fail('幻灯片关系异常');
+          seen.add(path);
+          const slide=await xml(path,'sld'),tree=child(child(slide,'cSld'),'spTree');
+          if(!tree||['0','false'].includes(attr(slide,'show'))||has(slide,'timing grpSp pic graphicFrame cxnSp oleObj AlternateContent fld oMath blip audio video')||
+            children(tree,'sp').length!==1||all(slide,'txBody').length!==1)fail('仅支持每页单个纯文本框的静态幻灯片');
+          const body=all(slide,'txBody')[0];
+          if(has(body,'buAutoNum buChar buBlip baseline')||all(slide,'cNvPr').some(e=>e.hasAttribute('hidden'))||
+            all(body,'rPr').some(e=>e.hasAttribute('baseline')||e.hasAttribute('strike')))fail('含编号、隐藏或特殊文字');
+          const lines=[];
+          for(const p of children(body,'p')){
+            let s='';
+            for(const x of p.children){
+              if(x.localName==='br')s+='\n';
+              else if(x.localName==='r'&&children(x,'t').length===1)s+=child(x,'t').textContent;
+              else if(!['pPr','endParaRPr'].includes(x.localName))fail('特殊幻灯片段落');
+            }
+            lines.push(...account(s).split(/\r\n?|\n/));
+          }
+          blocks(lines,'幻灯片 '+seen.size);
+        }
+        if(paths.some(k=>/^ppt\/slides\/slide\d+\.xml$/.test(k)&&!seen.has(k)))fail('未引用的幻灯片');
+      }else{
+        const root=await xml('content.xml','document-content'),body=child(child(root,'body'),kind==='odt'?'text':'spreadsheet');
+        if(!body||has(root,'script event-listener frame object image tracked-changes a annotation')||
+          all(root,'*').some(e=>Array.from(e.attributes).some(a=>['href','formula','number-rows-repeated','number-columns-repeated','number-columns-spanned','number-rows-spanned'].includes(a.localName))))fail('含链接、脚本、公式或复合表格');
+        function paragraph(p,depth=0){
+          if(depth>32)fail('嵌套过深');
+          let s='';
+          for(const x of p.childNodes){
+            if(x.nodeType===3)s+=account(x.data);
+            else if(x.localName==='span')s+=paragraph(x,depth+1);
+            else if(x.localName==='tab')s+='\t';
+            else if(x.localName==='line-break')s+='\n';
+            else if(x.localName==='s'&&!x.attributes.length)s+=' ';
+            else fail('不支持的段落对象');
+          }
+          return s;
+        }
+        const lines=[];
+        for(const x of body.children){
+          if(x.localName==='sequence-decls'&&Array.from(x.children).every(e=>e.localName==='sequence-decl'))continue;
+          if(['forms','sequence-decls','user-field-decls','variable-decls','calculation-settings','named-expressions'].includes(x.localName)&&!x.children.length)continue;
+          if(kind==='odt'){
+            if(!['p','h'].includes(x.localName))fail('仅支持 ODT 正文段落');
+            const value=paragraph(x);
+            if(value.length>16000)fail('段落过长');
+            lines.push(...value.split(/\r\n?|\n/));
+          }else{
+            if(x.localName!=='table')fail('仅支持矩形工作表');
+            const records=[],label=attr(x,'table:name');
+            if(!label||label.length>120||attr(x,'table:display')==='false')fail('工作表异常');
+            for(const r of x.children){
+              if(r.localName==='table-column')continue;
+              if(r.localName!=='table-row'||r.hasAttribute('table:visibility')||records.length>DocBank.maxRows)fail('工作表行异常');
+              const cells=[];
+              for(const c of r.children){
+                if(c.localName!=='table-cell'||cells.length>=40||!['string',null].includes(attr(c,'office:value-type'))||
+                  Array.from(c.children).some(y=>y.localName!=='p')||Array.from(c.attributes).some(a=>a.localName.endsWith('value')))fail('仅支持显示为文字的单元格');
+                cells.push(children(c,'p').map(y=>paragraph(y)).join('\n'));
+              }
+              if(records.length&&cells.length!==records[0].cells.length)fail('表格列数不一致');
+              records.push({cells,index:records.length+1});
+            }
+            await table(records,label);
+          }
+        }
+        if(kind==='odt')blocks(lines,'正文');
+      }
+    }else if(word){
+      review=files.has('word/styles.xml');
+      const part='word/document.xml',body=child(await xml(part,'document'),'body');
+      if(!body||has(body,'object pict fldSimple instrText del ins hyperlink altChunk sym vanish strike dstrike txbxContent AlternateContent moveFrom moveTo'))fail('正文含域、修订或复杂对象');
+      const styles=new Map(),nums=new Map(),abstracts=new Map(),counts=new Map();
+      if(files.has('word/styles.xml')){
+        for(const s of all(await xml('word/styles.xml','styles'),'style'))styles.set(attr(s,'w:styleId'),s);
+      }
+      if(files.has('word/numbering.xml')){
+        const root=await xml('word/numbering.xml','numbering');
+        for(const n of children(root,'abstractNum'))abstracts.set(attr(n,'w:abstractNumId'),n);
+        for(const n of children(root,'num'))nums.set(attr(n,'w:numId'),n);
+      }
+      function prefix(p){
+        const props=child(p,'pPr');
+        let pr=child(props,'numPr'),style=val(child(props,'pStyle'));
+        for(let i=0;style&&!pr;i++){
+          if(i>12)fail('样式继承过深');
+          const s=styles.get(style);
+          pr=child(child(s,'pPr'),'numPr');style=val(child(s,'basedOn'));
+        }
+        const id=val(child(pr,'numId'));
+        if(!pr||id==='0')return '';
+        const num=nums.get(id),abs=abstracts.get(val(child(num,'abstractNumId')));
+        const level=val(child(pr,'ilvl'))||'0';
+        const atLevel=e=>attr(e,'w:ilvl')===level;
+        const override=children(num,'lvlOverride').find(atLevel);
+        const def=child(override,'lvl')||children(abs,'lvl').find(atLevel);
+        const fmt=val(child(def,'numFmt')),pattern=val(child(def,'lvlText'))||'';
+        const patMatch=new RegExp('^(?:\\(%'+(+level+1)+'\\)|（%'+(+level+1)+'）|%'+(+level+1)+'([.．、)）]))$').exec(pattern);
+        if(!def||!/^[0-8]$/.test(level)||!['decimal','upperLetter','lowerLetter'].includes(fmt)||
+          !patMatch||has(def,'lvlRestart'))fail('不支持此自动编号');
+        const key=id+'/'+level;
+        const n=counts.get(key)??Number(val(child(override,'startOverride'))??val(child(def,'start'))??1);
+        if(!Number.isSafeInteger(n)||n<1||n>(fmt==='decimal'?999999:26))fail('编号范围异常');
+        counts.set(key,n+1);
+        for(let i=+level+1;i<=8;i++)counts.delete(id+'/'+i);
+        review=true;
+        const label=fmt==='decimal'?n:String.fromCharCode((fmt==='lowerLetter'?96:64)+n);
+        if(pattern.startsWith('('))return '('+label+') ';
+        if(pattern.startsWith('（'))return '（'+label+'） ';
+        return label+patMatch[1]+' ';
+      }
+      function math(el,depth=0){
+        if(depth>16)fail('公式嵌套过深');
+        const k=el.localName;
+        if(k==='t')return el.textContent;
+        if(['rPr','ctrlPr','oMathParaPr','radPr'].includes(k))return '';
+        if(['oMath','oMathPara','r','e','num','den','sup','sub','deg'].includes(k))
+          return Array.from(el.children,x=>math(x,depth+1)).join('');
+        if(k==='sSubSup'){
+          if(!child(el,'e')||!child(el,'sub')||!child(el,'sup')||has(el,'type'))fail('复杂公式需转写');
+          return '('+math(child(el,'e'),depth+1)+')_('+math(child(el,'sub'),depth+1)+')^('+math(child(el,'sup'),depth+1)+')';
+        }
+        if(k==='rad'){
+          if(!child(el,'e')||has(el,'type'))fail('复杂公式需转写');
+          const radPr=child(el,'radPr'),degHide=child(radPr,'degHide');
+          const hideVal=attr(degHide,'m:val')??attr(degHide,'val')??val(degHide);
+          const hidden=Boolean(degHide)&&!['0','false'].includes(String(hideVal||'1').toLowerCase());
+          const degText=!hidden&&child(el,'deg')?math(child(el,'deg'),depth+1).trim():'';
+          const body=math(child(el,'e'),depth+1);
+          return degText?'root('+degText+','+body+')':'√('+body+')';
+        }
+        const pair={f:['num','/','den'],sSup:['e','^','sup'],sSub:['e','_','sub']}[k];
+        if(!Array.isArray(pair)||!child(el,pair[0])||!child(el,pair[2])||has(el,'type'))fail('复杂公式需转写');
+        return '('+math(child(el,pair[0]),depth+1)+')'+pair[1]+'('+math(child(el,pair[2]),depth+1)+')';
+      }
+      async function paragraph(p){
+        let s=prefix(p);
+        for(const el of p.children){
+          if(['pPr','proofErr','bookmarkStart','bookmarkEnd'].includes(el.localName))continue;
+          if(['oMath','oMathPara'].includes(el.localName)){
+            review=true;
+            const formula=math(el);
+            if(!formula.trim())fail('空公式');
+            s+=account(formula);continue;
+          }
+          if(el.localName!=='r')fail('段落含复杂排版');
+          let run='';
+          for(const x of el.children){
+            if(['rPr','lastRenderedPageBreak'].includes(x.localName))continue;
+            if(x.localName==='t')run+=account(x.textContent);
+            else if(x.localName==='tab')run+='\t';
+            else if(['br','cr'].includes(x.localName))run+='\n';
+            else if(x.localName==='drawing')run+=await picture(part,x);
+            else fail('存在未支持的文字或图形');
+          }
+          const pos=val(child(child(el,'rPr'),'vertAlign'));
+          if(pos&&pos!=='baseline'){
+            if(!['superscript','subscript'].includes(pos))fail('上下标异常');
+            review=true;run=(pos==='superscript'?'^':'_')+'('+run+')';
+          }
+          s+=run;
+        }
+        return s;
+      }
+      let lines=[],positions=[],pno=0,tno=0;
+      function flush(){
+        const text=lines.join('\n');
+        if(text.trim()){
+          original.push(text);
+          for(const q of DocBank.blocks(text)){
+            q.officePosition='第 '+positions[q.line-1]+' 段';
+            append(q);
+          }
+        }
+        lines=[];positions=[];
+      }
+      for(const el of body.children){
+        if(el.localName==='sectPr')continue;
+        if(el.localName==='p'){
+          if(!(pno++%128))await pause('读取 Word · 第 '+pno+' 段');
+          for(const s of (await paragraph(el)).split(/\r\n?|\n/)){lines.push(s);positions.push(pno);}
+        }else if(el.localName==='tbl'){
+          flush();review=true;
+          if(has(el,'tbl vMerge hMerge gridSpan gridBefore gridAfter')||Array.from(el.children).some(x=>!['tblPr','tblGrid','tr'].includes(x.localName)))fail('复杂或合并 Word 表格');
+          const records=[];
+          for(const tr of children(el,'tr')){
+            if(records.length>DocBank.maxRows)fail('表格行数过多');
+            if(!(records.length%64))await pause('读取 Word 表格 · '+records.length+' 行');
+            const cells=[];
+            if(Array.from(tr.children).some(x=>!['trPr','tblPrEx','tc'].includes(x.localName)))fail('复杂表格行');
+            for(const tc of children(tr,'tc')){
+              if(cells.length>=40)fail('表格超过 40 列');
+              const parts=[];
+              for(const x of tc.children){
+                if(x.localName==='tcPr')continue;
+                if(x.localName!=='p')fail('复杂表格单元格');
+                parts.push(await paragraph(x));
+              }
+              cells.push(parts.join('\n'));
+            }
+            records.push({index:records.length+1,cells});
+          }
+          await table(records,'表 '+(++tno));
+        }else fail('未支持的正文结构');
+      }
+      flush();
+    }else{
+      const part='xl/workbook.xml',book=await xml(part,'workbook'),sheets=all(book,'sheet');
+      const visited=new Set(),names=new Set();
+      if(!sheets.length||sheets.length>16)fail('需 1–16 张工作表');
+      review=sheets.length>1;
+      function stringValue(el){
+        if(!el||!el.children.length||has(el,'vertAlign strike rPh phoneticPr'))fail('特殊字符串需转写');
+        let s='';
+        for(const x of el.children){
+          if(x.localName==='t')s+=x.textContent;
+          else if(x.localName==='r'&&children(x,'t').length===1){
+            review=true;s+=child(x,'t').textContent;
+          }else fail('富文本结构异常');
+        }
+        if(/_x[0-9a-f]{4}_/i.test(s))fail('包含特殊转义');
+        return s;
+      }
+      const shared=files.has('xl/sharedStrings.xml')?children(await xml('xl/sharedStrings.xml','sst'),'si').map(stringValue):[];
+      review=review||files.has('xl/styles.xml');
+      const formats=files.has('xl/styles.xml')?children(child(await xml('xl/styles.xml','styleSheet'),'cellXfs'),'xf'):[];
+      function coord(ref){
+        const m=/^([A-Z]{1,2})([1-9]\d{0,6})$/.exec(ref);
+        if(!m)fail('单元格定位异常');
+        const col=[...m[1]].reduce((n,k)=>n*26+k.charCodeAt(0)-64,0);
+        if(col>40||+m[2]>1048576)fail('超过工作表范围或 40 列');
+        return [col-1,+m[2]];
+      }
+      for(const meta of sheets){
+        const path=resolve(part,attr(meta,'r:id'),'worksheet'),label=attr(meta,'name');
+        if(!/^xl\/worksheets\/[^/]+\.xml$/.test(path)||visited.has(path)||!label||label.length>31||names.has(label.toLowerCase())||
+          ![null,'visible'].includes(attr(meta,'state')))fail('隐藏或重复工作表');
+        visited.add(path);names.add(label.toLowerCase());
+        const sheet=await xml(path,'worksheet');
+        if(has(sheet,'oleObjects scenarios dataConsolidate hyperlink oleObject legacyDrawing picture controls AlternateContent')||
+          all(sheet,'col').some(c=>['1','true'].includes(attr(c,'hidden')))||['1','true'].includes(attr(child(sheet,'sheetFormatPr'),'zeroHeight')))fail('隐藏列、链接或复杂对象');
+        const records=[],byRow=new Map(),formulas=[];
+        let prev=0;
+        for(const row of all(sheet,'row')){
+          const index=Number(attr(row,'r')),cells=[];
+          if(!Number.isSafeInteger(index)||index<=prev||['1','true'].includes(attr(row,'hidden')))fail('行号异常或隐藏行');
+          if(!(byRow.size%64))await pause('读取表格 · 第 '+index+' 行');
+          prev=index;
+          for(const c of row.children){
+            const [col,r]=coord(attr(c,'r'));
+            if(r!==index||col<cells.length||c.localName!=='c')fail('单元格重复或错位');
+            const type=attr(c,'t'),v=child(c,'v')?.textContent,f=child(c,'f');
+            let s='';
+            if(f){
+              if(type&&type!=='n'||children(c,'f').length!==1||f.attributes.length||!f.textContent||!/^[\d. +*/^()%-]+$/.test(f.textContent))fail('仅支持常量算式文本');
+              s='='+f.textContent;review=true;formulas.push([index,col]);
+            }else if(type==='inlineStr')s=stringValue(child(c,'is'));
+            else if(type==='s'&&/^\d+$/.test(v)&&shared[+v]!==undefined)s=shared[+v];
+            else if(!type||type==='n'){
+              if(v&&(!/^-?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/.test(v)||+attr(c,'s')!==0&&attr(formats[+attr(c,'s')],'numFmtId')!=='0'))fail('请将带格式数值转为文本');
+              s=v??'';
+              if(s)review=true;
+            }else fail('特殊单元格需转写');
+            cells[col]=account(s);
+          }
+          if(cells.some(Boolean)){
+            const record={cells,index};records.push(record);byRow.set(index,record);
+            if(records.length>DocBank.maxRows+2)fail('工作表过大');
+          }
+        }
+        const merges=all(sheet,'mergeCell');
+        if(merges.length>500)fail('合并区域过多');
+        for(const m of merges){
+          const refs=attr(m,'ref')?.split(':');
+          if(refs?.length!==2)fail('合并范围异常');
+          const [a,i]=coord(refs[0]),[b,j]=coord(refs[1]);
+          const first=records[0],value=byRow.get(i)?.cells[a];
+          if(!value||j-i>500)fail('合并区域异常');
+          review=true;
+          if(i===j&&i===first.index&&a===0&&b>a&&first.cells.filter(Boolean).length===1&&records[1]?.cells.some(s=>/^(题干|题目|question|stem)$/i.test(s))){
+            original.push(label+' 第 '+i+' 行标题 '+value);
+            records.shift();byRow.delete(i);
+          }else if(i>first.index&&a===b&&j>i&&/^(章节|chapter)$/i.test(first.cells[a])){
+            original.push(label+' 章节合并 '+attr(m,'ref'));
+            for(let r=i+1;r<=j;r++){
+              const cells=byRow.get(r)?.cells;
+              if(!cells||cells[a])fail('合并章节缺行或重叠');
+              cells[a]=account(value);
+            }
+          }else fail('仅支持合并标题和纵向章节');
+        }
+        const contentColumn=(index,col)=>index>records[0]?.index&&byRow.has(index)&&
+          /^(题干|题目|question|stem|解析|答案解析|analysis|explanation|(?:选项|option\s*)?[a-z])$/i.test(records[0].cells[col]?.trim());
+        if(formulas.some(([i,c])=>!contentColumn(i,c)))fail('公式不能作为题号、标题或答案');
+        for(const el of all(sheet,'drawing')){
+          const key=resolve(path,attr(el,'r:id'),'drawing');
+          if(!/^xl\/drawings\/[^/]+\.xml$/.test(key))fail('图形来源不明');
+          const drawing=await xml(key,'wsDr');
+          for(const anchor of drawing.children){
+            const from=child(anchor,'from'),i=Number(child(from,'row')?.textContent)+1,col=Number(child(from,'col')?.textContent);
+            if(!['oneCellAnchor','twoCellAnchor'].includes(anchor.localName)||!child(anchor,'pic')||!contentColumn(i,col))fail('图形锚点无法对应题目');
+            const cells=byRow.get(i).cells;
+            cells[col]=(cells[col]||'')+await picture(key,anchor);
+          }
+        }
+        if(records.length)await table(records,label,/^(答案|答案表|参考答案|answers?)$/i.test(label));
+        else if(all(sheet,'c').length)fail(label+' 无有效数据');
+      }
+      if(paths.some(k=>/^xl\/worksheets\/[^/]+\.xml$/.test(k)&&!visited.has(k)))fail('存在未引用工作表');
+      if(answers.size){
+        const matched=new Set();
+        for(const q of rows){
+          const entry=answers.get(q.number);
+          if(!entry)continue;
+          if(matched.has(q.number)||q.answer&&q.answer!==entry.answer||q.analysis&&entry.analysis&&q.analysis!==entry.analysis)fail('答案表题号不唯一或内容冲突');
+          matched.add(q.number);
+          q.answer=entry.answer;q.analysis=q.analysis||entry.analysis;
+          q.source+='\n'+entry.source;
+        }
+        if(matched.size!==answers.size)fail('答案表含未匹配题号');
+      }
+    }
+    if(!rows.length)fail('未找到题目');
+    if(media.some(k=>!used.has(k)))fail('存在无法定位的图片');
+    const originalText=original.join('\n');
+    const refs=rows.flatMap(q=>[q.stem,q.analysis,...q.options.map(o=>o.text)])
+      .flatMap(s=>s.match(/【原图\d+】/g)||[]);
+    if(refs.length!==images.length||new Set(refs).size!==images.length)fail('图片未能唯一对应题干、选项或解析');
+    for(const q of rows){
+      if(slides||odf)q.flags.push('请核对正文顺序、样式与公式，图片和版式不转写');
+      else if(review||images.length)q.flags.push('请核对编号、表格、图片与公式（算式仅转写，不计算）');
+    }
+    const draft={version:1,stableBankId:DocBank.blank().id,name:name.replace(/\.[^.]+$/,''),file:name,
+      original:originalText,rows,images,location:kind.toUpperCase()};
+    let binary='';
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    draft.archive=btoa(binary);
+    return draft;
+  }
+// [分片→shell_importer.js] 本地网页、RTF 和 Aiken 纯文本转写｜只改分片；改完 npm run build:parts
+  async function richDocument(bytes,name,pause){
+    const kind=name.split('.').pop().toLowerCase();
+    const reject=()=>{throw Error('含不支持的格式、对象或外链，请在本机另存为 UTF-8 纯文本');};
+    if(bytes.length>DocBank.limit)reject();
+    let raw;
+    try{raw=new TextDecoder('utf-8',{fatal:true}).decode(bytes);}
+    catch{throw Error('请在本机另存为 UTF-8 文本或 Unicode RTF');}
+    if(/[\0-\x08\x0b\x0c\x0e-\x1f]/.test(raw))reject();
+    if(kind==='aiken'){
+      let breaks=0;
+      for(const c of raw)if((c==='\n'||c==='\r')&&++breaks>96000)reject();
+      const rows=[],lines=raw.split(/\r\n?|\n/);
+      if(lines.length>48000)reject();
+      for(let i=0;i<lines.length;){
+        if(!lines[i].trim()){i++;continue;}
+        const start=i,q=DocBank.blank('',i+1);
+        const m=lines[i++].match(/^(?:(\d+)[.)]\s+)?(.+)$/);
+        q.number=m[1]||'';q.stem=m[2];q.type='single';
+        while(i<lines.length){
+          const opt=lines[i].match(/^([A-Z])[.)]\s+(.+)$/);
+          if(!opt)break;
+          if(q.options.length>=26)reject();
+          q.options.push({key:opt[1],text:opt[2]});i++;
+        }
+        const answer=lines[i]?.match(/^ANSWER:\s*([A-Z])\s*$/);
+        if(answer){q.answer=answer[1];i++;}
+        if(q.options.length<2||!answer&&lines[i]?.trim()||rows.length>=DocBank.maxRows)reject();
+        q.source=lines.slice(start,i).join('\n');
+        q.flags.push('请核对 Aiken 题目、选项和答案');
+        rows.push(q);
+        if(rows.length%128===0)await pause('读取 Aiken · '+rows.length+' 题');
+      }
+      if(!rows.length)reject();
+      return {version:1,stableBankId:DocBank.blank().id,name:name.slice(0,-6),file:name,original:new TextDecoder('utf-8',{ignoreBOM:true}).decode(bytes),rows,location:'Aiken'};
+    }
+    const text=kind==='rtf'?rtfText(raw):htmlText(raw);
+    if(!text.trim())reject();
+    const doc=await DocBank.parseAsync(new TextEncoder().encode(text),name,pause);
+    doc.location=kind.toUpperCase()+' 转写';
+    for(const q of doc.rows)q.flags.unshift('请对照原件核对转写行、题号、公式及答案');
+    return retainDocument(doc,bytes);
+
+    // Never create an HTML document or hand source markup to the browser.
+    function htmlText(input){
+      const stack=[],pieces=[];
+      const entities={lt:'<',gt:'>',amp:'&',quot:'"',apos:"'",nbsp:' ',times:'×',divide:'÷',minus:'−',sup2:'²',sup3:'³'};
+      let count=0;
+      const token=/<[^<>]{1,2048}>|[^<]+/gy;
+      for(let i=0;i<input.length;){
+        const m=token.exec(input);
+        if(!m||++count>180000)reject();
+        i=token.lastIndex;
+        const s=m[0];
+        if(s[0]!=='<'){
+          if(stack.includes('head')||stack.includes('title'))continue;
+          pieces.push((stack.includes('pre')?s:s.replace(/[\t\r\n ]+/g,' ')).replace(/&(#x[\da-fA-F]+|#\d+|\w+);/g,(_,k)=>{
+            if(Object.hasOwn(entities,k))return entities[k];
+            if(!k.startsWith('#'))reject();
+            const n=Number(k.slice(1).replace(/^x/,'0x'));
+            if(!Number.isInteger(n)||n<32||n>0x10ffff||n>=0xd800&&n<=0xdfff)reject();
+            return String.fromCodePoint(n);
+          }));
+          continue;
+        }
+        if(/^<!doctype\s+html\s*>$/i.test(s)||/^<meta\s+charset=["']?utf-8["']?\s*\/?>$/i.test(s))continue;
+        const tag=s.match(/^<(\/?)(html|head|title|body|main|article|section|p|div|br|pre|span|b|strong|em|i|u|sub|sup|h[1-6])\b([^>]*)>$/i);
+        if(!tag)reject();
+        const k=tag[2].toLowerCase(),closing=!!tag[1];
+        let attrs=tag[3].trim();
+        if(k==='br'&&!closing&&(!attrs||attrs==='/')){pieces.push('\n');continue;}
+        if(closing){
+          if(attrs||stack.pop()!==k)reject();
+        }else{
+          while(attrs){
+            const a=attrs.match(/^(?:lang|class|id)\s*=\s*(?:"[^"]*"|'[^']*')\s*/i);
+            if(!a)reject();
+            attrs=attrs.slice(a[0].length);
+          }
+          if(stack.push(k)>64)reject();
+        }
+        if(/^(body|main|article|section|p|div|pre|h\d)$/.test(k))pieces.push('\n');
+        if(k==='sup'||k==='sub')pieces.push(closing?')':k==='sup'?'^(':'_(');
+      }
+      if(stack.length)reject();
+      const joined=pieces.join('');
+      let lines=0;
+      for(const c of joined)if(c==='\n'&&++lines>96000)reject();
+      return joined.split('\n').map(s=>s.trim()).filter(Boolean).join('\n');
+    }
+
+    function rtfText(input){
+      if(!/^\{\\rtf1(?!\d)/.test(input)||/[^\x00-\x7f]/.test(input))reject();
+      const parts=[],stack=[];
+      let skip=false,uc=1,fallback=0,encoding='windows-1252',count=0;
+      const token=/[{}]|\\(?:[a-zA-Z]+(?:-?\d+)? ?|(?:'[\da-fA-F]{2})(?:\\'[\da-fA-F]{2})*|[\\{}~])|[^{}\\\r\n]+|[\r\n]+/gy;
+      for(let i=0;i<input.length;){
+        const m=token.exec(input);
+        if(!m||++count>240000)reject();
+        i=token.lastIndex;
+        const s=m[0];
+        if(/^[\r\n]/.test(s))continue;
+        if(s==='{'){
+          if(fallback||stack.push({uc,skip})>64)reject();
+        }else if(s==='}'){
+          if(!stack.length||fallback)reject();
+          ({uc,skip}=stack.pop());
+          if(!stack.length&&input.slice(i).trim())reject();
+        }else if(!stack.length)reject();
+        else if(s[0]!=='\\'){
+          if(!skip)parts.push(s.slice(fallback));
+          fallback=Math.max(0,fallback-s.length);
+        }else if(s[1]==="'"){
+          const data=Uint8Array.from(s.match(/[\da-fA-F]{2}/g),v=>parseInt(v,16));
+          if(!skip)parts.push(new TextDecoder(encoding,{fatal:true}).decode(data.slice(fallback)));
+          fallback=Math.max(0,fallback-data.length);
+        }else if(s.length===2&&'\\{}~'.includes(s[1])){
+          if(fallback)fallback--;else if(!skip)parts.push(s[1]==='~'?' ':s[1]);
+        }else{
+          const [,key,arg]=s.match(/^\\([a-zA-Z]+)(-?\d+)?/),n=Number(arg);
+          if(fallback)reject();
+          if(['fonttbl','colortbl','stylesheet','info'].includes(key))skip=true;
+          else if(skip)continue;
+          else if(key==='ansicpg'&&[936,1252].includes(n))encoding=n===936?'gbk':'windows-1252';
+          else if(key==='uc'&&(n===0||n===1))uc=n;
+          else if(key==='u'&&n>=-32768&&n<=65535&&(n<0||n>=32)){parts.push(String.fromCharCode(n));fallback=uc;}
+          else if(key==='par'||key==='line')parts.push('\n');
+          else if(key==='tab')parts.push('\t');
+          else if(!/^(rtf|ansi|deff|deflang|viewkind|pard|plain|f|fs|b|i|ul|ulnone|cf|lang|sa|sb|ql|qc|qr|fi|li|ri|sl|slmult)$/.test(key))reject();
+        }
+      }
+      const output=parts.join('');
+      if(stack.length||/[\ud800-\udfff]/u.test(output))reject();
+      return output;
+    }
+  }
+// [分片→shell_importer.js] PDF 提取文字或进入转录与可选 OCR，保留原件，逐题复核｜只改分片；改完 npm run build:parts
+  function loadLocalText(url){
+    return new Promise((resolve,reject)=>{
+      const xhr=new XMLHttpRequest();
+      xhr.open('GET',url);
+      xhr.onload=()=>{
+        if(xhr.status===0||xhr.status===200)resolve(xhr.responseText);
+        else reject(Error('无法读取本地 PDF 组件 '+url));
+      };
+      xhr.onerror=()=>reject(Error('无法读取本地 PDF 组件 '+url));
+      xhr.send();
+    });
+  }
+  async function createPdfWorker(){
+    if(location.protocol!=='file:')return {worker:new Worker('./pdf_reader.js',{type:'module'}),cleanup(){}};
+    const urls=[];
+    const cleanup=()=>{while(urls.length){try{URL.revokeObjectURL(urls.pop());}catch{}}};
+    try{
+      const [core,workerSrc,maps,reader]=await Promise.all([
+        loadLocalText('./pdf_core.js'),
+        loadLocalText('./pdf_worker.js'),
+        loadLocalText('./pdf_maps.js'),
+        loadLocalText('./pdf_reader.js')
+      ]);
+      const mk=src=>{const u=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));urls.push(u);return u;};
+      const coreUrl=mk(core),workerUrl=mk(workerSrc),mapsUrl=mk(maps);
+      const patched=reader
+        .replace(/(['"])\.\/pdf_core\.js\1/g,JSON.stringify(coreUrl))
+        .replace(/(['"])\.\/pdf_worker\.js\1/g,JSON.stringify(workerUrl))
+        .replace(/(['"])\.\/pdf_maps\.js\1/g,JSON.stringify(mapsUrl));
+      const readerUrl=mk(patched);
+      return {worker:new Worker(readerUrl,{type:'module'}),cleanup};
+    }catch(e){
+      cleanup();
+      throw e;
+    }
+  }
+  async function pdfDocument(bytes,name){
+    if(new TextDecoder().decode(bytes.subarray(0,5))!=='%PDF-')throw Error('文件不是 PDF');
+    const dialog=document.createElement('dialog');
+    dialog.className='revision-preview';
+    dialog.innerHTML='<header><h3>正在本机读取 PDF…</h3><button>取消</button></header>';
+    document.body.append(dialog);
+    let worker,pdfW,timer,result;
+    try{
+      dialog.showModal();
+      pdfW=await createPdfWorker();
+      worker=pdfW.worker;
+      result=await new Promise((resolve,reject)=>{
+        dialog.oncancel=dialog.querySelector('button').onclick=()=>reject(Error('已取消 PDF 导入'));
+        timer=setTimeout(()=>reject(Error('PDF 解析超时，请拆分或转录')),60000);
+        worker.onerror=()=>reject(Error('本地 PDF 引擎不可用，请更新离线资源或转为 TXT'));
+        worker.onmessage=({data})=>{if(data.page)dialog.querySelector('h3').textContent='读取 PDF · '+data.page+' / '+data.total+' 页';else if(data.error)reject(Error(data.error));else if(data.lines||data.manual)resolve(data);};
+        worker.postMessage(bytes);
+      });
+    }finally{clearTimeout(timer);worker?.terminate();pdfW?.cleanup();dialog.remove();}
+    if(result.manual)return transcriptionDraft(bytes,name,result.manual);
+    const {lines,starts}=result;
+    const doc=DocBank.parse(new TextEncoder().encode(lines.join('\n')),name);
+    doc.pageStarts=starts;
+    doc.location='PDF 提取文字';
+    const at=i=>{
+      let page=0;
+      while(starts[page+1]<=i)page++;
+      return '第 '+(page+1)+' 页 '+(i-starts[page]+1)+' 行';
+    };
+    for(const q of doc.rows){
+      const i=q.line-1;
+      q.pdfPosition=at(i);
+      q.flags.unshift('请对照 PDF 核实字形、顺序和答案，图表、公式或扫描内容可能缺失');
+    }
+    return retainDocument(doc,bytes);
+  }
+
+  // The manual draft never decodes images or embeds an active PDF viewer.
+  function transcriptionDraft(bytes,name,reason){
+    if(!reason){
+      const sig=String.fromCharCode(...bytes.subarray(0,12));
+      const valid=/\.tiff?$/i.test(name)?(sig.startsWith('II\x2a\x00')||sig.startsWith('MM\x00\x2a')):
+        /\.png$/i.test(name)?sig.startsWith('\x89PNG\r\n\x1a\n'):
+        /\.webp$/i.test(name)?sig.startsWith('RIFF')&&sig.slice(8)==='WEBP':sig.startsWith('\xff\xd8\xff');
+      if(!valid)throw Error('图片文件头不匹配，未执行 OCR');
+      reason='图片仅保留原件。';
+    }
+    const original=reason+'可选本机 OCR，需选择 local.qsocr（8.33 MiB）。请在本机对照原件逐题手填，核对图表、选项和答案。';
+    const q=DocBank.blank(original);
+    q.options=[{key:'A',text:''},{key:'B',text:''}];
+    q.flags.push('已对照原件手动转录');
+    return retainDocument({version:1,stableBankId:DocBank.blank().id,name:name.replace(/\.[^.]+$/,''),
+      file:name,original,rows:[q],location:'手动转录',transcription:true},bytes);
+  }
+  function retainDocument(doc,bytes){
+    let binary='';
+    for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+    doc.archive=btoa(binary);
+    return doc;
+  }
+// [分片→shell_importer.js] 可选本机 OCR，独立工作线程与逐页原图校对｜只改分片；改完 npm run build:parts
+  let localOcrPack;
+  async function readOcrPack(file){
+    const bad='请选择匹配的 local.qsocr 识别包，校验未通过';
+    if(file.size!==8736984)throw Error(bad);
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(hash!=='44f161668abbd3ede7ebd2ecd2b965bf8d2f80ef47937f30fe75be91751a8a13')throw Error(bad);
+    return bytes;
+  }
+  // Classic, single-IFD TIFF. Accept only byte-aligned uncompressed chunky strips.
+  function readScanTiff(v){
+    const le=v.getUint8(0)===73,u16=i=>v.getUint16(i,le),u32=i=>v.getUint32(i,le);
+    const fail=()=>{throw Error('仅识别单页未压缩 8 位灰度或 RGB TIFF，请逐页转为 PNG');};
+    const offset=u32(4),count=u16(offset),tags=new Map();
+    if(count>128||u32(offset+2+count*12))fail();
+    for(let j=0;j<count;j++){
+      const i=offset+2+j*12,tag=u16(i),type=u16(i+2),n=u32(i+4);
+      if([330,322,323,324,325,338].includes(tag))fail();
+      if(![256,257,258,259,262,266,273,274,277,278,279,284,317,339].includes(tag))continue;
+      if(tags.has(tag)||![3,4].includes(type)||!n||n>5000)fail();
+      const step=type===3?2:4,start=step*n<=4?i+8:u32(i+8);
+      tags.set(tag,Array.from({length:n},(_,k)=>(step===2?u16:u32)(start+k*step)));
+    }
+    const val=(key,def)=>tags.get(key)?.[0]??def;
+    const w=val(256),h=val(257),channels=val(277,1),photo=val(262),rows=val(278,h);
+    const offsets=tags.get(273),sizes=tags.get(279),bits=tags.get(258);
+    if(!w||!h||!rows||Math.max(w,h)>5000||w*h>4000000||bits?.length!==channels||bits.some(n=>n!==8)||
+      !(channels===1&&[0,1].includes(photo)||channels===3&&photo===2)||
+      [259,266,274,284,317,339].some(k=>tags.get(k)?.some(n=>n!==1))||
+      offsets?.length!==Math.ceil(h/rows)||sizes?.length!==offsets.length)fail();
+    const canvas=new OffscreenCanvas(w,h),ctx=canvas.getContext('2d'),img=ctx.createImageData(w,h);
+    let pos=0;
+    offsets.forEach((start,i)=>{
+      if(sizes[i]!==Math.min(rows,h-i*rows)*w*channels||start+sizes[i]>v.byteLength)fail();
+      for(let j=start;j<start+sizes[i];j+=channels){
+        for(let k=0;k<3;k++)img.data[pos++]=photo===0?255-v.getUint8(j):v.getUint8(j+k%channels);
+        img.data[pos++]=255;
+      }
+    });
+    ctx.putImageData(img,0,0);
+    return canvas.convertToBlob();
+  }
+  async function scanImage(bytes,name){
+    const v=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+    if(/\.tiff?$/i.test(name))return readScanTiff(v);
+    let w,h;
+    if(/\.png$/i.test(name)){
+      w=v.getUint32(16);h=v.getUint32(20);
+      for(let i=8;i+8<=bytes.length;i+=12+v.getUint32(i)){
+        if(v.getUint32(i+4)===0x6163544c)throw Error('请拆分动画图片');
+        if(v.getUint32(i+4)===0x49444154)break;
+      }
+    }else if(/\.webp$/i.test(name)){
+      switch(v.getUint32(12)){
+        case 0x56503820:w=v.getUint16(26,true)&16383;h=v.getUint16(28,true)&16383;break;
+        case 0x5650384c:w=(v.getUint32(21,true)&16383)+1;h=((v.getUint32(21,true)>>>14)&16383)+1;break;
+        default:throw Error('请将动画或扩展 WebP 转为单张 PNG');
+      }
+    }else{
+      for(let i=2;i+9<bytes.length&&bytes[i]===255;i+=2+v.getUint16(i+2)){
+        if([192,193,194].includes(bytes[i+1])){h=v.getUint16(i+5);w=v.getUint16(i+7);break;}
+        if(bytes[i+1]===218)break;
+      }
+    }
+    if(!w||!h||w*h>4000000||Math.max(w,h)>5000)throw Error('需要单张有效图片，最多 400 万像素，长边最多 5000');
+    const bitmap=await createImageBitmap(new Blob([bytes]));
+    try{
+      if(bitmap.width*bitmap.height!==w*h)throw Error('图像尺寸不匹配');
+      const canvas=new OffscreenCanvas(bitmap.width,bitmap.height),ctx=canvas.getContext('2d');
+      ctx.fillStyle='white';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0);
+      return canvas.convertToBlob();
+    }finally{bitmap.close();}
+  }
+
+  function offerScan(dlg,doc,dirty,finish){
+    const button=document.createElement('button'),file=document.createElement('input');
+    file.type='file';file.accept='.qsocr';file.hidden=true;
+    button.textContent=localOcrPack?'本机识别':'选择本机 OCR 包';
+    dlg.querySelector('details').prepend(button,file);
+    const status=dlg.querySelector('[role=status]');
+    button.onclick=()=>localOcrPack?start():file.click();
+    file.onchange=()=>{if(file.files.length)start(file.files[0]);};
+    async function start(selected){
+      file.value='';
+      if(dirty()){status.textContent='已有手动修改，请重新打开原件后再识别';return;}
+      let worker,workerUrl,timer,stop;
+      dlg.addEventListener('close',()=>stop(),{once:true});
+      const cancel=dlg.querySelector('[data-act=close]'),leave=cancel.onclick;
+      const abort=new Promise((_,reject)=>{stop=()=>reject(Error('已取消识别'));});
+      function timeout(){clearTimeout(timer);timer=setTimeout(()=>stop(),60000);}
+      const locks=dlg.querySelectorAll('nav,section,footer,[name=name]');
+      locks.forEach(el=>el.inert=true);
+      cancel.textContent='停止识别';cancel.onclick=stop;
+      const escape=dlg.oncancel;
+      dlg.oncancel=e=>{e.preventDefault();stop();};
+      const request=(data,progress)=>new Promise((resolve,reject)=>{
+        if(cancel.onclick!==stop||!dlg.open)return reject(Error('已取消'));
+        timeout();
+        worker.onerror=()=>reject(Error('识别线程不可用，请转录'));
+        worker.onmessage=({data:d})=>{
+          if(data.scan&&!d.lines&&!d.error&&!d.manual)return;
+          if(d.error||d.status==='reject')reject(Error(d.error||'无法识别，请转录'));
+          else if(d.status==='progress'){if(progress)progress(d.data);}
+          else resolve(d.status==='resolve'?d.data:d);
+        };
+        worker.postMessage(data);
+      });
+      async function recognize(){
+        status.textContent='正在校验本机引擎与中英文模型…';
+        if(selected){
+          const verified=await readOcrPack(selected);
+          if(cancel.onclick!==stop||!dlg.open)return;
+          localOcrPack=verified;
+          button.textContent='本机识别';
+        }
+        const pack=localOcrPack,bytes=Uint8Array.from(atob(doc.archive),c=>c.charCodeAt(0));
+        let pages,pdfW;
+        if(/\.pdf$/i.test(doc.file)){
+          pdfW=await createPdfWorker();
+          worker=pdfW.worker;
+          try{
+            pages=await request({scan:true,bytes});
+          }finally{
+            worker?.terminate();worker=null;pdfW?.cleanup();pdfW=null;
+          }
+          if(!pages.images?.length)throw Error('未找到可靠扫描页，请手动转录');
+        }else pages={lines:[''],starts:[0],images:[{page:1,blob:await scanImage(bytes,doc.file)}]};
+        if(!dlg.open||cancel.onclick!==stop)return;
+        workerUrl=URL.createObjectURL(new Blob(['const localFetch=self.fetch.bind(self);self.importScripts=()=>{throw Error("Offline only")};self.fetch=(url,...args)=>String(url).startsWith("data:")?localFetch(url,...args):Promise.reject(Error("Offline only"));\n',
+          pack.subarray(0,3954181),'\n',pack.subarray(3954181,4065343)],{type:'text/javascript'}));
+        worker=new Worker(workerUrl);
+        let id=0;
+        const job=(action,payload,progress)=>request({workerId:'ocr',jobId:String(++id),action,payload},progress);
+        await job('load',{options:{lstmOnly:true}});
+        await job('loadLanguage',{langs:[{code:'chi_sim',data:pack.slice(4065343,5784111)},
+          {code:'eng',data:pack.slice(5784111)}],options:{cacheMethod:'none'}});
+        await job('initialize',{langs:'chi_sim+eng',oem:1,config:{tessedit_pageseg_mode:'6'}});
+        const scanPages=[],lines=[],starts=[];
+        for(let i=0;i<pages.starts.length;i++){
+          starts.push(lines.length);
+          const src=pages.images.find(x=>x.page===i+1);
+          if(!src){lines.push(...pages.lines.slice(pages.starts[i],pages.starts[i+1]));continue;}
+          const label='本机识别第 '+(i+1)+' / '+pages.starts.length+' 页';
+          status.textContent=label;
+          if(src.blob.size>2500000)throw Error('对照图过大，请裁剪或拆分');
+          const image=new Uint8Array(await src.blob.arrayBuffer());
+          const data=await job('recognize',{image,options:{},output:{blocks:true,text:true}},
+            d=>{if(d.status==='recognizing text')status.textContent=label+' · '+Math.round(d.progress*100)+'%';});
+          const regions=[];
+          for(const block of data.blocks||[])for(const para of block.paragraphs)for(const line of para.lines){
+            const text=line.text.trim();
+            if(!text)continue;
+            regions.push({bbox:line.bbox,confidence:Math.round(line.confidence),text});
+            lines.push(text.replace(/([\u3400-\u9fff]) +(?=[\u3400-\u9fff])/g,'$1').replace(/^(答\s*案|解\s*析)\s*[:：]/,(_,k)=>k.replace(/\s/g,'')+'：').replace(/^([A-Z]|\d+)\s+([.．、)）])/,'$1$2'));
+          }
+          if(!regions.length)throw Error(label+' 未读出文字，请整份转录');
+          const png=await new Promise((resolve,reject)=>{
+            const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(Error('无法保留对照图'));reader.readAsDataURL(src.blob);
+          });
+          scanPages.push({page:i+1,regions,png});
+        }
+        const result=DocBank.parse(new TextEncoder().encode(lines.join('\n')),doc.file);
+        Object.assign(result,{pageStarts:starts,location:'本机 OCR',scanPages,archive:doc.archive});
+        result.rows.forEach((q,i)=>{
+          const page=starts.filter(n=>n<q.line).length;
+          q.pdfPosition='第 '+page+' 页 '+(q.line-starts[page-1])+' 行';
+          q.fromPage=i?page:1;
+          q.toPage=starts.filter(n=>n<(result.rows[i+1]?.line??Infinity)-1).length;
+          q.flags.unshift('请逐页核对漏字、公式、版面顺序、选项和答案');
+          if(scanPages.some(s=>s.page>=q.fromPage&&s.page<=q.toPage&&s.regions.some(r=>r.confidence<85)))
+            q.flags.push('所在页含低置信度行（⚠）');
+        });
+        if(new Blob([JSON.stringify(result)]).size>5*DocBank.MiB)throw Error('对照图过大，请拆分文件');
+        return result;
+      }
+      try{
+        timeout();
+        const result=await Promise.race([recognize(),abort]);
+        if(result&&dlg.open){finish();openDocumentReview(result);}
+      }catch(e){status.textContent=(e instanceof RangeError?'图片数据不完整':e.message)+' · 可手动转录';}
+      finally{
+        clearTimeout(timer);worker?.terminate();if(workerUrl)URL.revokeObjectURL(workerUrl);
+        locks.forEach(el=>el.inert=false);cancel.textContent='取消';cancel.onclick=leave;dlg.oncancel=escape;
+      }
+    }
+  }
+  function showScan(pre,doc,q,full){
+    for(const {page,regions,png} of doc.scanPages){
+      if(!full&&(page<q.fromPage||page>q.toPage))continue;
+      if(!/^data:image\/png;base64,[a-z0-9+/=]+$/i.test(png))continue;
+      const img=document.createElement('img');img.src=png;img.alt='第 '+page+' 页扫描图';
+      img.style.maxWidth='100%';img.style.display='block';
+      img.onclick=()=>img.style.maxWidth=img.style.maxWidth?'':'100%';
+      pre.append('\n第 '+page+' 页 · 点击原图缩放\n',img);
+      regions.forEach(({text,confidence,bbox:b},j)=>pre.append(
+        (confidence<85?'⚠ ':'')+(j+1)+' 行 · '+confidence+'% · ('+b.x0+','+b.y0+')–('+b.x1+','+b.y1+') '+text+'\n'));
+    }
+  }
+// [分片→shell_importer.js] 文档逐题校对、本机修订与原文回看，使用现有修订确认和事务｜只改分片；改完 npm run build:parts
+  const localDocument=Symbol('local-document'),privateJson=Symbol('private-json');
+  function chooseTextEncoding(bytes,name){
+    if(document.getElementById('doc-encoding'))throw Error('请先完成当前编码选择');
+    return new Promise(resolve=>{
+      const dlg=document.createElement('dialog');
+      dlg.className='revision-preview';dlg.id='doc-encoding';dlg.setAttribute('aria-labelledby','doc-encoding-title');
+      const header=document.createElement('header');
+      const title=document.createElement('h3');title.id='doc-encoding-title';title.textContent='选择文件编码';
+      const closeBtn=document.createElement('button');closeBtn.type='button';closeBtn.dataset.act='close';closeBtn.textContent='取消';
+      header.append(title,closeBtn);
+      const note=document.createElement('p');note.className='doc-encoding-note';
+      note.textContent='「'+name+'」不是有效 UTF-8，请显式选择 GBK 或 GB18030 并核对预览；确认后将保留原始字节与所选编码，取消不会写入。';
+      const fieldset=document.createElement('fieldset');fieldset.className='doc-encoding-choices';
+      const legend=document.createElement('legend');legend.textContent='文本编码';fieldset.append(legend);
+      const choices=[
+        ['gbk','GBK（简体中文双字节）'],
+        ['gb18030','GB18030（兼容 GBK 与四字节扩展汉字）']
+      ];
+      for(const [val,labelText] of choices){
+        const label=document.createElement('label');
+        const input=document.createElement('input');input.type='radio';input.name='doc-text-encoding';input.value=val;
+        const span=document.createElement('span');span.textContent=labelText;
+        label.append(input,span);fieldset.append(label);
+      }
+      const status=document.createElement('div');status.className='doc-status';status.setAttribute('role','status');
+      status.textContent='请先选择 GBK 或 GB18030 进行严格解码与预览';
+      const previewBox=document.createElement('section');previewBox.className='doc-encoding-preview';previewBox.hidden=true;
+      const itemsBox=document.createElement('div');itemsBox.className='doc-encoding-items';
+      const details=document.createElement('details');details.open=true;
+      const summary=document.createElement('summary');summary.textContent='解码原文预览';
+      const pre=document.createElement('pre');details.append(summary,pre);
+      previewBox.append(itemsBox,details);
+      const footer=document.createElement('footer');
+      const cancelBtn=document.createElement('button');cancelBtn.type='button';cancelBtn.dataset.act='cancel';cancelBtn.textContent='取消';
+      const confirmBtn=document.createElement('button');confirmBtn.type='button';confirmBtn.className='primary-btn';
+      confirmBtn.dataset.act='confirm';confirmBtn.disabled=true;confirmBtn.textContent='使用所选编码进入校对';
+      footer.append(cancelBtn,confirmBtn);
+      dlg.append(header,note,fieldset,status,previewBox,footer);
+      let selected='',valid=false,settled=false;
+      const done=result=>{
+        if(settled)return;
+        settled=true;
+        unregister?.();
+        if(dlg.open)dlg.close();
+        dlg.remove();
+        resolve(result);
+      };
+      const cancel=()=>done(null);
+      const unregister=window.OverlayStack?.register?.({id:'doc-encoding',z:3600,isOpen:()=>dlg.open,close:()=>{cancel();return !dlg.open;}});
+      dlg.oncancel=e=>{e.preventDefault();cancel();};
+      dlg.onclose=()=>{if(!settled)done(null);};
+      closeBtn.onclick=cancel;cancelBtn.onclick=cancel;
+      confirmBtn.onclick=()=>{if(selected&&valid)done(selected);};
+      function addLine(parent,tag,text,cls){
+        const node=document.createElement(tag);if(cls)node.className=cls;node.textContent=text;parent.append(node);return node;
+      }
+      function updatePreview(chosen){
+        selected=chosen;valid=false;confirmBtn.disabled=true;
+        itemsBox.replaceChildren();pre.textContent='';
+        try{
+          const res=DocBank.previewEncoding(bytes,name,chosen);
+          valid=true;confirmBtn.disabled=false;
+          status.classList.remove('doc-alert');
+          const countText=res.items.length?'预览前 '+res.items.length+' 题':'无预览题';
+          status.textContent=res.encoding.toUpperCase()+' 严格解码成功 · '+countText+(res.truncated?'（仅展示开头样本）':'')+'，请核对是否无乱码';
+          for(const [idx,q] of res.items.entries()){
+            const card=document.createElement('div');card.className='doc-encoding-item';
+            const unrecognized=q.flags?.includes('未识别题目边界，请手动整理')&&!q.stem;
+            const head=(q.number?'题号 '+q.number:'第 '+(idx+1)+' 项')+(q.chapter?' · '+q.chapter:'');
+            addLine(card,'strong',head);
+            if(unrecognized){
+              addLine(card,'p','未识别标准题干/答案边界，可在下一步校对中手动整理');
+            }else{
+              addLine(card,'p',q.stem||'（无题干）');
+              if(q.options.length){
+                const optText=q.options.map(o=>o.key+'. '+o.text).join('  ');
+                addLine(card,'p',optText,'doc-encoding-opts');
+              }
+              addLine(card,'p','答案：'+(q.answer||'（空）'));
+            }
+            itemsBox.append(card);
+          }
+          pre.textContent=res.excerpt;
+          previewBox.hidden=false;
+        }catch(e){
+          previewBox.hidden=true;
+          status.classList.add('doc-alert');
+          status.textContent=e?.message||'编码预览失败';
+        }
+      }
+      fieldset.addEventListener('change',e=>{
+        if(e.target?.name==='doc-text-encoding')updatePreview(e.target.value);
+      });
+      document.body.append(dlg);dlg.showModal();
+      title.tabIndex=-1;title.focus();
+    });
+  }
+  function openDocumentReview(doc,baseRevision,legacy){
+    if(document.getElementById('doc-review'))throw Error('请先完成当前校对');
+    const dlg=document.createElement('dialog');
+    dlg.className='revision-preview';dlg.id='doc-review';dlg.setAttribute('aria-labelledby','doc-title');
+    dlg.innerHTML='<header><h3 id="doc-title">题库校对</h3><button data-act="close">取消</button></header>'+
+      '<label>题库名称<input name="name" maxlength="100"></label>'+
+      '<nav><button data-act="prev" aria-label="上一题">‹</button><select aria-label="选择题目"></select><button data-act="next" aria-label="下一题">›</button><button data-act="add">新增题</button></nav>'+
+      '<section><details open><summary>原文</summary><pre></pre><button data-act="all">查看完整原文</button> <button data-act="download">保存原文件</button></details>'+
+      '<div class="doc-edit"></div></section>'+
+      '<div class="doc-status" role="status"></div><footer><button data-act="pending"></button><button class="primary-btn" data-act="save"></button></footer>';
+    const find=s=>dlg.querySelector(s),btn=a=>find('[data-act="'+a+'"]'),rows=doc.rows;
+    let index=0,busy=false,dirty=false,full=false,timer;
+    const editor=find('.doc-edit'),list=find('nav select'),status=find('[role=status]');
+    find('[name=name]').value=doc.name;
+    find('[name=name]').oninput=e=>{doc.name=e.target.value;dirty=true;};
+    btn('save').textContent=baseRevision?'预览更新':doc.snapshot?'保存私人副本':'确认导入';
+    if(doc.snapshot)find('h3').textContent=baseRevision?'编辑私人题库':'创建私人副本 · 原库与记录不变';
+    if(legacy)find('[name=name]').readOnly=true;
+    if(doc.transcription){btn('all').hidden=true;find('h3').textContent='手动转录 · 未识别文字';}
+    if(doc.archive)btn('download').title='原件未经净化，请仅用可信工具离线查看';
+    if(doc.snapshot)btn('download').textContent='保存库内快照';
+    function add(parent,tag,text){
+      const node=document.createElement(tag);node.textContent=text;parent.append(node);return node;
+    }
+    function action(parent,text,fn){
+      const b=add(parent,'button',text);b.onclick=fn;return b;
+    }
+    if(doc.transcription&&!baseRevision)offerScan(dlg,doc,()=>dirty,()=>{dlg.onclose=null;clearTimeout(timer);unregister?.();dlg.close();dlg.remove();});
+    const pageSize=64;
+    let results,count,kept,start=0;
+    function check(){
+      clearTimeout(timer);
+      if(!results){
+        results=DocBank.issues(rows);
+        count=results.filter(r=>r.blocked).length;
+        kept=rows.filter(r=>!r.removed).length;
+      }
+      const current=results[index],q=rows[index];
+      btn('pending').textContent=count?'待核 '+count+' 题':'已核对';
+      btn('pending').disabled=!count;
+      status.textContent=q.removed?'已移出 · 原文与历史保留':current.errors.join(' · ')||
+        (current.warnings.length&&!q.checked?current.warnings.join(' · '):'本机保存 · 保留 '+kept+' 题');
+      status.classList.toggle('doc-alert',current.blocked);
+      const verify=find('.doc-verify');
+      verify.hidden=!current.warnings.length||q.removed;
+      verify.querySelector('span').textContent='我已对照原文确认：'+current.warnings.join('、');
+      verify.querySelector('input').checked=q.checked;
+      for(let i=start;i<Math.min(rows.length,start+pageSize);i++){
+        const r=rows[i];
+        const text=(i+1)+(rows.length>pageSize?'':' / '+rows.length)+(r.removed?' · 已移出':results[i].blocked?' · 待核':'')+'　'+r.stem.slice(0,30);
+        const option=list.options[i-start];
+        if(option.text!==text)option.text=text;
+      }
+      return results;
+    }
+    // Keep long source text out of layout until its segment is requested.
+    const segments=add(find('details'),'select','');
+    let pageText;
+    function pagedSource(){
+      if(!doc.pageStarts)return doc.original;
+      if(pageText===undefined){
+        let page=0;
+        pageText=doc.original.split('\n').map((line,i)=>doc.pageStarts[page]===i?
+          '—— 第 '+(++page)+' 页 ——\n'+line:line).join('\n');
+      }
+      return pageText;
+    }
+    segments.setAttribute('aria-label','原文分段');
+    segments.hidden=true;
+    segments.onchange=()=>showSource();
+    function showSource(){
+      const q=rows[index];
+      find('summary').textContent=(doc.snapshot?'库内快照 · ':(doc.location||'原文')+' · ')+(q.officePosition||q.pdfPosition|| (doc.snapshot&&q.line?'第 '+q.line+' 题':q.line?'第 '+q.line+' 行':'手动新增'));
+      let source=full?pagedSource():q.source||'本题为手动新增。';
+      segments.hidden=!full||source.length<=32768;
+      if(!segments.hidden){
+        if(!segments.length){
+          let offset=0;
+          while(offset<source.length){
+            segments.add(new Option('原文第 '+(segments.length+1)+' 段',String(offset)));
+            offset+=32768;
+            if(/[\uDC00-\uDFFF]/.test(source[offset]||''))offset++;
+          }
+        }
+        source=source.slice(Number(segments.value),Number(segments.options[segments.selectedIndex+1]?.value??source.length));
+      }else segments.selectedIndex=0;
+      const pre=find('pre');pre.textContent=source;
+      if(doc.images?.length){
+        const text=pre.textContent;
+        pre.replaceChildren();
+        let start=0;
+        for(const m of text.matchAll(/【原图(\d+)】/g)){
+          const src=DocBank.imageSource(doc,m[1]);
+          if(!src)continue;
+          pre.append(text.slice(start,m.index+m[0].length));
+          const img=document.createElement('img');
+          img.alt=m[0];img.src=src;img.style.maxWidth='100%';img.style.display='block';
+          pre.append(img);start=m.index+m[0].length;
+        }
+        pre.append(text.slice(start));
+      }
+      if(doc.scanPages)showScan(pre,doc,q,full);
+      btn('all').textContent=full?'返回本题':doc.archive?'查看全部提取文字':'查看完整原文';
+      find('pre').scrollTop=0;
+    }
+    function render(){
+      clearTimeout(timer);full=false;showSource();
+      const q=rows[index];
+      btn('prev').disabled=index===0;btn('next').disabled=index===rows.length-1;
+      btn('add').disabled=rows.length>=DocBank.maxRows;
+      if(rows.length>pageSize)find('h3').textContent=(baseRevision?'校订':'校对')+' '+(index+1)+' / '+rows.length;
+      start=Math.floor(index/pageSize)*pageSize;
+      list.replaceChildren();
+      for(let i=start;i<Math.min(rows.length,start+pageSize);i++)list.add(new Option('',String(i)));
+      if(rows.length>pageSize){
+        const group=document.createElement('optgroup');group.label='跳到其他题段';
+        for(let i=0;i<rows.length;i+=pageSize)if(i!==start)
+          group.append(new Option('第 '+(i+1)+'–'+Math.min(i+pageSize,rows.length)+' 题',String(i)));
+        list.append(group);
+      }
+      list.selectedIndex=index-start;
+      editor.replaceChildren();
+      const fields=add(editor,'fieldset','');fields.disabled=q.removed;
+      function changed(){results=null;dirty=true;q.checked=false;clearTimeout(timer);timer=setTimeout(check,160);}
+      function field(parent,title,obj,key,lines=0){
+        const label=add(parent,'label',title);
+        const input=add(label,lines?'textarea':'input','');input.name=key;input.value=obj[key];
+        if(lines)input.rows=lines;
+        input.maxLength=key==='key'?1:16000;
+        input.oninput=()=>{obj[key]=input.value;changed();};
+        return input;
+      }
+      const meta=add(fields,'div','');meta.className='doc-meta';
+      field(meta,'章节',q,'chapter');field(meta,'题号',q,'number');
+      const type=add(add(meta,'label','题型'),'select','');type.name='type';
+      for(const [k,t] of [['','待确认'],['single','单选'],['multiple','多选'],['judge','判断']])type.add(new Option(t,k));
+      if(![...type.options].some(o=>o.value===q.type))type.add(new Option(q.type,q.type));
+      type.value=q.type;type.onchange=()=>{q.type=type.value;changed();};
+      field(fields,'题干',q,'stem',3);
+      const opts=add(fields,'div','');
+      function drawOptions(){
+        opts.replaceChildren();
+        q.options.forEach((o,i)=>{
+          const line=add(opts,'div','');line.className='doc-choice';
+          field(line,'键',o,'key');field(line,'选项 '+(i+1),o,'text',1);
+          action(line,'−',()=>{q.options.splice(i,1);changed();drawOptions();}).setAttribute('aria-label','删除选项 '+(i+1));
+        });
+      }
+      drawOptions();
+      action(fields,'添加选项',()=>{
+        const key=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find(k=>!q.options.some(o=>o.key===k));
+        if(!key||q.options.length>=26)return;
+        q.options.push({key,text:''});changed();drawOptions();opts.lastChild.querySelector('textarea').focus();
+      });
+      field(fields,'答案（按原文填写字母，多选可用 A,C）',q,'answer');
+      field(fields,'解析（选填）',q,'analysis',2).placeholder='未提供解析';
+      const verify=add(editor,'label','');verify.className='doc-verify';
+      const box=add(verify,'input','');box.type='checkbox';add(verify,'span','');
+      box.onchange=()=>{
+        q.checked=box.checked;dirty=true;
+        // Acknowledgement alone never changes duplicate groups or field errors.
+        if(results){
+          const row=results[index];
+          const blocked=!q.removed&&!!(row.errors.length||row.warnings.length&&!q.checked);
+          count+=Number(blocked)-Number(row.blocked);row.blocked=blocked;
+        }
+        check();
+      };
+      action(editor,q.removed?'恢复本题':'移出本题',()=>{results=null;q.removed=!q.removed;dirty=true;render();}).dataset.act='remove';
+      check();editor.scrollTop=0;find('section').scrollTop=0;
+    }
+    list.onchange=()=>{index=Number(list.value);render();};
+    btn('prev').onclick=()=>{index--;render();};
+    btn('next').onclick=()=>{index++;render();};
+    btn('all').onclick=()=>{full=!full;showSource();};
+    btn('download').onclick=()=>{
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([doc.archive?Uint8Array.from(atob(doc.archive),c=>c.charCodeAt(0)):doc.original],{type:'application/octet-stream'}));
+      a.download=doc.file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    };
+    btn('add').onclick=()=>{
+      const q=DocBank.blank();q.chapter=rows[index].chapter;q.options=[{key:'A',text:''},{key:'B',text:''}];
+      if(doc.scanPages)q.flags.push('已对照扫描原件手动转录');
+      if(doc.transcription){q.source=doc.original;q.flags.push('已对照原件手动转录');}
+      results=null;rows.push(q);index=rows.length-1;dirty=true;render();find('[name=stem]').focus();
+    };
+    btn('pending').onclick=()=>{
+      const checks=check();
+      for(let i=1;i<=rows.length;i++){
+        const n=(index+i)%rows.length;
+        if(checks[n].blocked){index=n;render();break;}
+      }
+    };
+    function leave(){
+      if(!busy&&(!dirty||window.confirm('放弃本次未保存的修改？原题库不变。')))dlg.close();
+    }
+    btn('close').onclick=leave;dlg.oncancel=e=>{e.preventDefault();leave();};
+    const unregister=window.OverlayStack?.register?.({id:'doc-review',z:3600,isOpen:()=>dlg.open,
+      close:()=>{
+        const revision=document.querySelector('dialog.revision-preview[open]:not(#doc-review)');
+        if(revision){revision.close('cancel');return false;}
+        leave();return !dlg.open;
+      }});
+    dlg.onclose=()=>{clearTimeout(timer);unregister?.();dlg.remove();};
+    btn('save').onclick=async()=>{
+      if(busy||_busy)return;
+      const pending=check().findIndex(r=>r.blocked);
+      if(pending>=0){index=pending;render();return;}
+      try{
+        busy=true;dlg.inert=true;status.textContent='正在核对题库版本…';
+        await new Promise(resolve=>setTimeout(resolve,32));
+        const payload=DocBank.pack(doc,baseRevision);
+        const bank=await importAndApply(new TextEncoder().encode(JSON.stringify(payload)),doc.file,null,
+          {useWorker:false,[localDocument]:doc,[privateJson]:legacy});
+        if(!bank)throw _lastImportError||Error('导入未完成，请重试');
+        dlg.close();
+      }catch(e){status.textContent=e.message;status.classList.add('doc-alert');}
+      finally{busy=false;dlg.inert=false;}
+    };
+    document.body.append(dlg);render();dlg.showModal();
+    if(!doc.transcription&&window.matchMedia?.('(max-width: 680px)')?.matches)find('details').open=false;
+    find('h3').tabIndex=-1;find('h3').focus();
+  }
+
+  async function editLocalDocument(){
+    const banks=_app.banks.filter(b=>b.questionCount||b.questions?.length);
+    if(!banks.length){_app.showToast('请先从题库大厅导入文档或表格');return;}
+    async function edit(b){
+      try{
+        const bank=await loadBankById(b.id)||b;
+        if(bank===b&&bank.documentDraft)throw Error('无法读取本机原文，请重新加载题库');
+        const legacy=bank.localJson&&!bank.stableBankId?{id:bank.id,at:bank.importedAt}:null;
+        if(bank.documentDraft?.version===1){
+          openDocumentReview(bank.documentDraft,revisionKey(bank),legacy);return;
+        }
+        // Only the file picker can mark a plain, unversioned JSON file as private.
+        // Older imports have no reliable origin. Fork them with an independent bank ID.
+        if(!bank.questions?.length||bank.questions.length>500)throw Error('仅支持 1–500 题的小型题库');
+        const original=JSON.stringify(bank.questions,null,2);
+        if(new Blob([original]).size>DocBank.MiB)throw Error('库内快照超过 1 MiB，无法安全编辑');
+        const plain=value=>{
+          const text=String(value??'').replace(/<\/p>\s*<p>/gi,'\n').replace(/<br\s*\/?>/gi,'\n').replace(/<\/?p>/gi,'');
+          if(/<\/?[a-z][^>]*>/i.test(text))throw Error('含图片、公式标签或富文本，暂不转换，以免丢失内容');
+          return decodeBankHtmlEntities(text);
+        };
+        const rows=bank.questions.map((q,i)=>{
+          if(!['single','multiple','judge'].includes(q.type)||q.sectionId||q.deepAnalysis||q.translation||q.vocabList||q.optionTranslations||q.twin_id||q.meta?.reviewStatus==='pending')
+            throw Error('包含小节、扩展字段、待核或非选择判断题，暂不支持无损编辑');
+          return {...DocBank.blank(JSON.stringify(q,null,2),i+1),id:String(q.id),chapter:q.chapterTitle||'',
+            chapterId:q.chapterId,initialChapter:q.chapterTitle||'',number:String(q.bianhao??''),type:q.type,
+            stem:plain(q.question),analysis:plain(q.analysis),answer:Array.isArray(q.answer)?q.answer.join(','):String(q.answer??''),
+            options:q.options.map(o=>({key:o.key,text:plain(o.text)}))};
+        });
+        const doc={version:1,stableBankId:DocBank.blank().id,snapshot:true,name:legacy?bank.name:bank.name+' · 私人副本',
+          file:'题库快照.json',original,rows};
+        openDocumentReview(doc,legacy?revisionKey(bank):undefined,legacy);
+      }catch(e){_app.showToast(e.message);}
+    }
+    if(banks.length===1)return edit(banks[0]);
+    const chooser=document.createElement('dialog');chooser.id='doc-chooser';chooser.className='revision-preview';
+    const title=document.createElement('h3');title.textContent='选择本机题库';chooser.append(title);
+    for(const b of [...banks,null]){
+      const button=document.createElement('button');button.textContent=b?b.name+(b.localJson||b.documentDraft||b.editableDocument?' · 编辑':' · 另存私人副本'):'取消';
+      button.onclick=()=>{chooser.close();if(b)edit(b);};chooser.append(button);
+    }
+    const unregister=window.OverlayStack?.register?.({id:'doc-chooser',z:3600,isOpen:()=>chooser.open,close:()=>{chooser.close();return true;}});
+    chooser.onclose=()=>{unregister?.();chooser.remove();};document.body.append(chooser);chooser.showModal();
+  }
+
 // [分片→shell_importer.js] 导入界面接线：文件选择与拖入、通知、空状态、启动兜底｜只改分片；改完 npm run build:parts
   // ================= UI 接线 =================
   let _app = null;
@@ -4333,16 +6007,83 @@ window.ShellImporter = (function () {
     }
   }
 
+  async function readLocalDocument(file){
+    const image=/\.(png|jpe?g|webp|tiff?)$/i.test(file.name);
+    const max=image?1:4;
+    if(file.size>max*DocBank.MiB)throw Error('文档上限 '+max+' MiB，请拆分后导入');
+    const data=new Uint8Array(await file.arrayBuffer());
+    if(image)return transcriptionDraft(data,file.name);
+    if(/\.pdf$/i.test(file.name))return pdfDocument(data,file.name);
+    async function parseWithProgress(run){
+      const dlg=document.createElement('dialog');
+      dlg.className='revision-preview';dlg.id='doc-reading';
+      dlg.innerHTML='<header><h3 role="status">正在读取本机文档…</h3><button>取消</button></header>';
+      document.body.append(dlg);
+      let cancelled=false,last=0;
+      dlg.oncancel=dlg.querySelector('button').onclick=e=>{e.preventDefault();cancelled=true;};
+      async function pause(message,force=false){
+        if(!force&&performance.now()-last<16)return;
+        dlg.querySelector('h3').textContent=message;
+        await new Promise(resolve=>setTimeout(resolve,12));
+        if(cancelled)throw Error('已取消，未保存任何题目。可重新选择原文件');
+        last=performance.now();
+      }
+      try{
+        dlg.showModal();
+        await pause('正在读取本机文档…',true);
+        const draft=await run(pause);
+        await pause('校验 '+draft.rows.length+' 题…',true);
+        return draft;
+      }finally{dlg.remove();}
+    }
+    let draft;
+    if(/\.(docx|xlsx|odt|ods|pptx)$/i.test(file.name)){
+      draft=await parseWithProgress(pause=>officeDocument(data,file.name,pause));
+    }else if(/\.(html?|rtf|aiken)$/i.test(file.name)){
+      draft=await parseWithProgress(pause=>richDocument(data,file.name,pause));
+    }else{
+      try{
+        draft=await parseWithProgress(pause=>DocBank.parseAsync(data,file.name,pause));
+      }catch(e){
+        if(e?.code!=='TEXT_ENCODING_REQUIRED')throw e;
+        const encoding=await chooseTextEncoding(data,file.name);
+        if(!encoding)return null;
+        draft=await parseWithProgress(pause=>DocBank.parseAsync(data,file.name,pause,{encoding}));
+      }
+    }
+    if(new Blob([JSON.stringify(draft)]).size>DocBank.draftLimit)throw Error('校对文档超过 12 MiB，请拆分');
+    return draft;
+  }
+  let readingDocument=false;
   async function handleFile(file) {
     if (!file) return;
+    if (/\.(txt|md|markdown|tsv|csv|docx|xlsx|odt|ods|pptx|html?|rtf|aiken|pdf|png|jpe?g|webp|tiff?)$/i.test(file.name)) {
+      if(readingDocument||document.getElementById('doc-review')||document.getElementById('doc-encoding'))return _app?.showToast?.('请先完成当前文档');
+      readingDocument=true;
+      try{
+        const draft=await readLocalDocument(file);
+        if(draft)openDocumentReview(draft);
+        else _app?.showToast?.('已取消，未写入任何题目');
+      }
+      catch(e){_app?.showToast?.(e.message);}
+      finally{readingDocument=false;}
+      return;
+    }
+    if(/\.bmp$/i.test(file.name)){
+      _app?.showToast?.('图片尚无本地 OCR，请先在本机转录为 TXT 后逐题校对');return;
+    }
+    if(/\.(doc|xls|ppt|wps|et|docm|xlsm|pptm|gift|xml)$/i.test(file.name)){
+      _app?.showToast?.('请在本机另存为无宏 DOCX、XLSX、文字 PDF 或 UTF-8 文本，再逐题核对');return;
+    }
     const buf = await file.arrayBuffer();
     const bytes = new Uint8Array(buf);
-    const res = await importAndApply(bytes, file.name, null, { transferable: true });
+    const localJson=/\.json$/i.test(file.name)&&/^\s*\{/.test(new TextDecoder().decode(bytes.subarray(0,128)));
+    const res = await importAndApply(bytes, file.name, null, { transferable: true,[privateJson]:localJson });
     // 仅当发生真正的 Worker 异常崩溃且缓冲区已脱管（非业务致命错误）时，重新读取 File 并纯主线程兜底完成
     if (!res && _lastImportError && _lastImportError._workerDetached && bytes.buffer && bytes.buffer.byteLength === 0) {
       try {
         const retryBuf = await file.arrayBuffer();
-        await importAndApply(new Uint8Array(retryBuf), file.name, null, { useWorker: false });
+        await importAndApply(new Uint8Array(retryBuf), file.name, null, { useWorker: false,[privateJson]:localJson });
       } catch (_) {}
     }
   }
@@ -4365,7 +6106,7 @@ window.ShellImporter = (function () {
     if (!bridge || typeof bridge.pendingImportInfo !== 'function') return;
     // 锁覆盖元信息读取。导入期间仅记录通知，不缓存可能已经被原生替换的文件。
     _viewImporting = true;
-    const attempted = new Set();
+    const attempted = new Set(), skipped = new Set();
     try {
       do {
         _viewPending = false;
@@ -4374,9 +6115,17 @@ window.ShellImporter = (function () {
         catch (_) { continue; }
         if (!Number.isSafeInteger(meta?.size) || meta.size <= 0) continue;
         const token = meta.token == null ? null : String(meta.token);
-        if (attempted.has(token)) continue;
+        if (attempted.has(token)) {
+          // 单个失败文件留待重试。若后面还有文件，只移除已报错的队首，避免阻塞。
+          if (meta.hasNext && token !== null && !skipped.has(token)) {
+            skipped.add(token);
+            await bridge.consumePendingImport(meta.token);
+            _viewPending = true;
+          }
+          continue;
+        }
         attempted.add(token);
-        await importViewFile(bridge, meta);
+        if (await importViewFile(bridge, meta) === "busy") break;
         // 原生槽可能在解析期间已更换而通知尚未到达。每次只接续不同的 token。
         if (token !== null) _viewPending = true;
       } while (_viewPending);
@@ -4394,7 +6143,7 @@ window.ShellImporter = (function () {
       }
       if (_busy) {
         if (_app && _app.showToast) _app.showToast('当前正在导入其他题库，请稍候重试打开文件');
-        return;
+        return 'busy';
       }
 
       const rawChunk = meta.chunk > 0 ? meta.chunk : 262143;
@@ -4515,6 +6264,7 @@ window.ShellImporter = (function () {
 
   function initUI(app) {
     _app = app;
+    document.getElementById('settings-edit-doc-bank')?.addEventListener('click',editLocalDocument);
     const input = document.getElementById('shell-bank-file-input');
     if (input) input.addEventListener('change', (e) => {
       const f = e.target.files && e.target.files[0];
@@ -5166,7 +6916,7 @@ window.ShellImporter = (function () {
         point:point?{time:point.time,bytes:size(point.rows)+size(point.meta)+images(point.images)+(point.rec.encBank?.byteLength||size(point.rec))}:null};
     },
     hasRecovery: async id=>!!(await dbGetFrom(IMG_STORE,restoreKey(id))),
-    readZip, normalizeBank, sanitizeBankHtml, importBytes, importBankDirect, importAndApply,
+    documentTools: DocBank, readZip, normalizeBank, sanitizeBankHtml, importBytes, importBankDirect, importAndApply,
     isBusy: () => _busy,
     get _busy() { return _busy; },
     getLastError: () => _lastImportError,

@@ -28,7 +28,7 @@ jobs:
         run: |
           mkdir -p _site/ai _site/sample
           cp index.html style.css ui_refine.css sw.js app.webmanifest manifest.json brand.config.json icon.png version.json .nojekyll _site/
-          cp activation.js app.js app_updater.js bank_cleaner.js bank_cloud.js dictionary.js fsrs_engine.js recite_plus.js security_crypto.js shell_bootstrap.js shell_importer.js ui_refine.js vocab_enrich.js vocab_plus.js _site/
+          cp activation.js app.js app_updater.js bank_cleaner.js bank_cloud.js dictionary.js fsrs_engine.js pdf_core.js pdf_maps.js pdf_reader.js pdf_worker.js recite_plus.js security_crypto.js shell_bootstrap.js shell_importer.js ui_refine.js vocab_enrich.js vocab_plus.js _site/
           cp -r ai/. _site/ai/
           cp sample/刷题壳演示题库.bank _site/sample/
 

@@ -1,4 +1,5 @@
 // [分片→app.js] 英语朗读语速档位读取与切换｜只改分片；改完 npm run build:app
+QuizFeatures.define(class SpeechRate {
   // ================= 🔊 英语发音 (原生 TTS / Web Speech API) =================
   // 双引擎朗读：优先安卓原生 TTS，浏览器降级 Web Speech API。
   // 具备播放状态跟踪（按钮可切换停止）、三档语速、语音列表预热、原生朗读结束回调与看门狗收尾。
@@ -54,4 +55,8 @@
     const rateLabel = document.getElementById('speech-rhythm-rate');
     if (rateLabel) rateLabel.textContent = this.speechRate + 'x';
   }
-
+}, {
+  inputs: 'speaking speakingKey speakingSource',
+  state: 'speechRate',
+  services: 'speakEnglish stopSpeaking'
+});

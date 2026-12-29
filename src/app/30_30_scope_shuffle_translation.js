@@ -1,4 +1,5 @@
 // [分片→app.js] Toast、确认框、当前范围题集、切库与重置、题目/选项乱序、题面显示视图｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ScopeShuffleTranslation {
   // 按场景自适应 Toast 默认停留时长（显式传入正数 duration 时严格尊重调用方）
   resolveToastDuration(message, duration, hasAction = false) {
     if (duration !== undefined && duration !== null && Number.isFinite(Number(duration)) && Number(duration) > 0) {
@@ -30,19 +31,26 @@
       else if(Array.isArray(container.children)){const i=container.children.indexOf(el);if(i>=0)container.children.splice(i,1);}
     };
     const sync=()=>{
-      const expanded=Boolean(this._toastExpanded);let y=0;
+      const expanded=Boolean(this._toastExpanded);let y=0,extent=0;
       this._toastStack.forEach((item,i)=>{
         item.el.dataset.stack=String(i);
-        item.el.style.setProperty('--toast-y',(expanded?y:i*12)+'px');
+        const offset=expanded?y:i*12;
+        item.el.style.setProperty('--toast-y',offset+'px');
         item.el.style.setProperty('--toast-scale',expanded?'1':String(1-i*.06));
         item.el.style.setProperty('--toast-opacity',expanded?'1':String(1-i*.16));
         item.el.style.setProperty('--toast-z',String(3-i));
-        y+=Math.max(56,(item.el.offsetHeight||48)+8);
+        const height=Math.max(48,item.el.offsetHeight||48);
+        extent=Math.max(extent,offset+height);
+        y+=height+8;
       });
       container.classList.toggle('show',this._toastStack.length>0);
       container.classList.remove('above-dock');
       container.classList.toggle('is-expanded',expanded);
-      container.style.setProperty('height',this._toastStack.length?(expanded?y:Math.max(48,this._toastStack[0].el.offsetHeight||48))+'px':'0px');
+      container.style.setProperty('height',extent+'px');
+      const visibleHeight=container.clientHeight||extent;
+      container.classList.toggle('is-scrollable',extent>visibleHeight);
+      // Keep the question below the entire stack, including wrapped messages.
+      document.body?.style?.setProperty?.('--question-toast-space',extent ? (visibleHeight+12)+'px' : '0px');
       if(!this._toastStack.length){this._syncToastLayout=null;this._toastExpanded=false;}
     };
     const remove=(item,immediate=false)=>{
@@ -642,4 +650,25 @@
       displayAnswer: mapKeysString(rawAns)
     };
   }
-
+}, {
+  published: '_syncToastLayout _confirmCallback _toastStack vocabQuiz vocabUndo',
+  inputs: '_practiceProgress _practiceTrail _roundPrefs _twinCache banks dom examSession userAnswersMap' + ' ' +
+    'userCausesMap userFsrsMap vocabSelected wrongCountsMap',
+  state: '_confirmCallback _confirmResolve _dailyStatsSource _practiceOptionOrderCache _searchIndex' + ' ' +
+    '_searchIndexBankId _stealthStreak _switchBankSeq _syncToastLayout _toastAction _toastExpanded' + ' ' +
+    '_toastStack _toastTimer _twinExpanded causeFilterMode currentBankId currentChapterId currentIndex' + ' ' +
+    'currentPlaylistId currentSectionId dailyStatsMap filterMode multiTempSelection optionShuffle' + ' ' +
+    'practiceShuffle revealedRecordsMap sessionRetriedMap sheetFilter showAllWrongRecords userVocabList' + ' ' +
+    'vocabQuiz vocabReciteQueue vocabTest vocabUndo wrongCountFilter',
+  elements: 'appToast confirmBtnCancel confirmBtnOk confirmIcon confirmMessage confirmModal confirmTitle' + ' ' +
+    'optionShuffleToggle practiceShuffleToggle sheetFilterPills',
+  services: '_clearBankSaveTimer activePracticeRound applyScopeAndRender bindToastItemInteractions' + ' ' +
+    'cancelPracticeAdvance clearAutoAdvanceTimers clearLearning clearPendingSaveTimers clearStealthState' + ' ' +
+    'closeBankDrawer emit endLessonSession endPracticeRound escapeHtml flushAllPendingSaves' + ' ' +
+    'flushLastState flushSaveBankAnswers flushSaveBankCauses flushSaveBankFsrs flushSaveBankNotes' + ' ' +
+    'flushSaveBankWrongCounts getBankFsrsMap getBankQuestionCount getBankShortName getCurrentBank' + ' ' +
+    'getCurrentBankAnswers getCurrentBankCauses getCurrentBankWrongCounts getPracticeProgress' + ' ' +
+    'getScopeBaseQuestions guardBulkReset loadUserVocab maybeWarmMarineDict renderBankDrawerContent' + ' ' +
+    'renderCurrentQuestion renderExamQuestion resetSheetSearch resolveCanonicalAnswerKeys' + ' ' +
+    'restorePracticeRange saveLastState stopSpeaking stripHtml uiMotionAllowed'
+});

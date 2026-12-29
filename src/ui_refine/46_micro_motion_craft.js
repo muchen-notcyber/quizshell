@@ -971,7 +971,7 @@
     }
     var masteryList = host.querySelector('.abyss-mastery-list');
     if (!masteryList || !masteryList.childElementCount || abyssRevealed.has('mastery')) return;
-    abyssRevealObserver ||= new IntersectionObserver(function (entries, observer) {
+    if (!abyssRevealObserver) abyssRevealObserver = new IntersectionObserver(function (entries, observer) {
       for (var entry of entries) {
         var target = entry.target;
         if (!entry.isIntersecting || !target.isConnected) continue;

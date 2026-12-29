@@ -36,7 +36,7 @@ test('练习工具、题头布局及设置字号切换', async (t) => {
     assert(!appJs.includes("<span>首字提示</span>"), '背题模式横幅中不得残留首字提示文案');
 
     // 手机端隐藏身临其境与错题卡导出按钮
-    assert(styleCss.includes('#toggle-immersive-btn,\n  #export-mistake-card-btn {\n    display: none !important;'), '手机端必须隐藏 toggle-immersive-btn 与 export-mistake-card-btn');
+    assert(/#toggle-immersive-btn,\s*#export-mistake-card-btn\s*\{\s*display:\s*none\s*!important/.test(styleCss), '手机端必须隐藏 toggle-immersive-btn 与 export-mistake-card-btn');
   });
 
   await t.test('3. 工具放在筛选胶囊右侧，题干上方移除做错次数', () => {

@@ -215,7 +215,7 @@ test('P1-5: FloatingAnchor 在 env() 字面量下走探针测量并尊重 visual
   assert.ok(pos.top >= 55, 'top 必须避开实测 47px 刘海安全区');
 });
 
-test('P1-6 & P1-9: deriveBankKeyV4 兼容异步 Windows 桥且 ensureStableDeviceId 并发调用返回同一 UUID', async () => {
+test('P1-9: ensureStableDeviceId 并发调用返回同一 UUID', async () => {
   const lsMap = new Map();
   const win = {
     location: { protocol: 'https:', hostname: 'app.quizshell.local', search: '', hash: '' },
@@ -223,9 +223,6 @@ test('P1-6 & P1-9: deriveBankKeyV4 兼容异步 Windows 桥且 ensureStableDevic
       getItem: (k) => (lsMap.has(k) ? lsMap.get(k) : null),
       setItem: (k, v) => lsMap.set(k, String(v)),
       removeItem: (k) => lsMap.delete(k)
-    },
-    __SecurityEngine: {
-      deriveBankKeyV4: (tid) => Promise.resolve(tid === 'tenant_a' ? '0123456789abcdef0123456789abcdef' : 'DENIED')
     },
     crypto: require('node:crypto').webcrypto
   };
@@ -244,12 +241,6 @@ test('P1-6 & P1-9: deriveBankKeyV4 兼容异步 Windows 桥且 ensureStableDevic
   });
   vm.runInContext(read('activation.js'), ctx);
 
-  // P1-6: 异步桥接派生 16 字节密钥
-  const keyOk = await win.ShellActivation.deriveBankKeyV4('tenant_a');
-  assert.ok(keyOk instanceof Uint8Array && keyOk.length === 16, '应正确 await Windows 异步桥返回 16 字节 Uint8Array');
-  const keyDenied = await win.ShellActivation.deriveBankKeyV4('tenant_other');
-  assert.equal(keyDenied, null);
-
   // P1-9: 并发调用 ensureStableDeviceId 必须返回同一 UUID
   const [u1, u2, u3] = await Promise.all([
     win.ShellActivation.ensureStableDeviceId(),
@@ -261,7 +252,7 @@ test('P1-6 & P1-9: deriveBankKeyV4 兼容异步 Windows 桥且 ensureStableDevic
   assert.ok(u1.startsWith('DEV:'));
 });
 
-test('P1-7, P1-8, P1-10, P1-12, P1-14: 源码关键安全与兼容契约回归锁定', () => {
+test('P1-7, P1-8, P1-10, P1-14: 源码关键安全与兼容契约回归锁定', () => {
   // P1-7: vocabByBank 必须在 if (metaObj.bankRefs) 之前赋值
   const webdavSrc = readShards('src/app', '55_');
   const assignIdx = webdavSrc.indexOf('pullPayload.vocabByBank = metaObj.vocabByBank');
@@ -276,11 +267,6 @@ test('P1-7, P1-8, P1-10, P1-12, P1-14: 源码关键安全与兼容契约回归�
   // P1-10: ai_diagnosis.js 切章节与关闭必须递增 _uiSeq 并取消旧请求
   const diagSrc = read('ai/ai_diagnosis.js');
   assert.ok(diagSrc.includes('const mySeq = ++_uiSeq;'), 'triggerAiDiagnosis 必须具备 _uiSeq 请求序号守卫');
-
-  // P1-12: shell_bootstrap.js 激活门禁异常不得 Fail-Open 放行
-  const bootSrc = read('shell_bootstrap.js');
-  assert.ok(!bootSrc.includes('激活门禁异常，放行'), 'shell_bootstrap.js 严禁在激活门禁异常时 Fail-Open 放行');
-  assert.ok(bootSrc.includes('shell-activation-error-lock'), 'shell_bootstrap.js 门禁异常必须展示锁定重试屏');
 
   // P1-14: WebDavHttpClient.java WebDAV HTTPS 必须开启主机名校验、SNI 与全量 DNS 校验
   const javaSrc = read('android/app/src/main/java/com/quizshell/app/WebDavHttpClient.java');

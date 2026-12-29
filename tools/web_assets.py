@@ -9,6 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PROTECTED = ('activation.js', 'security_crypto.js', 'brand.config.json')
 LAZY_PRECACHED = ('vocab_enrich.js',)
+# ES modules run only in the PDF worker. Never inline as classic page scripts.
+WORKER_MODULES = ('pdf_reader.js', 'pdf_core.js', 'pdf_worker.js', 'pdf_maps.js')
 
 
 def web_assets(root=ROOT):
@@ -23,7 +25,7 @@ def web_assets(root=ROOT):
     html = (root / 'index.html').read_text(encoding='utf8')
     scripts = re.findall(r'<script\b[^>]*\bsrc="([^"]+)"', html)
     styles = re.findall(r'<link rel="stylesheet" href="([^"]+)"', html)
-    expected = scripts + list(LAZY_PRECACHED) + styles + ['index.html', 'app.webmanifest', 'icon.png', 'brand.config.json']
+    expected = scripts + list(LAZY_PRECACHED) + list(WORKER_MODULES) + styles + ['index.html', 'app.webmanifest', 'icon.png', 'brand.config.json']
     if sorted(cached) != sorted(expected) or not set(PROTECTED).issubset(cached):
         raise ValueError(f'index.html and sw.js differ: {sorted(set(expected)^set(cached))} (check duplicates)')
     # The dictionary is bundled but cached on first use. Only PWA packages need sw.js.

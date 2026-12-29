@@ -11,21 +11,21 @@ test('电脑端布局、背题视图与字号设置', async (t) => {
   const html = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf8');
 
   await t.test('1. 宽屏答题未出解析左栏 78% 压倒性铺满，出解析保持 78% 稳定宽视野', () => {
-    assert(styleCss.includes('flex: 3.8 1 78% !important;\n    width: 78% !important;'), '未出解析时左栏占 78%');
-    assert(styleCss.includes('.question-card:has(.analysis-panel.show) .card-main-col {\n    flex: 3.8 1 78% !important;\n    width: 78% !important;'), '出解析时左栏稳定保持 78%');
+    assert(/flex:\s*3\.8 1 78%\s*!important;\s*width:\s*78%\s*!important/.test(styleCss), '未出解析时左栏占 78%');
+    assert(/\.question-card:has\(\.analysis-panel\.show\) \.card-main-col\s*\{\s*flex:\s*3\.8 1 78%\s*!important;\s*width:\s*78%\s*!important/.test(styleCss), '出解析时左栏稳定保持 78%');
   });
 
   await t.test('2. 宽屏布局仍有满幅和撑满视口的默认尺寸', () => {
-    assert(styleCss.includes('max-width: min(98vw, 2400px) !important;'), '容器最大宽放宽至 2400px');
-    assert(styleCss.includes('--practice-full-card-min-height: calc(100vh - 110px);'), '常规卡片最小高度撑满视口');
-    assert(styleCss.includes('min-height: var(--practice-full-card-min-height) !important;'), '样式可覆盖常规卡片最小高度');
+    assert(/max-width:\s*min\(98vw,\s*2400px\)\s*!important/.test(styleCss), '容器最大宽放宽至 2400px');
+    assert(/--practice-full-card-min-height:\s*calc\(100vh - 110px\)\s*[;}]/.test(styleCss), '常规卡片最小高度撑满视口');
+    assert(/min-height:\s*var\(--practice-full-card-min-height\)\s*!important/.test(styleCss), '样式可覆盖常规卡片最小高度');
   });
 
   await t.test('3. 身临其境模式将整个宽度交给答题区', () => {
-    assert.match(styleCss, /body\.is-immersive-mode \.card-main-col \{[^}]*width: 100% !important;/);
-    assert.match(styleCss, /body\.is-immersive-mode #practice-main \{[^}]*max-width: none !important;/);
-    assert.match(styleCss, /body\.is-immersive-mode \.card-side-col \{[^}]*display: none !important;/);
-    assert.match(styleCss, /body\.is-immersive-mode #card-container\.question-card \{[^}]*--practice-full-card-min-height: calc\(100dvh - var\(--dock-h\) - var\(--safe-top\) - var\(--safe-bottom\)\);/);
+    assert.match(styleCss, /body\.is-immersive-mode \.card-main-col\s*\{[^}]*width:\s*100%\s*!important/);
+    assert.match(styleCss, /body\.is-immersive-mode #practice-main\s*\{[^}]*max-width:\s*none\s*!important/);
+    assert.match(styleCss, /body\.is-immersive-mode \.card-side-col\s*\{[^}]*display:\s*none\s*!important/);
+    assert.match(styleCss, /body\.is-immersive-mode #card-container\.question-card\s*\{[^}]*--practice-full-card-min-height:\s*calc\(100dvh - var\(--dock-h\) - var\(--safe-top\) - var\(--safe-bottom\)\)/);
   });
 
   await t.test('4. 背题视图已移除 Zen 极简入口和样式', () => {

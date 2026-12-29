@@ -138,8 +138,8 @@ test('电脑端三模式布局与题目汉译第四个滑动变阻器专项测�
     assert(indexHtml.includes('id="font-slider-translation"'), '设置抽屉应包含第四个滑动变阻器 font-slider-translation');
     assert(indexHtml.includes('data-font-target="translation"'), '第四个滑块应绑定 translation 目标');
 
-    assert(styleCss.includes('--translation-font-scale: 1.15;'), 'CSS 根变量应声明 --translation-font-scale');
-    assert(styleCss.includes('var(--translation-font-scale, 1.15)'), '题目汉译样式应绑定 --translation-font-scale');
+    assert(/--translation-font-scale:\s*1\.15\s*[;}]/.test(styleCss), 'CSS 根变量应声明 --translation-font-scale');
+    assert(/var\(--translation-font-scale,\s*1\.15\)/.test(styleCss), '题目汉译样式应绑定 --translation-font-scale');
     assert(styleCss.includes('body[data-desktop-layout="full"]'), 'CSS 应包含专注纵向布局规则');
     assert(styleCss.includes('body[data-desktop-layout="split-analysis"]'), 'CSS 应包含左题选右解析布局规则');
     assert(styleCss.includes('body[data-desktop-layout="split-options"]'), 'CSS 应包含左题目右选解布局规则');

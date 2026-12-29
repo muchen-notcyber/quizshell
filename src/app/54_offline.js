@@ -1,4 +1,5 @@
 // [分片→app.js] 存储占用报告、离线题库分片下载、分段传输界面｜只改分片；改完 npm run build:app
+QuizFeatures.define(class Offline {
   spaceLabel(n) {
     if (!Number.isFinite(n)) return '未取得容量';
     return n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(2)+' MB';
@@ -159,4 +160,7 @@
       } catch(e) {status.textContent+=' · 已暂停 · '+e.message;}
     });
   }
-
+}, {
+  inputs: '_tool banks',
+  services: '_webdavFastHash lookupMarineDict recoveryPanel recoveryStore renderStorageVisual showConfirm'
+});

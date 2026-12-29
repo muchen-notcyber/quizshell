@@ -1,4 +1,5 @@
 // [分片→app.js] 事件绑定：重置弹窗与各类浮层遮罩、生词本界面｜只改分片；改完 npm run build:app
+QuizFeatures.define(class BindOverlayVocabEvents {
   bindResetAndOverlayEvents() {
     // 9. 重置弹窗 (唯一入口在设置中心；仅清除类动作)
     this.dom.resetModalCancel.addEventListener('click', () => this.closeResetModal());
@@ -310,3 +311,24 @@
       });
     }
   }
+}, {
+  published: 'onboardingPage',
+  inputs: '_confirmCallback dom vocabSelected',
+  state: 'addWordLookupTimer onboardingPage vocabFilter vocabSort vocabTagFilter',
+  elements: 'addCustomVocabBtn addWordDialog cancelAddWordBtn closeVocabModalBtn confirmAddWordBtn' + ' ' +
+    'confirmBtnCancel confirmBtnOk confirmModal drawerStatsCard drawerVocabBtn drawerVocabCard' + ' ' +
+    'examStemTransBox examStemTransHideBtn filterVocabBtn inputMeaning inputWord noticeConfirmBtn' + ' ' +
+    'noticeExitBtn onboardingDoneBtn onboardingTrack resetModal resetModalCancel resetOptAll resetOptBank' + ' ' +
+    'resetOptClearWrong resetOptScope resetOptSingle statsCloseBtn statsScreen stemTransHideBtn' + ' ' +
+    'toggleReciteOptTransBtn toggleStemTransBtn vocabModalOverlay vocabSearchInput vocabSortSelect' + ' ' +
+    'vocabTabCardBtn vocabTabListBtn vocabTabTestBtn vocabTagCancelBtn vocabTagChipRow vocabTagConfirmBtn' + ' ' +
+    'vocabTagDialog vocabTagInput vocabTagList vocabViewList',
+  services: 'adjustDailyGoal applyVocabTagPicker autoFillWordMeaning batchMarkVocabMastered batchRemoveVocab' + ' ' +
+    'closeAddWordDialog closeBankDrawer closeConfirmModal closeResetModal closeStatsScreen' + ' ' +
+    'closeVocabModal closeVocabTagPicker dismissNoticeScreen exitApp finishOnboarding maybeShowOnboarding' + ' ' +
+    'openAddWordDialog openExamSetup openStatsScreen openVocabModal openVocabTagPicker' + ' ' +
+    'redoCurrentQuestion renderVocabListView resetAllBanks resetCurrentBank' + ' ' +
+    'resetCurrentBankWrongQuestions resetCurrentScope setExamPlanDate showToast speakSelectedVocab' + ' ' +
+    'submitAddCustomWord switchVocabTab toggleEnglishTranslation toggleReciteOptionTrans' + ' ' +
+    'toggleVocabSelectMode updateOnboardingUI'
+});

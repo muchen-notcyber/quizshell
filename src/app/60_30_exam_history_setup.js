@@ -1,4 +1,5 @@
 // [分片→app.js] 模考记录列表与回看、组卷设置页签、章节选择器｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ExamHistorySetup {
   /**
    * 渲染当前题库的模考记录列表、统计汇总与跨卷错题一键回顾入口。
    */
@@ -498,4 +499,16 @@
     this.saveExamChapterSelection();
     this.renderExamChapterPicker();
   }
-
+}, {
+  published: 'examSelectedChapters',
+  inputs: 'currentBankId dom examConfig examHistoryFilter',
+  state: '_examSetupOrigin examSelectedChapters examSession',
+  elements: 'examAutoNext examChapterList examChapterPicker examChapterSummary examCountChips examDurationChips' + ' ' +
+    'examHistoryCountBadge examHistoryFilters examHistoryList examHistorySummary examInstantFeedback' + ' ' +
+    'examScopeChips examSetupModal',
+  services: 'cleanPaper clearAutoAdvanceTimers endLessonSession enterExamReview escapeHtml exitExam' + ' ' +
+    'formatExamClock formatExamTimestamp getBankShortName getCurrentBank getExamHistory' + ' ' +
+    'isExamAnswerCorrect markLocalRemovals openExamSetup previewPaper renderExamResult restorePaperOrder' + ' ' +
+    'revisedExamScore runHook saveExamChapterSelection saveExamHistory showConfirm showToast' + ' ' +
+    'stopExamTimer stopSpeaking updateExamLastResultLine'
+});

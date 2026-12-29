@@ -6,9 +6,9 @@
   <meta name="theme-color" content="#f4f8fd">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="QuizShell 刷题壳">
+  <meta name="apple-mobile-web-app-title" content="刷题壳">
   <meta name="format-detection" content="telephone=no">
-  <title>QuizShell 刷题壳</title>
+  <title>刷题壳</title>
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="manifest" href="app.webmanifest">
@@ -17,6 +17,24 @@
   <link rel="stylesheet" href="ui_refine.css">
   <script>
     window._splashStartTime = Date.now();
+    // Android 11 随系统提供的旧 WebView 缺少以下接口。仅补充缺失的非枚举方法。
+    (function () {
+      function provide(target, key, value) {
+        if (!target[key]) Object.defineProperty(target, key, { value, writable: true, configurable: true });
+      }
+      provide(Element.prototype, 'replaceChildren', function (...nodes) {
+        const fragment = document.createDocumentFragment();
+        fragment.append(...nodes);
+        this.textContent = '';
+        this.appendChild(fragment);
+      });
+      provide(Array.prototype, 'at', function (index) {
+        const offset = Math.trunc(+index) || 0;
+        const pos = offset < 0 ? this.length + offset : offset;
+        return pos >= 0 && pos < this.length ? this[pos] : undefined;
+      });
+      provide(Object, 'hasOwn', (obj, key) => Object.prototype.hasOwnProperty.call(obj, key));
+    })();
     try { document.documentElement.dataset.uiEdition=localStorage.getItem('quiz_ui_edition_v4')==='classic'?'classic':'spatial'; } catch (_) { document.documentElement.dataset.uiEdition='spatial'; }
     try { var _sk=localStorage.getItem('quiz_ui_skin_v5'); document.documentElement.dataset.uiSkin=(_sk==='linear'||_sk==='porcelain')?_sk:'liquid'; } catch (_) { document.documentElement.dataset.uiSkin='liquid'; }
     try {
@@ -138,11 +156,11 @@
       <div class="splash-logo-container">
         <span class="v4-splash-arc" aria-hidden="true"></span>
         <div class="splash-logo-shadow"></div>
-        <img src="icon.png" class="splash-logo-img" alt="QuizShell 刷题壳">
+        <img src="icon.png" class="splash-logo-img" alt="刷题壳">
       </div>
       <div class="splash-text-container">
-        <h1 class="splash-app-title">QuizShell 刷题壳</h1>
-        <div class="splash-app-subtitle">通用离线刷题引擎 · 数据保存在本机</div>
+        <h1 class="splash-app-title">刷题壳</h1>
+        <div class="splash-app-subtitle">轮机工程 · 离线刷题备考</div>
       </div>
       <div class="splash-loader-bar">
         <div class="splash-loader-progress"></div>
@@ -160,9 +178,9 @@
     <div class="notice-wrapper">
       <div class="notice-header">
         <div class="notice-logo-wrap">
-          <img src="icon.png" class="notice-logo-img" alt="QuizShell 刷题壳">
+          <img src="icon.png" class="notice-logo-img" alt="刷题壳">
         </div>
-        <h2 class="notice-app-title">QuizShell 刷题壳</h2>
+        <h2 class="notice-app-title">刷题壳</h2>
         <div class="notice-badge">使用须知与免责声明</div>
       </div>
 
@@ -202,9 +220,9 @@
         <div class="notice-quick-guide" aria-label="三步快速上手">
           <div class="notice-guide-title">快速上手</div>
           <div class="notice-guide-steps">
-            <div class="notice-guide-step"><span>1</span>点左上角「主页 / 题库」选择题库与章节范围</div>
-            <div class="notice-guide-step"><span>2</span>刷题即时出解析，点「背题」直接展开答案，电脑端 <b>Ctrl+K</b> 全局搜题</div>
-            <div class="notice-guide-step"><span>3</span>「主页」看进度与模考，「数据」管理学习记录与导出/WebDAV 同步备份，右上角「设置」调偏好</div>
+            <div class="notice-guide-step"><span>1</span><div class="notice-guide-text">点左上角「主页 / 题库」选择题库与章节范围</div></div>
+            <div class="notice-guide-step"><span>2</span><div class="notice-guide-text">刷题即时出解析，点「背题」直接展开答案，电脑端 <b>Ctrl+K</b> 全局搜题</div></div>
+            <div class="notice-guide-step"><span>3</span><div class="notice-guide-text">「主页」看进度与模考，「数据」管理学习记录与导出/WebDAV 同步备份，右上角「设置」调偏好</div></div>
           </div>
         </div>
 
@@ -236,7 +254,7 @@
     <div class="onboarding-ambient-glow"></div>
     <div class="onboarding-wrapper">
       <div class="onboarding-header">
-        <img src="icon.png" class="onboarding-logo" alt="QuizShell 刷题壳">
+        <img src="icon.png" class="onboarding-logo" alt="刷题壳">
         <h2 class="onboarding-title">三步上手，开始高效刷题</h2>
         <p class="onboarding-subtitle">全程离线可用 · 数据保存在本机</p>
       </div>
@@ -953,7 +971,15 @@
                 <svg class="ic" aria-hidden="true"><use href="#i-upload"></use></svg>
                 <span class="settings-action-main">
                   <span class="settings-action-title">本地导入题库包</span>
-                  <span class="settings-action-desc">支持 .bank / .zip / .json，自动识别章节与配图</span>
+                  <span class="settings-action-desc">题库包、JSON、TXT、Markdown、CSV、TSV、DOCX、XLSX、HTML/HTM、RTF、ODT、ODS、PPTX、Aiken、PDF 和图片（扫描件可选本机 OCR，需校对）</span>
+                </span>
+                <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+              </button>
+              <button id="settings-edit-doc-bank" class="settings-action-item" type="button">
+                <svg class="ic" aria-hidden="true"><use href="#i-pen"></use></svg>
+                <span class="settings-action-main">
+                  <span class="settings-action-title">编辑本机题库</span>
+                  <span class="settings-action-desc">对照原文修订私人题库，其他来源另存副本</span>
                 </span>
                 <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
               </button>
@@ -1203,8 +1229,8 @@
               <button id="settings-act-lan-sync" class="settings-action-item" type="button">
                 <svg class="ic" aria-hidden="true"><use href="#i-rotate"></use></svg>
                 <span class="settings-action-main">
-                  <span class="settings-action-title">热点 / 局域网双机同步</span>
-                  <span class="settings-action-desc">手机开热点或连同一 Wi-Fi，免流量双向智能融合</span>
+                  <span class="settings-action-title">账号同步与局域网互传</span>
+                  <span class="settings-action-desc">邮箱登录同步学习记录，或通过热点和 Wi-Fi 互传</span>
                 </span>
                 <svg class="ic settings-action-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
               </button>
@@ -1534,11 +1560,11 @@
   </div>
 
   <!-- ================= 多端同步与备份中心弹窗 ================= -->
-  <div id="lan-sync-modal" class="modal-overlay fullpage-modal">
+  <div id="lan-sync-modal" class="modal-overlay fullpage-modal" role="dialog" aria-modal="true" aria-labelledby="qs-sync-title">
     <div class="modal-dialog backup-dialog">
       <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
         <div>
-          <h3 style="margin:0;">多端同步与备份中心</h3>
+          <h3 id="qs-sync-title" style="margin:0;">多端同步与备份中心</h3>
           <p style="margin:2px 0 0;">选择最适合当前场景的同步方式，清晰标明同步范围</p>
         </div>
         <button id="lan-sync-top-close" class="close-btn" type="button" title="关闭" aria-label="关闭">
@@ -1547,6 +1573,49 @@
       </div>
 
       <div class="lan-sync-full-body">
+        <details class="qs-account" id="qs-account">
+          <summary aria-label="账号登录与学习记录同步">
+            <img src="icon.png" width="40" height="40" alt="" class="qs-account-mark">
+            <span><strong data-account-brand>刷题壳</strong><small>账号与学习记录</small></span>
+            <svg class="ic qs-account-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+          </summary>
+          <div class="qs-account-layout">
+            <section class="qs-account-story" aria-labelledby="qs-account-heading">
+              <h2 id="qs-account-heading">学习记录，<br>随你同行。</h2>
+              <p data-account-intro>答题、笔记与生词，跨设备自动接续。</p>
+            </section>
+            <section class="qs-account-panel" aria-labelledby="qs-account-form-title">
+              <header><h3 id="qs-account-form-title" data-account-title>欢迎回来</h3><p data-account-description>登录账号，继续你的学习。</p></header>
+              <p id="qs-account-status" class="qs-account-status" role="status" aria-live="polite" aria-atomic="true"></p>
+              <form data-account-credentials aria-labelledby="qs-account-form-title">
+                <label class="qs-account-field" for="qs-account-email">邮箱地址
+                  <input id="qs-account-email" name="email" type="email" required placeholder="you@example.com" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="qs-account-status">
+                </label>
+                <label class="qs-account-field" for="qs-account-password">密码 <small>至少 8 位</small>
+                  <input id="qs-account-password" name="password" type="password" required minlength="8" placeholder="输入你的密码" autocomplete="current-password" aria-describedby="qs-account-status">
+                </label>
+                <button class="qs-account-submit" type="submit" value="password">密码登录 <svg class="ic" aria-hidden="true"><use href="#i-chevron-right"></use></svg></button>
+                <button class="qs-account-alternative" type="submit" value="otp" formnovalidate>使用邮箱验证码登录</button>
+                <p class="qs-account-signup">还没有账号？<button class="qs-account-link" type="submit" value="signup">创建账号</button></p>
+              </form>
+              <form data-account-code aria-labelledby="qs-account-form-title" hidden>
+                <p data-account-recipient></p>
+                <label class="qs-account-field" for="qs-account-token">邮箱验证码
+                  <input id="qs-account-token" name="token" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="输入 6 位验证码" autocomplete="one-time-code" aria-describedby="qs-account-status">
+                </label>
+                <button class="qs-account-submit" type="submit">验证并登录</button>
+                <nav class="qs-account-code-actions" aria-label="验证码操作"><button class="qs-account-link" type="button" data-account-resend>重发验证码</button><button class="qs-account-link" type="button" data-account-back>返回密码登录</button></nav>
+              </form>
+              <div class="qs-account-session" data-account-session hidden>
+                <p class="qs-account-identity"></p>
+                <button class="qs-account-submit" type="button">立即同步</button><button class="qs-account-alternative" type="button">退出账号</button>
+                <label class="qs-account-auto"><input type="checkbox" data-account-auto> 记住此账号，下次打开时继续同步</label>
+              </div>
+              <footer class="qs-account-footer"><span><svg class="ic" aria-hidden="true"><use href="#i-cloud"></use></svg> 学习记录自动同步</span><button class="qs-account-link" type="button" data-account-more>其他同步方式 <span aria-hidden="true">↗</span></button></footer>
+            </section>
+              <p class="qs-account-guidance">各设备需导入相同题库。退出后，本机记录仍保留；共用电脑请使用独立浏览器配置。</p>
+          </div>
+        </details>
         <!-- 三卡片同步总览入口 -->
         <div class="sync-center-cards" role="group" aria-label="同步方式快捷入口">
           <button id="sync-card-lan" class="sync-center-card is-active" type="button">
@@ -1939,13 +2008,13 @@
     <div id="pinned-image-resize-handle" class="pinned-image-resize-handle" title="上下拖动调节附图高度"></div>
   </div>
 
-  <!-- ================= 英语生词本 ================= -->
+  <!-- ================= 轮机英语生词本 ================= -->
   <div id="vocab-modal-overlay" class="vocab-modal-overlay">
     <div class="vocab-modal-window">
       <div class="vocab-modal-header">
         <div class="vocab-modal-title">
           <svg class="ic" aria-hidden="true"><use href="#i-book-open"></use></svg>
-          <span>英语生词本</span>
+          <span>轮机英语生词本</span>
           <span id="vocab-total-pill" class="vocab-total-pill">0 词</span>
         </div>
         <div class="vocab-header-actions">
@@ -2517,6 +2586,8 @@
     <footer class="ai-ask-footer" id="ai-ask-footer">
       <div class="ai-composer-suggestions" aria-label="快捷追问">
         <button type="button" class="ai-chip ai-chip-btn" data-ai-followup="我还是没懂，请用更直白的话解释关键原理，不要重复上一段讲解">没看懂，换个说法</button>
+        <button type="button" class="ai-chip ai-chip-btn" data-ai-followup="请把其余错误选项逐个讲清楚：每个错在哪里、原本对应什么概念，不要只复述正确答案">逐项对比其他选项</button>
+        <button type="button" class="ai-chip ai-chip-btn" data-ai-followup="请把这道题涉及的原理、公式含义和通用解题步骤拆开讲明白，用标准数学公式写出每一步">拆解公式原理与步骤</button>
         <button type="button" class="ai-chip ai-chip-btn" data-ai-followup="请把这道题的判断过程一步一步拆开，说明每一步为什么这样判断">一步步讲</button>
         <button type="button" class="ai-chip ai-chip-btn" data-ai-followup="举一个贴合本题场景的具体例子，帮我理解这个考点">举个例子</button>
       </div>

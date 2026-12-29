@@ -329,20 +329,20 @@
   async function loadAndApplyBrandConfig() {
     var defaults = {
       appName: '刷题壳',
-      appFullTitle: 'QuizShell 刷题壳',
+      appFullTitle: '刷题壳',
       tabletAppName: '刷题壳平板版',
-      desktopTitle: 'QuizShell · 桌面版',
+      desktopTitle: '刷题壳',
       packageName: 'com.quizshell.app',
       tabletPackageName: 'com.quizshell.tablet',
       tenantId: '',
       legacyShuiyiPurge: false,
-      backupFilePrefix: 'QuizShell-学习记录',
+      backupFilePrefix: '刷题壳-学习记录',
       cloudManifestUrl: '',
-      aiRolePrompt: '专业考试辅导与刷题助教',
+      aiRolePrompt: '通用考试辅导与刷题助教',
       theme: { primary: '', accent: '' }
     };
     var cfg = Object.assign({}, defaults, (typeof window.__BRAND_CONFIG__ === 'object' && window.__BRAND_CONFIG__) ? window.__BRAND_CONFIG__ : {});
-    if (typeof fetch === 'function') {
+    if (typeof fetch === 'function' && !(window.location?.protocol === 'file:' && window.__BRAND_CONFIG__)) {
       try {
         var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
         var tId = ctl ? setTimeout(function () { try { ctl.abort(); } catch (_) {} }, 1200) : null;
@@ -387,40 +387,6 @@
 
   var brandCfg = await withTimeout(loadAndApplyBrandConfig(), 1500, { legacyShuiyiPurge: false }, '品牌配置加载');
 
-  // 启动第一步：激活码门禁（activation.js，壳专属）。未激活时盖全屏激活屏，
-  // 激活通过后才进入正常引导流程；网络请求内部自带 FETCH_TIMEOUT_MS 超时，
-  // 人工输入激活码阶段绝不强行 10s 超时绕过。
-  try {
-    if (window.ShellActivation) {
-      await window.ShellActivation.gate();
-    }
-  } catch (e) {
-    console.error('[shell] 激活门禁异常:', e);
-    var gateRequired = Boolean(
-      window.ShellActivation &&
-      (typeof window.ShellActivation.isGateEnabled !== 'function' || window.ShellActivation.isGateEnabled())
-    );
-    if (gateRequired) {
-      try {
-        if (document.body && !document.getElementById('shell-activation-error-lock')) {
-          var lockEl = document.createElement('div');
-          lockEl.id = 'shell-activation-error-lock';
-          lockEl.style.cssText = 'position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:var(--bg,#0e1420);color:var(--ink,#eef3fb);text-align:center;';
-          lockEl.innerHTML =
-            '<div style="font-size:1.05rem;font-weight:700;">激活验证暂时异常</div>' +
-            '<div style="font-size:0.86rem;opacity:0.82;max-width:320px;line-height:1.6;">已拒绝绕过授权校验，请检查本地存储或重试启动。</div>' +
-            '<button type="button" id="shell-act-retry-btn" style="padding:10px 22px;border-radius:10px;border:none;background:var(--primary,#2e5bff);color:#fff;font-weight:600;cursor:pointer;">重新验证</button>';
-          document.body.appendChild(lockEl);
-          var retryBtn = document.getElementById('shell-act-retry-btn');
-          if (retryBtn) retryBtn.addEventListener('click', function () { try { location.reload(); } catch (_) {} });
-        }
-      } catch (_) {}
-      window.__SHELL_BOOTSTRAPPING = false;
-      return;
-    }
-  }
-  // 启动流程与 lianti 完全一致：品牌启动页 → 使用须知安全声明（前 2 遍强制必读）→ 首次新手引导，
-  // 不做任何静默跳过（app.js 的 openNoticeScreen/maybeShowOnboarding 原样生效）
   // 一次性迁移：旧版壳曾静默写死"永久同意"，升级后清掉标记，让声明流程按 lianti 原生逻辑重新走一遍
   try {
     if (localStorage.getItem('quiz_notice_flow_restored_20261031') === null) {
@@ -454,16 +420,6 @@
     window.__BANK_LIST_FAILED = !Array.isArray(bootPair[1]);
     var banks = bootPair[1] || [];
 
-    // 旧品牌开关仅影响尚未播种的内置库。启动不得按名称、描述或 ID 删除用户资料。
-    var allowShuiyiPurge = brandCfg && brandCfg.legacyShuiyiPurge === true;
-    var isShuiyiBank = function (b) {
-      if (!allowShuiyiPurge || !b) return false;
-      var meta = (b.name || '') + ' ' + (b.shortName || '') + ' ' + (b.description || '');
-      if (/水医|鱼类|增养殖|水生动物/i.test(meta)) return true;
-      if (b.id && (/^sy_/i.test(b.id) || /^yzt_/i.test(b.id))) return true;
-      return false;
-    };
-
     // 若启动时只取到了目录，按需补载首库。
     if (banks.length > 0 && banks[0] && banks[0]._lazyStub && !banks.some(function (b) { return b && b._loadFailed; }) && banks.every(function (b) { return !b || b._lazyStub; })) {
       try {
@@ -474,29 +430,6 @@
       } catch (e) {}
     }
 
-    // 内置题库按需播种（支持多题库）：window.BUILTIN_BANK + window.BUILTIN_BANKS
-    var builtinList = [];
-    if (window.BUILTIN_BANK && !isShuiyiBank(window.BUILTIN_BANK)) builtinList.push(window.BUILTIN_BANK);
-    if (Array.isArray(window.BUILTIN_BANKS)) {
-      for (var _ebi = 0; _ebi < window.BUILTIN_BANKS.length; _ebi++) {
-        var _candidate = window.BUILTIN_BANKS[_ebi];
-        if (_candidate && !isShuiyiBank(_candidate)) {
-          builtinList.push(_candidate);
-        }
-      }
-    }
-    for (var _bi = 0; _bi < builtinList.length; _bi++) {
-      var _bb = builtinList[_bi];
-      if (!_bb || !_bb.name || banks.some(function (b) { return b && b.name === _bb.name; })) continue;
-      try {
-        var bytes = new TextEncoder().encode(JSON.stringify(_bb));
-        var bank = await window.ShellImporter.importBytes(bytes, 'builtin_bank_' + _bi + '.json');
-        banks.push(bank);
-        console.info('[shell] 内置题库已就位:「' + bank.name + '」' + (bank.questions ? bank.questions.length : 0) + ' 题');
-      } catch (e) {
-        console.error('[shell] 内置题库播种失败:「' + (_bb && _bb.name) + '」', e);
-      }
-    }
     if (banks.length > 1 && window.ShellImporter && typeof window.ShellImporter.dehydrateInactiveBanks === 'function') {
       var keepId = preferredBankId && banks.some(function (b) { return b && String(b.id) === String(preferredBankId); })
         ? preferredBankId

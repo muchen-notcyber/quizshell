@@ -1,4 +1,5 @@
 'use strict';
+const featureFixture = require('./feature_fixture');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -6,8 +7,9 @@ const vm=require('node:vm');
 const path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 const files=['71_learning_history','75_language','76_diagram','77_lesson_library'];
-const app=vm.runInNewContext('new class {\n'+files.map(f=>read('src/app/'+f+'.js')).join('\n')+
-  '\n'+read('src/app/60_60_analysis_translation.js').split('  getStemTranslation(')[1].split('  formatAnswerTranslation(')[0].replace(/^/,'  getStemTranslation(')+'\n}');
+const App = vm.runInNewContext(featureFixture(...files.map(f=>read('src/app/'+f+'.js')),
+  read('src/app/60_60_analysis_translation.js')));
+const app = new App();
 app.stripHtml=s=>String(s).replace(/<[^>]*>/g,'');
 app.getCurrentBank=()=>({id:'b',isEnglish:true});
 app.validPlanDate=()=>false;

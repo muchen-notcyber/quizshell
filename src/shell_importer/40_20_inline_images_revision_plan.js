@@ -168,20 +168,29 @@
     };
     const left=unique(before),right=unique(after);
     const trusted=!!old.stableBankId && old.stableBankId===bank.stableBankId;
+    // Only local editor records carry the draft. Never trust a publisher flag.
+    const editing=bank.documentDraft?.version===1&&((trusted&&old.documentDraft?.version===1)||
+      (old.localJson&&bank.localJson&&!old.stableBankId&&!bank.stableBankId));
+    const localIds=editing&&new Map(before.map(x=>[x.q.id,x]));
+    const restored=new Set();
     const matched=new Set(), reserved=new Set([...old.questions.map(q=>q.id),...(old.retired||[]).map(q=>q.id)]);
     const changes=[],remap=Object.create(null),aliases=Object.create(null),retest=[],affected=[];
     const line=(kind,q,prior,detail='')=>changes.push({kind,id:q.id,oldId:prior?.id,
       title:plainStem(q.question).slice(0,140),detail});
     for (const item of after) {
       const q=item.q, incoming=packageId(q);
-      const candidate=trusted ? byId.get(incoming) : right.get(item.signature) && left.get(item.signature);
+      const candidate=editing ? localIds.get(incoming) : trusted ? byId.get(incoming) : right.get(item.signature) && left.get(item.signature);
       const prev=candidate?.q;
       // Ambiguous options and substituted stems are quarantined, even when a publisher reused an ID.
       const sameOptions=prev && item.choices.length===candidate.choices.length &&
         new Set(item.choices).size===item.choices.length && item.choices.every(t=>t && candidate.choices.includes(t));
-      const safe=prev && prev.type===q.type && sameOptions && !item.images.includes('?') &&
+      const localEdit=editing&&prev&&prev.id===incoming;
+      const safe=localEdit || prev && prev.type===q.type && sameOptions && !item.images.includes('?') &&
         (item.stem===candidate.stem || (trusted && q.meta?.reason && q.meta.changedIn===bank.revision));
-      if (!safe) {
+      if(editing&&!prev&&old.retired?.some(r=>r.id===incoming)&&old.documentDraft?.rows.some(r=>r.id===incoming&&r.removed)){
+        restored.add(incoming);q.recheckSince=bank.importedAt;
+        line('恢复',q);affected.push(q.id);retest.push(q.id);
+      } else if (!safe) {
         let id=incoming;
         while (reserved.has(id)) id='new_'+fnv1a(id+bank.contentStamp);
         q.id=id;
@@ -190,15 +199,15 @@
       } else {
         q.id=prev.id;
         matched.add(prev.id);
-        if (!trusted) line('内容匹配',q,prev,prev.id+' → '+incoming+' · 题干、选项和图片唯一');
-        const map=Object.fromEntries(prev.options.map((o,i)=>[o.key,q.options[item.choices.indexOf(candidate.choices[i])].key]));
+        if (!trusted&&!editing) line('内容匹配',q,prev,prev.id+' → '+incoming+' · 题干、选项和图片唯一');
+        const map=localEdit&&!sameOptions?{}:Object.fromEntries(prev.options.map((o,i)=>[o.key,q.options[item.choices.indexOf(candidate.choices[i])].key]));
         if (Object.keys(map).some(k=>map[k]!==k)) {
           remap[q.id]=map;
           line('换序',q,prev,Object.entries(map).map(([a,b])=>a+'→'+b).join(' '));
         }
         const previous=prev.options.length ? mapLetters(answerString(prev),map) : answerString(prev);
         const correct=answerString(q);
-        const changed=previous!==correct, text=item.stem!==candidate.stem;
+        const changed=previous!==correct, text=item.stem!==candidate.stem||(localEdit&&(!sameOptions||prev.type!==q.type));
         const image=JSON.stringify(item.images)!==JSON.stringify(candidate.images);
         if (changed) line('改答案',q,prev,previous+' → '+correct+' '+(q.meta?.reason||''));
         if (image) line('换图',q,prev);
@@ -216,7 +225,7 @@
     }
     const removed=old.questions.filter(q=>!matched.has(q.id));
     for (const q of removed) line('移出',q,q,'已删除、撤回或无法唯一对应，保留旧记录');
-    const retired=[...(old.retired||[]),...removed.map(q=>({id:q.id,revision:revisionKey(old),source:q.meta?.source,
+    const retired=[...(old.retired||[]).filter(r=>!restored.has(r.id)),...removed.map(q=>({id:q.id,revision:revisionKey(old),source:q.meta?.source,
       title:plainStem(q.question).slice(0,250),answer:answerString(q)}))];
     return {changes,remap,aliases,retest,affected,retired};
   }

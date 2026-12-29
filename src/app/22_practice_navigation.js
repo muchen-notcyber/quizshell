@@ -1,4 +1,5 @@
 // [分片→app.js] 练习范围应用与渲染、隐藏记录、背题/沉浸模式、解析折叠、跳下一未答/错题、底栏与极速模式｜只改分片；改完 npm run build:app
+QuizFeatures.define(class PracticeNavigation {
   // ================= 应用当前练习范围并渲染 =================
   clearAutoAdvanceTimers() {
     if (this._confidenceAdvanceTimer) {
@@ -858,4 +859,32 @@
     }
     return this.currentList[this.currentIndex];
   }
-
+}, {
+  published: '_renderedPracticeRangeKey _viewingStealthQuestion _immersiveTransition _previewIdx sheetViewMode' + ' ' +
+    '_analysisCollapsed',
+  inputs: '_customPracticeDock _practiceRound _retryMistap _roundPrefs currentBankId currentChapterId' + ' ' +
+    'currentSectionId dom isDesktopShortcuts practiceShuffle sheetSearchQuery',
+  state: '_activeStealthQuestion _analysisCollapsed _cardAnimTimer _cardSlideAnim _confidenceAdvanceTimer' + ' ' +
+    '_dockAction1 _dockAction2 _immersiveBrowserFullscreen _immersiveTransition _previewIdx' + ' ' +
+    '_renderedPracticeRangeKey _rpAdvanceTimer _searchIndex _searchIndexBankId _swipeNavOrigin' + ' ' +
+    '_twinExpanded _viewingStealthQuestion causeFilterMode currentIndex currentList currentPlaylistId' + ' ' +
+    'filterMode hideReciteOptionTrans hideRecordsMode isReciteMode multiTempSelection' + ' ' +
+    'practiceAnalysisMode reciteClozeMode revealedRecordsMap sessionRetriedMap sheetViewMode' + ' ' +
+    'showAllWrongRecords wrongCountFilter',
+  elements: 'analysisCollapseToggle analysisContent analysisPanel cardContainer currentBankNameTag' + ' ' +
+    'dockActionFirstBtn dockActionFirstIcon dockActionFirstLabel dockActionSecondBtn dockActionSecondIcon' + ' ' +
+    'dockActionSecondLabel drawerVocabCard filterAllBtn filterFavBtn filterVocabBtn filterWrongBtn' + ' ' +
+    'immersiveModeText practiceQuestionMeta reciteClozeText reciteIcon reciteOptTransIcon' + ' ' +
+    'reciteOptTransText reciteText scopeBadge scopeTitle sheetFullscreenOverlay sheetTilePreviewPopover' + ' ' +
+    'tilePreviewAnswer tilePreviewTag tilePreviewTitle toggleImmersiveBtn toggleImmersiveDropdownBtn' + ' ' +
+    'toggleReciteBtn toggleReciteClozeBtn toggleReciteOptTransBtn',
+  services: 'activePracticeRound cancelPracticeAdvance clearStealthState emit endPracticeRound escapeHtml' + ' ' +
+    'formatShortcutKey getBankPlaylists getBankShortName getCurrentBank getCurrentBankAnswers' + ' ' +
+    'getCurrentBankCauses getCurrentBankFavorites getEffectiveShortcutKey getPracticeChapterKey' + ' ' +
+    'getPracticeProgress getPracticeRangeKey getQuestionDisplayView getQuestionWrongCount' + ' ' +
+    'getScopeBaseQuestions isDesktopShortcutEnv jumpToScopeIndex recomputeWrongFilterStats' + ' ' +
+    'redoCurrentQuestion renderCurrentQuestion renderSheetSearch renderSheetTiles' + ' ' +
+    'renderWrongCauseFilterBar restoreVisitList retryMistap saveLastState scheduleSaveLastState showToast' + ' ' +
+    'shuffleArray stopSpeaking toggleCurrentFavorite triggerStealthExamIfDue updateCompactProgress' + ' ' +
+    'updateSheetTileInPlace updateVocabBadge'
+});

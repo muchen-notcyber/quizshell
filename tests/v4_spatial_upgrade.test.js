@@ -1,4 +1,5 @@
 'use strict';
+const featureFixture = require('./feature_fixture');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
@@ -9,7 +10,7 @@ function davEnv(handler){
  const steps=Array.from({length:3},()=>({dataset:{},label:{},querySelector(){return this.label;}}));
  const button={disabled:false},status=[],ops=[];
  const context=vm.createContext({document:{getElementById:()=>button,querySelectorAll:()=>steps},Date,Math});
- const App=vm.runInContext('class App {'+read('src/app/55_10_webdav_config_request.js')+'};App',context);
+ const App=vm.runInContext(featureFixture(read('src/app/55_10_webdav_config_request.js')),context);
  const app=new App();
  app.saveWebdavFormConfig=()=>({serverUrl:'https://example.invalid/dav/',remoteDir:'QuizShellSync',username:'synthetic',password:'synthetic'});
  app.setLanSyncStatus=(...args)=>status.push(args);

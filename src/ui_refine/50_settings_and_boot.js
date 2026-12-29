@@ -10,7 +10,7 @@
     function update() {
       frame = 0;
       var field = document.activeElement;
-      var editing = field?.matches('textarea, input:is([type="text"], [type="url"], [type="password"], [type="number"], :not([type]))') && field.closest(editors);
+      var editing = field?.matches('textarea, input[type="text"], input[type="url"], input[type="password"], input[type="number"], input:not([type])') && field.closest(editors);
       // Pinch zoom also shrinks the visual viewport. Let it pan normally.
       var editorOpen = editing || (root.classList.contains('editor-viewport-active') && document.querySelector(editors));
       var clipped = Boolean(editorOpen && viewport.scale <= 1.01 && window.innerHeight - viewport.height > 80);
@@ -35,8 +35,8 @@
     if (!app || !['light','dark'].includes(theme)) return false;
     app._uiRequestedTheme = theme;
     if (abyssThemeTransition) { abyssPendingTheme = {app:app, theme:theme, origin:origin}; return true; }
-    if (isMobilePerfTier() || !document.startViewTransition || document.hidden || isMicroMotionReduced() || document.body.classList.contains('is-view-transitioning')) {
-      app.setTheme(theme); delete app._uiRequestedTheme; return true;
+    if (app.currentTheme === theme || isMobilePerfTier() || !document.startViewTransition || document.hidden || isMicroMotionReduced() || document.body.classList.contains('is-view-transitioning')) {
+      app.setTheme(theme); app._uiRequestedTheme = null; return true;
     }
     var root = document.documentElement;
     var rect = origin?.getBoundingClientRect?.();
@@ -44,21 +44,45 @@
     var y = rect ? rect.top + rect.height / 2 : innerHeight / 2;
     var radius = Math.hypot(Math.max(x,innerWidth-x), Math.max(y,innerHeight-y));
     var applied = false;
+    var settled = false;
+    var guardTimer = 0;
+    var transition = null;
     var finish = function () {
-      root.classList.remove('v2-theme-transition'); abyssThemeTransition = null;
+      if (settled) return;
+      settled = true;
+      if (guardTimer) { clearTimeout(guardTimer); guardTimer = 0; }
+      if (!applied) { app.setTheme(theme); applied = true; }
+      root.classList.remove('v2-theme-transition');
+      if (abyssThemeTransition === transition) abyssThemeTransition = null;
       var pending = abyssPendingTheme; abyssPendingTheme = null;
       if (pending) transitionAbyssTheme(pending.app,pending.theme,pending.origin);
-      else delete app._uiRequestedTheme;
+      else app._uiRequestedTheme = null;
     };
     root.classList.add('v2-theme-transition');
     try {
-      var transition = document.startViewTransition(function () {app.setTheme(theme);applied=true;});
+      transition = document.startViewTransition(function () {
+        // 跳过动画后浏览器仍可能调用 update，此时可能已处理下一次切换。
+        if (settled || applied) return;
+        app.setTheme(theme);
+        applied = true;
+      });
       abyssThemeTransition = transition;
+      guardTimer = setTimeout(function () {
+        try { transition?.skipTransition?.(); } catch (_) {}
+        finish();
+      }, 1500);
       transition.ready.then(function () {
+        if (settled) return;
         root.animate({clipPath:['circle(0px at '+x+'px '+y+'px)','circle('+radius+'px at '+x+'px '+y+'px)']}, {duration:620,easing:'cubic-bezier(0.22,1,0.36,1)',pseudoElement:'::view-transition-new(root)'});
-      }).catch(function () { if (!applied) app.setTheme(theme); });
-      transition.finished.then(finish,finish);
-    } catch (_) { if (!applied) app.setTheme(theme); finish(); }
+      }).catch(function () {
+        if (settled) return;
+        if (!applied) { app.setTheme(theme); applied = true; }
+        try { transition?.skipTransition?.(); } catch (_) {}
+      });
+      transition.finished.then(finish, finish);
+    } catch (_) {
+      finish();
+    }
     return true;
   }
 

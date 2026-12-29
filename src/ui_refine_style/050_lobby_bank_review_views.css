@@ -1,184 +1,20 @@
-/* [分片→ui_refine.css] 「题库」视图（工具卡/书目卡片/章节索引）与「复习」视图（FSRS 调度/错题分级）｜只改分片；改完 npm run build:parts */
-/* ---------- 4. 「题库」视图：质感工具卡、书目卡片与章节索引 ---------- */
-.abyss-bank-import-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 16px;
-  border-radius: var(--abyss-r-lg);
-  background: var(--abyss-card);
-  border: var(--abyss-card-border);
-  box-shadow: var(--abyss-card-shadow);
+/* [分片→ui_refine.css] 「题库」视图（工具卡/书目卡片/章节索引）｜只改分片；改完 npm run build:parts */
+.abyss-bank-import-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:14px 16px;border-radius:var(--abyss-r-lg);background:var(--abyss-card);border:var(--abyss-card-border);box-shadow:var(--abyss-card-shadow)}
+.abyss-import-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line-strong);background:transparent;color:var(--ink-2);font-family:inherit;font-size:.78rem;font-weight:600;cursor:pointer;white-space:nowrap;transition:border-color 130ms ease,color 130ms ease,background 130ms ease}
+.abyss-import-pill:hover{border-color:var(--abyss-brand);color:var(--abyss-brand);background:rgba(var(--abyss-brand-rgb),.06)}
+.abyss-import-pill.is-primary{background:var(--abyss-btn-grad);border-color:transparent;color:#fff;box-shadow:0 6px 14px -8px rgba(var(--abyss-brand-rgb),.65)}
+.abyss-import-pill.is-primary:hover{opacity:.94;color:#fff}
+.abyss-import-pill .ic{width:14px;height:14px}
+.abyss-shelf-grid{display:grid;grid-template-columns:1fr;gap:9px}
+@media (min-width:720px){.abyss-shelf-grid{grid-template-columns:repeat(2,1fr);gap:10px}
 }
-.abyss-import-pill,
-.abyss-mode-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 10px;
-  border: 1px solid var(--line-strong);
-  background: transparent;
-  color: var(--ink-2);
-  font-family: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: border-color 130ms ease, color 130ms ease, background 130ms ease;
-}
-.abyss-import-pill:hover,
-.abyss-mode-chip:hover {
-  border-color: var(--abyss-brand);
-  color: var(--abyss-brand);
-  background: rgba(var(--abyss-brand-rgb), 0.06);
-}
-.abyss-import-pill.is-primary {
-  background: var(--abyss-btn-grad);
-  border-color: transparent;
-  color: #ffffff;
-  box-shadow: 0 6px 14px -8px rgba(var(--abyss-brand-rgb), 0.65);
-}
-.abyss-import-pill.is-primary:hover {
-  opacity: 0.94;
-  color: #ffffff;
-}
-.abyss-import-pill .ic,
-.abyss-mode-chip .ic {
-  width: 14px;
-  height: 14px;
-}
-
-.abyss-shelf-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 9px;
-}
-@media (min-width: 720px) {
-  .abyss-shelf-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 10px;
-  }
-}
-.abyss-shelf-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  padding: 15px 16px;
-  border: var(--abyss-card-border);
-  border-radius: var(--abyss-r-md);
-  background: var(--abyss-card);
-  box-shadow: var(--abyss-card-shadow);
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  transition: transform 130ms ease, border-color 130ms ease;
-}
-.abyss-shelf-card:hover {
-  transform: translateY(-1px);
-  border-color: var(--abyss-gold-dim);
-}
-.abyss-shelf-card.is-current {
-  border-color: rgba(var(--abyss-brand-rgb), 0.42);
-  box-shadow: var(--abyss-card-shadow), inset 3px 0 0 var(--abyss-gold);
-}
-.abyss-shelf-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.abyss-shelf-name {
-  flex: 1;
-  min-width: 0;
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.abyss-shelf-badge {
-  font-size: 0.66rem;
-  font-weight: 700;
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(212, 175, 106, 0.18);
-  color: var(--abyss-gold-deep);
-  flex: none;
-}
-body[data-theme="dark"] .abyss-shelf-badge {
-  color: var(--abyss-gold-2);
-}
-.abyss-shelf-cnt {
-  font-family: var(--font-num, sans-serif);
-  font-variant-numeric: tabular-nums;
-  font-size: 0.76rem;
-  font-weight: 650;
-  color: var(--ink-3);
-  flex: none;
-}
-.abyss-shelf-bar {
-  height: 5px;
-  border-radius: 99px;
-  background: var(--line);
-  overflow: hidden;
-}
-.abyss-shelf-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
-  background: var(--abyss-bar-grad);
-}
-.abyss-shelf-meta {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.73rem;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-/* ---------- 5. 「复习」视图：深海 FSRS 调度卡、错题分级卡、模考与专题卡 ---------- */
-.abyss-tier-card {
-  padding: 15px 14px;
-  border: var(--abyss-card-border);
-  border-radius: var(--abyss-r-md);
-  background: var(--abyss-card);
-  box-shadow: var(--abyss-card-shadow);
-  text-align: left;
-  font-family: inherit;
-  cursor: pointer;
-  transition: transform 130ms ease, border-color 130ms ease;
-}
-.abyss-tier-card:hover {
-  transform: translateY(-1px);
-  border-color: var(--abyss-gold-dim);
-}
-.abyss-tier-card b {
-  display: block;
-  font-family: var(--font-num, sans-serif);
-  font-variant-numeric: tabular-nums;
-  font-size: 1.52rem;
-  font-weight: 700;
-  color: var(--abyss-warn);
-  line-height: 1.1;
-}
-.abyss-tier-card.is-w1 b { color: var(--abyss-amber); }
-.abyss-tier-card.is-w2 b { color: #E27A3B; }
-.abyss-tier-card span {
-  display: block;
-  margin-top: 5px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--ink-2);
-}
-.abyss-vault-card span:not(.abyss-vault-ic) {
-  display: block;
-  margin-top: 2px;
-  font-size: 0.74rem;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
+.abyss-shelf-card{display:flex;flex-direction:column;gap:8px;width:100%;padding:15px 16px;border:var(--abyss-card-border);border-radius:var(--abyss-r-md);background:var(--abyss-card);box-shadow:var(--abyss-card-shadow);text-align:left;font-family:inherit;cursor:pointer;transition:transform 130ms ease,border-color 130ms ease}
+.abyss-shelf-card:hover{transform:translateY(-1px);border-color:var(--abyss-gold-dim)}
+.abyss-shelf-card.is-current{border-color:rgba(var(--abyss-brand-rgb),.42);box-shadow:var(--abyss-card-shadow),inset 3px 0 0 var(--abyss-gold)}
+.abyss-shelf-top{display:flex;align-items:center;gap:8px}
+.abyss-shelf-name{flex:1;min-width:0;font-size:.92rem;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.abyss-shelf-badge{font-size:.66rem;font-weight:700;padding:2px 7px;border-radius:6px;background:rgba(212,175,106,.18);color:var(--abyss-gold-deep);flex:none}
+body[data-theme="dark"] .abyss-shelf-badge{color:var(--abyss-gold-2)}
+.abyss-shelf-cnt{font-family:var(--font-num,sans-serif);font-variant-numeric:tabular-nums;font-size:.76rem;font-weight:650;color:var(--ink-3);flex:none}
+.abyss-shelf-bar{height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.abyss-shelf-bar i{display:block;height:100%;border-radius:99px;background:var(--abyss-bar-grad)}

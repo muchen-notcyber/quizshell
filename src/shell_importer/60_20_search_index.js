@@ -369,7 +369,7 @@
         point:point?{time:point.time,bytes:size(point.rows)+size(point.meta)+images(point.images)+(point.rec.encBank?.byteLength||size(point.rec))}:null};
     },
     hasRecovery: async id=>!!(await dbGetFrom(IMG_STORE,restoreKey(id))),
-    readZip, normalizeBank, sanitizeBankHtml, importBytes, importBankDirect, importAndApply,
+    documentTools: DocBank, readZip, normalizeBank, sanitizeBankHtml, importBytes, importBankDirect, importAndApply,
     isBusy: () => _busy,
     get _busy() { return _busy; },
     getLastError: () => _lastImportError,

@@ -68,7 +68,14 @@ withBrowserAudit(out, async ({ cdp, evaluate, pageErrors, baseUrl }) => {
     }
     const { data } = await cdp('Page.captureScreenshot', { format: 'png' });
     fs.writeFileSync(path.join(out, theme + '-search-depth.png'), Buffer.from(data, 'base64'));
-    await run(() => app.closeSheetFullscreen()); await delay(280);
+    await run(() => app.closeSheetFullscreen());
+    // 等待真实退出过渡，避免低帧率下读取最后一帧的近似单位矩阵。
+    await run(async () => {
+      await new Promise(requestAnimationFrame);
+      const main = document.getElementById('practice-main');
+      await Promise.race([Promise.allSettled(main.getAnimations().map(a => a.finished)),
+        new Promise(resolve => setTimeout(resolve, 1000))]);
+    });
     assert.equal(await evaluate("getComputedStyle(document.getElementById('practice-main')).transform"), 'none');
     await run(() => { AbyssUI.setMotionLevel('off'); app.openSettingsDrawer(); }); await delay(280);
     assert.equal(await evaluate("getComputedStyle(document.getElementById('practice-main')).transform"), 'none');

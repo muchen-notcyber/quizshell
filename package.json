@@ -1,7 +1,7 @@
 {
   "name": "quizshell",
-  "version": "1.2.1",
-  "description": "开源、零后端、本地优先的通用离线刷题引擎（Web / PWA / Android / Windows）",
+  "version": "1.2.3",
+  "description": "交互式刷题壳与原生客户端（Android APK & Windows Native Exe）",
   "scripts": {
     "build:app": "node tools/bundle_app.js",
     "check:app": "node tools/bundle_app.js --check",
@@ -12,6 +12,7 @@
     "build:all": "node tools/bundle_all.js",
     "check:all": "node tools/bundle_all.js --check",
     "test": "node tools/run_all_tests.js",
+    "test:py": "node tools/run_py_tests.js",
     "check:assets": "python tools/web_assets.py",
     "test:practice": "python tests/practice_benchmark.py",
     "test:node": "node --test tests/*.test.js",
@@ -19,16 +20,16 @@
     "check:version": "node tools/sync_version.js --check",
     "test:browser": "node tests/abyss_browser_audit.js",
     "test:visual": "node tests/visual_audit_matrix.js",
-    "audit:motion": "node tests/motion_trace_audit.js"
+    "audit:motion": "node tests/motion_trace_audit.js",
+    "snapshot:source": "node tools/source_manifest.js",
+    "audit:css": "node tools/audit_css_debt.js",
+    "export:oss": "python tools/export_opensource.py"
   },
   "keywords": [
     "quizshell",
-    "quiz",
-    "offline-first",
-    "pwa",
-    "fsrs",
-    "exam-prep",
-    "open-source"
+    "vmp",
+    "obfuscator",
+    "security"
   ],
   "author": "",
   "license": "MIT"

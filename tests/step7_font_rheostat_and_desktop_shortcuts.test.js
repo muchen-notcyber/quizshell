@@ -130,10 +130,10 @@ test('Step 7：三段独立滑动变阻器字号调节 & 电脑端专属自定�
     assert(indexHtml.includes('id="font-slider-translation"'), '必须包含题目汉译字号滑动变阻器');
     assert(indexHtml.includes('id="settings-shortcuts-group"'), '设置抽屉必须包含电脑端快捷键设置分组');
     assert(indexHtml.includes('id="keyboard-reset-defaults-btn"'), '快捷键弹窗必须包含恢复默认按钮');
-    assert(styleCss.includes('--question-font-scale: 1.15;'), 'style.css 必须声明 --question-font-scale');
-    assert(styleCss.includes('--option-font-scale: 1.15;'), 'style.css 必须声明 --option-font-scale');
-    assert(styleCss.includes('--analysis-font-scale: 1.15;'), 'style.css 必须声明 --analysis-font-scale');
-    assert(styleCss.includes('--translation-font-scale: 1.15;'), 'style.css 必须声明 --translation-font-scale');
+    assert(/--question-font-scale:\s*1\.15\s*[;}]/.test(styleCss), 'style.css 必须声明 --question-font-scale');
+    assert(/--option-font-scale:\s*1\.15\s*[;}]/.test(styleCss), 'style.css 必须声明 --option-font-scale');
+    assert(/--analysis-font-scale:\s*1\.15\s*[;}]/.test(styleCss), 'style.css 必须声明 --analysis-font-scale');
+    assert(/--translation-font-scale:\s*1\.15\s*[;}]/.test(styleCss), 'style.css 必须声明 --translation-font-scale');
     assert(styleCss.includes('body:not([data-desktop-shortcuts="true"]) .desktop-only-group'), '非电脑端必须隐藏电脑端专属快捷键入口');
   });
 

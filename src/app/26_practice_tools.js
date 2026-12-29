@@ -1,4 +1,5 @@
 // [分片→app.js] 刷题工具条、顶栏自动隐藏、显示设置、选项手势、多选小结与键盘答题提示｜只改分片；改完 npm run build:app
+QuizFeatures.define(class PracticeTools {
   initPracticeTools() {
     const byId = id => document.getElementById(id);
     const scratch = byId('practice-scratch')?.querySelector('textarea');
@@ -78,7 +79,7 @@
     const observer = new MutationObserver(entries => {
       for (const {target} of entries) {
         if (target.classList.contains('open')) {
-          target._opener ||= opener || document.activeElement;
+          target._opener || (target._opener = opener || document.activeElement);
           this.cancelPracticeAdvance();
           byId('practice-keys').hidden = true;
         } else if (target._opener) {
@@ -528,7 +529,7 @@
     const record = this.getCurrentBankAnswers()[q.id];
     if (!record?.answered || !record.selected) return false;
     this.clearAutoAdvanceTimers();
-    record.firstMistap ||= { selected: record.selected, isCorrect: record.isCorrect, updatedAt: record.updatedAt || Date.now() };
+    record.firstMistap || (record.firstMistap = { selected: record.selected, isCorrect: record.isCorrect, updatedAt: record.updatedAt || Date.now() });
     this._retryMistap = record;
     this.flushSaveBankAnswers();
     this.multiTempSelection = [];
@@ -574,4 +575,23 @@
     }
     box.hidden = false;
   }
-
+}, {
+  published: '_practiceToolbarHideTimer _practiceToolbarPinned _practiceDisplay swipeEnabled _customPracticeDock' + ' ' +
+    '_practiceRound _retryMistap _roundPrefs _practiceScratch _advanceBar _advanceButtons _advanceFrame' + ' ' +
+    '_tool',
+  inputs: '_practiceAdvanceTimer _practiceToolbarHover _practiceToolbarPointerActive _renderedPracticeRangeKey' + ' ' +
+    '_returningVisit _visitBusy currentBankId dom examSession isReciteMode',
+  state: '_advanceBar _advanceButtons _advanceFrame _customPracticeDock _hiddenPracticeTools _practiceContext' + ' ' +
+    '_practiceDisplay _practiceRound _practiceScratch _practiceToolbarHideTimer _practiceToolbarPinned' + ' ' +
+    '_practiceToolbarTouchOpened _practiceTrail _retryMistap _roundPrefs _tool autoNextCorrect' + ' ' +
+    'multiTempSelection practiceShuffle readEnglish swipeEnabled',
+  elements: 'examOptionsList multiSubmitBtn nextBtn optionsList',
+  services: 'applyScopeAndRender beginPracticeContext cancelPracticeAdvance clearAutoAdvanceTimers' + ' ' +
+    'endLessonSession englishItem flushInlineNoteDraft flushSaveBankAnswers formatShortcutKey' + ' ' +
+    'getCurrentBank getCurrentBankAnswers getCurrentQuestion getEffectiveShortcutKey getExamActiveIndex' + ' ' +
+    'getExamActiveList getQuestionDisplayView getShortcutSchema hasActiveTextSelection initStudyTools' + ' ' +
+    'isAnyModalOrDrawerOpen isMultipleQuestion isQuestionRecordHidden lessonModes lessonState' + ' ' +
+    'objectiveQuestion openNoteModal openSheetFullscreen playLesson redoCurrentQuestion' + ' ' +
+    'renderCurrentQuestion renderLesson returnToPractice setLessonMode showToast syncPracticeReturnPill' + ' ' +
+    'syncStudyFeedback toggleCurrentFavorite toggleReciteMode updateDynamicDock updatePracticeShuffleUI'
+});

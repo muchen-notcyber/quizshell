@@ -1,0 +1,78 @@
+/* [分片→style.css] 文档校对：沿用原版修订预览浮层，局部原文对照｜只改分片；改完 npm run build:parts */
+#doc-chooser{overflow:auto}
+#doc-chooser>button{text-align:start;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+#doc-review{width:min(960px,94vw);height:min(860px,92dvh);font-size:15px;gap:10px;overflow:hidden}
+#doc-review :is(header,nav,.doc-choice,.doc-meta,.doc-verify){display:flex;align-items:center;gap:10px}
+#doc-review header{justify-content:space-between}
+#doc-review h3{font-size:20px}
+#doc-review label{display:grid;gap:4px;font-size:14px;line-height:1.55;min-width:0}
+#doc-review :is(input:not([type=checkbox]),textarea,select){box-sizing:border-box;width:100%;min-width:0;border:var(--stroke);border-radius:10px;padding:9px 10px;background:var(--bg,Canvas);color:inherit;font:inherit;font-size:16px;line-height:1.5;min-height:44px}
+#doc-review textarea{resize:vertical}
+#doc-review :focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+#doc-review button{min-height:44px;white-space:nowrap;font-size:14px}
+#doc-review nav select{flex:1 1 0;width:auto}
+#doc-review nav button{flex:none;padding-inline:12px;min-width:44px}
+#doc-review nav button:disabled{opacity:.5}
+#doc-review section{display:grid;grid-template-columns:2fr 3fr;gap:20px;flex:1;min-height:0;border-block:var(--stroke)}
+#doc-review :is(details,.doc-edit){min-width:0;overflow:auto;padding:12px 3px;overscroll-behavior:contain}
+#doc-review details{border:0}
+#doc-review pre{font:inherit;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;max-height:48dvh;overflow:auto}
+#doc-review fieldset{display:grid;gap:12px;border:0;margin:0;padding:0;min-width:0}
+#doc-review fieldset>button{justify-self:start}
+#doc-review .doc-choice{align-items:end;margin-bottom:8px}
+#doc-review .doc-choice label:first-child{width:48px;flex:none}
+#doc-review .doc-choice label:nth-child(2),#doc-review .doc-meta label:first-child{flex:1}
+#doc-review .doc-meta label:nth-child(2){width:max(64px,20%)}
+#doc-review .doc-meta label:last-child{width:32%}
+#doc-review .doc-verify{padding:12px 0;cursor:pointer}
+#doc-review .doc-verify[hidden]{display:none}
+#doc-review input[type=checkbox]{width:20px;height:20px;flex:none}
+#doc-review .doc-edit>button{margin-top:12px}
+#doc-review .doc-status{font-size:14px;max-height:3.2em;overflow:auto;line-height:1.5}
+#doc-review .doc-alert{border-inline-start:3px solid var(--error);padding-inline-start:10px}
+@media(max-width:680px){#doc-review{padding:14px;width:96vw;height:94dvh;max-height:94dvh;gap:8px}
+#doc-review section{display:block}
+#doc-review :is(details,.doc-edit){overflow:visible}
+#doc-review details{border-bottom:var(--stroke)}
+#doc-review :is(nav,.doc-meta,.doc-choice){gap:6px}
+#doc-review :is(button,nav button){padding-inline:8px}
+#doc-review .doc-meta label:last-child{width:38%}
+}
+#doc-review .doc-choice button{width:44px;flex:none}
+#doc-review h3:focus-visible{outline:0}
+#doc-review :is(button,summary):not(:disabled){cursor:pointer}
+#doc-review details>summary{min-height:44px;line-height:44px}
+#doc-review .doc-verify{min-height:44px}
+@media(max-width:380px){#doc-review .doc-meta label:last-child{width:35%}
+#doc-review .doc-meta select{padding-inline:4px}
+#doc-review nav button{min-width:44px}
+}
+@media(max-height:540px){#doc-review[open]{display:block;overflow:auto}
+#doc-review nav,#doc-review footer{margin-block:8px}
+}
+#doc-encoding{width:min(720px,94vw);max-height:90dvh;font-size:15px;gap:10px;overflow:auto}
+#doc-encoding :is(header,footer){display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#doc-encoding h3{font-size:20px;margin:0}
+#doc-encoding h3:focus-visible{outline:0}
+#doc-encoding .doc-encoding-note{margin:0;font-size:14px;line-height:1.55;overflow-wrap:anywhere}
+#doc-encoding .doc-encoding-choices{display:grid;gap:8px;border:var(--stroke);border-radius:10px;padding:10px 12px;margin:0;min-width:0}
+#doc-encoding .doc-encoding-choices legend{font-size:14px;padding-inline:4px}
+#doc-encoding .doc-encoding-choices label{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;line-height:1.45;cursor:pointer;min-width:0;overflow-wrap:anywhere}
+#doc-encoding input[type=radio]{width:20px;height:20px;flex:none}
+#doc-encoding button{min-height:44px;white-space:nowrap;font-size:14px;cursor:pointer}
+#doc-encoding button:disabled{opacity:.5;cursor:not-allowed}
+#doc-encoding :focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+#doc-encoding .doc-status{font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+#doc-encoding .doc-alert{border-inline-start:3px solid var(--error);padding-inline-start:10px}
+#doc-encoding .doc-encoding-preview{display:grid;gap:10px;min-width:0}
+#doc-encoding .doc-encoding-preview[hidden]{display:none}
+#doc-encoding .doc-encoding-items{display:grid;gap:8px;min-width:0}
+#doc-encoding .doc-encoding-item{border:var(--stroke);border-radius:10px;padding:10px 12px;min-width:0;overflow-wrap:anywhere}
+#doc-encoding .doc-encoding-item p{margin:4px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap}
+#doc-encoding .doc-encoding-item .doc-encoding-opts{opacity:.9}
+#doc-encoding details{border:var(--stroke);border-radius:10px;padding:6px 10px;min-width:0}
+#doc-encoding details>summary{min-height:44px;line-height:44px;cursor:pointer;font-size:14px}
+#doc-encoding pre{font:inherit;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:6px 0;max-height:28dvh;overflow:auto}
+@media(max-width:680px){#doc-encoding{padding:14px;width:96vw;max-height:94dvh}
+#doc-encoding footer button{flex:1 1 auto}
+}

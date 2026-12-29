@@ -75,15 +75,18 @@
     return stripped.replace(/[\s,，、;；.。]+/g, '');
   }
 
-  // 轻量文本格式化：加粗 / 列表 / 换行（追问回答用）
+  // 轻量文本格式化：标准数学公式 / 加粗 / 列表 / 换行（精讲与追问回答共用）
   function miniMd(s) {
-    let t = esc(asText(s));
+    const hasMath = typeof extractMathTokens === 'function' && typeof restoreMathTokens === 'function';
+    const extracted = hasMath ? extractMathTokens(asText(s)) : { text: asText(s), tokens: [] };
+    let t = esc(extracted.text);
     t = t.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
     t = t.split('\n').map(line => {
+      if (hasMath && /^@@AIMATHB\d+@@$/.test(line.trim())) return line.trim();
       const m = line.match(/^\s*[-•]\s+(.*)$/);
       return m ? `<div class="ai-li">• ${m[1]}</div>` : (line ? `<div>${line}</div>` : '<div>&nbsp;</div>');
     }).join('');
-    return t;
+    return hasMath ? restoreMathTokens(t, extracted.tokens) : t;
   }
 
   let _currentCtx = null;

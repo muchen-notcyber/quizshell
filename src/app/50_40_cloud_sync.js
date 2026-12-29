@@ -1,4 +1,5 @@
 // [分片→app.js] 自建服务器云端同步：配置、口令、拉取合并与推送｜只改分片；改完 npm run build:app
+QuizFeatures.define(class CloudSync {
   /** 读取云端同步持久化配置（服务器地址、多机共享口令、上次版本号） */
   loadCloudSyncConfig() {
     try {
@@ -129,6 +130,14 @@
   prepareCloudSyncPayload() {
     this.flushAllPendingSaves();
     const payload = this.buildBackupPayload();
+    // Keep legacy embedded question copies local. A frozen paper uses IDs, keys and orders.
+    for(const bank of Object.values(payload.banks||{})){
+      if(Array.isArray(bank.examHistory))bank.examHistory=bank.examHistory.map(entry=>{
+        if(!entry?.paper?.questions)return entry;
+        const {questions,...paper}=entry.paper;
+        return {...entry,paper};
+      });
+    }
     const jsonStr = JSON.stringify(payload);
     const bytes = typeof TextEncoder !== 'undefined'
       ? new TextEncoder().encode(jsonStr).length
@@ -325,4 +334,8 @@
       ids.forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = false; });
     }
   }
-
+}, {
+  services: 'applyBackupBankRemap backupAnswerSerial buildBackupBankRemap buildBackupPayload flushAllPendingSaves' + ' ' +
+    'flushLanSyncUserStore prepareTransfer receiveTransfer recordBackupCheckpoint setLanSyncStatus' + ' ' +
+    'showToast validateBackupPayload'
+});

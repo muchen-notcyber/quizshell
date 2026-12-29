@@ -1,577 +1,98 @@
 /* [分片→ui_refine.css] 晴空冰蓝液态玻璃胶囊统一精修｜只改分片；改完 npm run build:parts */
-/* ==========================================================================
-   晴空冰蓝 · 液态玻璃胶囊统一精修（清透霜白胶囊、柔和冰蓝透镜、大圆角白卡）
-   ========================================================================== */
-body[data-style="apple"] {
-  --horizon:
-    radial-gradient(ellipse 68% 48% at 94% 6%, rgba(196, 224, 255, 0.34), transparent 70%),
-    linear-gradient(180deg, #f6faff 0%, #f2f7fd 100%);
-  --sky-light: rgba(168, 212, 255, 0.46);
-  --side-light: #f0f5fc;
-  --pane: rgba(255, 255, 255, 0.86);
-  --gleam: rgba(255, 255, 255, 0.96);
-  --lens: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 251, 255, 0.92) 100%);
-  --rim: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 2px 6px -2px rgba(26, 62, 118, 0.05), 0 8px 24px -10px rgba(26, 62, 118, 0.09);
+body[data-style="apple"]{--horizon:radial-gradient(ellipse 68% 48% at 94% 6%,rgba(196,224,255,.34),transparent 70%),linear-gradient(180deg,#f6faff 0%,#f2f7fd 100%);--sky-light:rgba(168,212,255,.46);--side-light:#f0f5fc;--pane:rgba(255,255,255,.86);--gleam:rgba(255,255,255,.96);--lens:linear-gradient(180deg,rgba(255,255,255,.96) 0%,rgba(248,251,255,.92) 100%);--rim:inset 0 1px 0 rgba(255,255,255,.96),0 2px 6px -2px rgba(26,62,118,.05),0 8px 24px -10px rgba(26,62,118,.09)}
+body[data-style="apple"][data-theme="dark"]{--horizon:radial-gradient(ellipse 68% 52% at 94% 6%,rgba(43,111,232,.22),transparent 72%),linear-gradient(180deg,#0d1628 0%,#09101d 100%);--sky-light:rgba(54,116,207,.32);--side-light:rgba(24,38,66,.6);--pane:rgba(18,29,51,.86);--gleam:rgba(186,214,255,.2);--lens:linear-gradient(180deg,rgba(22,34,58,.94) 0%,rgba(16,26,46,.94) 100%);--rim:inset 0 1px 0 rgba(214,232,255,.14),0 8px 24px -10px rgba(2,6,16,.56)}
+@media (min-width:768px){body[data-style="apple"] #abyss-home-view .abyss-shell-header,body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-shell-header{background:transparent;border-bottom:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body[data-style="apple"] #abyss-home-view .abyss-tabbar{border-radius:999px;height:44px;padding:4px;gap:2px;border:1px solid rgba(196,214,238,.65)}
+body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-tabbar{border:1px solid rgba(154,196,255,.16);box-shadow:inset 0 1px 0 rgba(214,232,255,.18),0 8px 24px -10px rgba(2,6,16,.56)}
+body[data-style="apple"] #abyss-home-view .abyss-tab{border-radius:999px;height:34px;padding:0 18px;color:var(--ink-2);font-weight:550;background:transparent;box-shadow:none}
+body[data-style="apple"] #abyss-home-view .abyss-tab:hover,body[data-style="apple"] #abyss-home-view .abyss-tab.is-active .ic{color:var(--primary)}
+body[data-style="apple"] #abyss-home-view .abyss-tab.is-active{background:transparent;box-shadow:none;color:var(--primary);font-weight:650}
+}
+body[data-style="apple"] #abyss-home-view .abyss-tabbar .lg-travel-pill,body[data-style="apple"] .app-header .lg-travel-pill{border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.88) 0%,rgba(214,233,255,.78) 100%);border:1px solid rgba(64,132,232,.28);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.98),inset 0 -1px 0 rgba(37,99,199,.09),0 4px 14px -5px rgba(37,99,199,.26)}
+body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-tabbar .lg-travel-pill,body[data-style="apple"][data-theme="dark"] .app-header .lg-travel-pill{background:linear-gradient(180deg,rgba(96,158,255,.3) 0%,rgba(56,118,224,.2) 100%);border:1px solid rgba(130,188,255,.32);box-shadow:inset 0 1px 0 rgba(214,232,255,.28),0 4px 14px -6px rgba(43,111,232,.38)}
+body[data-style="apple"] #abyss-home-view .abyss-tabbar .lg-travel-pill::before,body[data-style="apple"] .app-header .lg-travel-pill::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(ellipse at 50% 108%,rgba(99,164,255,.26),transparent 72%);opacity:.72;pointer-events:none}
+body[data-style="apple"] #abyss-home-view .abyss-tabbar .lg-travel-pill::after,body[data-style="apple"] .app-header .lg-travel-pill::after{content:"";position:absolute;inset:1px 16% auto;height:1px;border-radius:999px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.96),transparent);opacity:.92;pointer-events:none}
+body[data-style="apple"] #abyss-home-view :is(.abyss-home-icon-btn,.abyss-back-practice-btn){border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.96) 0%,rgba(244,249,255,.88) 100%);border:1px solid rgba(198,215,238,.62);box-shadow:inset 0 1.5px 0 rgba(255,255,255,.98),0 5px 16px -6px rgba(32,78,152,.15),0 1px 2px rgba(32,78,152,.05);color:var(--ink)}
+body[data-style="apple"][data-theme="dark"] #abyss-home-view :is(.abyss-home-icon-btn,.abyss-back-practice-btn){background:linear-gradient(180deg,rgba(24,38,66,.9) 0%,rgba(16,26,46,.88) 100%);border-color:rgba(154,196,255,.18);box-shadow:inset 0 1px 0 rgba(214,232,255,.18),0 6px 16px -6px rgba(2,6,16,.52);color:var(--ink)}
+body[data-style="apple"] .bottom-dock-inner .dock-nav-btn.next-btn,body[data-style="apple"] #abyss-home-view .abyss-resume-card,body[data-style="apple"] #abyss-home-view .abyss-import-pill.is-primary{border-radius:999px;background:var(--primary-grad);color:#fff;border:1px solid rgba(255,255,255,.24);box-shadow:0 8px 20px -8px rgba(32,88,194,.44),0 2px 6px -2px rgba(32,88,194,.22),inset 0 1.5px 0 rgba(255,255,255,.34)}
+body[data-style="apple"] .bottom-dock-inner .dock-nav-btn.next-btn:hover,body[data-style="apple"] #abyss-home-view .abyss-resume-card:hover{filter:brightness(1.04)}
+body[data-style="apple"] #abyss-home-view .abyss-import-pill{border-radius:999px}
+body[data-style="apple"] #abyss-home-view .abyss-hero{border-radius:24px}
+body[data-style="apple"] #abyss-home-view .abyss-daily-ring{border-radius:50%}
+body[data-style="apple"] #abyss-home-view #abyss-set-exam-btn{border-radius:999px;border:1px solid rgba(196,214,238,.65);color:var(--ink-2)}
+body[data-style="apple"][data-theme="dark"] #abyss-home-view #abyss-set-exam-btn{color:var(--ink-2)}
+body[data-style="apple"] #abyss-home-view :is(.abyss-quick-btn:not(.is-quiet),.abyss-bento-col,.abyss-panel-card,.abyss-shelf-card,.abyss-card),body[data-style="apple"] #stats-screen :is(.stats-hero-card,.stats-section,.stats-total-item){border-radius:20px;border:1px solid rgba(210,224,242,.58);background:var(--surface);box-shadow:var(--shadow-1)}
+body[data-style="apple"][data-theme="dark"] #abyss-home-view :is(.abyss-quick-btn:not(.is-quiet),.abyss-bento-col,.abyss-panel-card,.abyss-shelf-card,.abyss-card),body[data-style="apple"][data-theme="dark"] #stats-screen :is(.stats-hero-card,.stats-section,.stats-total-item){border-color:rgba(154,196,255,.12)}
+body[data-style="apple"] #abyss-home-view .abyss-quick-btn.is-quiet{background:transparent;border-color:transparent;box-shadow:none}
+body[data-style="apple"] #abyss-home-view .abyss-quick-btn:not(.is-quiet) .abyss-quick-ic{border-radius:50%;border:none}
+body[data-style="apple"] #abyss-home-view .abyss-quick-btn.is-coral:not(.is-quiet) .abyss-quick-ic{background:var(--error-tint);color:var(--error)}
+body[data-style="apple"] #abyss-home-view .abyss-quick-btn:is(.is-brand,.is-jade):not(.is-quiet) .abyss-quick-ic{background:var(--primary-tint);color:var(--primary)}
+body[data-style="apple"] #abyss-home-view .abyss-shelf-card.is-current{border-radius:20px;box-shadow:var(--shadow-1)}
+body[data-style="apple"] #abyss-home-view .abyss-bento-col .study-hint:not(.study-milestone){border-radius:14px;padding:12px 14px;font-size:.8125rem;color:var(--ink-2)}
+body[data-style="apple"] #abyss-home-view .study-import-guide{border-radius:20px;border:1px dashed var(--line-strong);background:var(--surface);padding:24px 16px}
+body[data-style="apple"] #abyss-home-view .study-import-guide .abyss-bank-import-row{background:transparent;border:none;box-shadow:none;padding:0}
+body[data-style="apple"] #abyss-home-view .abyss-heat-grid{gap:5px}
+body[data-style="apple"] #abyss-home-view .abyss-heat-cell{border-radius:6px;background:#e3edf9;box-shadow:none}
+body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-heat-cell{background:#1a2840;box-shadow:none}
+body[data-style="apple"] #abyss-home-view .abyss-heat-scale i{border-radius:4px}
+html[data-lg-refract] body[data-style="apple"] #abyss-home-view :is(.abyss-tabbar,.abyss-home-icon-btn,.abyss-back-practice-btn){backdrop-filter:none;-webkit-backdrop-filter:none}
+body[data-style="apple"] #practice-more .zen-more-btn,body[data-style="apple"] .app-header .pill-btn{font-weight:550}
+body[data-style="apple"] .practice-header-capsule .pill-group{flex:0 0 auto;width:max-content;border-radius:999px;padding:3px;gap:2px;background:rgba(226,236,249,.76);border:1px solid rgba(192,212,238,.58);box-shadow:inset 0 1px 2px rgba(24,56,110,.06),0 1px 0 rgba(255,255,255,.85)}
+body[data-style="apple"][data-theme="dark"] .practice-header-capsule .pill-group{background:rgba(16,27,47,.88);border-color:rgba(154,196,255,.16);box-shadow:inset 0 1px 2px rgba(0,0,0,.35)}
+body[data-style="apple"] .practice-header-capsule .pill-btn{border-radius:999px;height:28px;min-height:28px;line-height:1;padding:0 13px;font-size:.8125rem;font-weight:550;color:var(--ink-2)}
+body[data-style="apple"] .practice-header-capsule .pill-btn.active{color:var(--primary-strong,var(--primary));font-weight:650;background:#fff;box-shadow:0 1px 3px rgba(20,48,96,.1)}
+body[data-style="apple"][data-theme="dark"] .practice-header-capsule .pill-btn.active{background:rgba(52,82,132,.9);color:#eef5ff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+body[data-style="apple"] .practice-header-capsule .pill-btn.wrong-tab.active{color:var(--error)}
+body[data-style="apple"] .practice-header-capsule .pill-btn.star-tab.active{color:var(--star)}
+body[data-style="apple"] .practice-header-capsule .pill-group:has(>.lg-travel-pill.is-ready) .pill-btn.active{background:transparent;box-shadow:none}
+body[data-style="apple"] .practice-header-capsule .pill-group>.lg-travel-pill{border-radius:999px;background:#fff;border:1px solid rgba(255,255,255,.92);box-shadow:0 1px 3px rgba(20,48,96,.1),0 3px 8px -3px rgba(37,99,199,.16)}
+body[data-style="apple"][data-theme="dark"] .practice-header-capsule .pill-group>.lg-travel-pill{background:linear-gradient(180deg,rgba(56,86,138,.94) 0%,rgba(40,66,110,.94) 100%);border-color:rgba(168,206,255,.24);box-shadow:0 2px 8px -2px rgba(0,0,0,.45)}
+body[data-style="apple"] .practice-header-capsule .lg-travel-pill::before,body[data-style="apple"] .practice-header-capsule .lg-travel-pill::after{display:none}
+body[data-style="apple"] #practice-more .zen-more-btn{min-height:36px;height:36px}
+@media (max-width:600px){body[data-style="apple"] .practice-header-capsule{gap:8px;min-height:36px}
+body[data-style="apple"] .practice-header-capsule .pill-group{padding:3px;gap:2px}
+body[data-style="apple"] .practice-header-capsule .pill-btn{height:28px;min-height:28px;padding:0 11px;font-size:.8125rem}
+}
+@media (max-width:360px){body[data-style="apple"] .practice-header-capsule{gap:5px}
+body[data-style="apple"] .practice-header-capsule .pill-group{padding:2px;gap:1px}
+body[data-style="apple"] .practice-header-capsule .pill-btn{height:26px;min-height:26px;padding:0 7px;font-size:.75rem}
+body[data-style="apple"] #practice-more .zen-more-btn{min-height:32px;height:32px;padding-inline:8px}
+}
+body[data-style="apple"] #abyss-cmdk-trigger.abyss-cmdk-trigger{border-radius:999px;background:linear-gradient(180deg,rgba(255,255,255,.96) 0%,rgba(244,249,255,.88) 100%);border:1px solid rgba(198,215,238,.62);box-shadow:inset 0 1px 0 rgba(255,255,255,.96),0 4px 14px -8px rgba(32,78,152,.14)}
+body[data-style="apple"][data-theme="dark"] #abyss-cmdk-trigger.abyss-cmdk-trigger{background:rgba(20,32,56,.86);border-color:rgba(154,196,255,.16)}
+body[data-style="apple"] #card-container .question-header-zen :is(button,.zen-action-btn,.zen-tool-pill,.zen-pill-btn){border-radius:999px;background:var(--surface);border:var(--stroke);color:var(--ink-2);box-shadow:var(--shadow-1)}
+body[data-style="apple"] #card-container .question-header-zen :is(button,.zen-action-btn,.zen-tool-pill,.zen-pill-btn):hover{background:var(--primary-tint);border-color:var(--primary-tint-2);color:var(--primary)}
+body[data-style="apple"] #practice-main #card-container.question-card{border:none;box-shadow:none;border-radius:0}
+body[data-style="apple"] #card-container #question-title{font-weight:600;letter-spacing:-.012em;line-height:1.6}
+body[data-style="apple"] #card-container #options-list .option-item,body[data-style="apple"] #exam-options-list .option-item{border-radius:16px}
+body[data-style="apple"] #card-container #options-list .option-item:not(.selected,.correct,.wrong,.missed),body[data-style="apple"] #exam-options-list .option-item:not(.selected,.correct,.wrong,.missed){background:var(--surface);border:var(--stroke);box-shadow:var(--shadow-1)}
+body[data-style="apple"] #card-container #options-list .option-item .option-key,body[data-style="apple"] #exam-options-list .option-item .option-key{border-radius:50%;font-weight:700}
+body[data-style="apple"] #card-container #options-list .option-item:not(.selected,.correct,.wrong,.missed) .option-key,body[data-style="apple"] #exam-options-list .option-item:not(.selected,.correct,.wrong,.missed) .option-key{background:var(--key-bg);color:var(--key-ink);border:1px solid transparent;box-shadow:none}
+body[data-style="apple"] #card-container #options-list .option-item.correct,body[data-style="apple"] #exam-options-list .option-item.correct{background:var(--answer-fill);border:1px solid var(--answer-line);box-shadow:none}
+body[data-style="apple"] #card-container #options-list .option-item.correct .option-key,body[data-style="apple"] #exam-options-list .option-item.correct .option-key{background:var(--answer-key);color:var(--answer-key-ink);border-color:transparent}
+body[data-style="apple"] #card-container #options-list .option-item.wrong,body[data-style="apple"] #exam-options-list .option-item.wrong{background:var(--error-tint);border:1px solid var(--error-line);box-shadow:none}
+body[data-style="apple"] #card-container #options-list .option-item.wrong .option-key,body[data-style="apple"] #exam-options-list .option-item.wrong .option-key{background:var(--error);color:#fff;border-color:transparent}
+body[data-style="apple"] #card-container #options-list .option-item .option-text{font-weight:400;line-height:1.6}
+body[data-style="apple"] #card-container #options-list .option-item.correct .option-text{font-weight:600}
+body[data-style="apple"] #card-container #analysis-panel{border-radius:18px;border:var(--stroke);background:var(--surface);box-shadow:var(--shadow-1)}
+body[data-style="apple"] .abyss-font-seg{border-radius:12px;background:var(--surface-2);border:var(--stroke)}
+body[data-style="apple"] .abyss-font-seg button{border-radius:9px}
+@media (min-width:900px){body[data-style="apple"]{--practice-question-size:calc(1.42rem * var(--question-font-scale, 1.15));--practice-option-size:calc(1.04rem * var(--option-font-scale, 1.15))}
+body[data-style="apple"] #practice-main #card-container.question-card{padding-block:28px 40px}
+body[data-style="apple"] #card-container .question-header-zen{margin-bottom:10px}
+body[data-style="apple"] #card-container #options-list .option-item{border-radius:18px}
+body[data-style="apple"] .bottom-dock-wrap .bottom-dock-inner{background:transparent;border:none;box-shadow:none;border-radius:0}
+body[data-style="apple"] .bottom-dock-wrap{background:var(--glass-bg);border-top:var(--stroke);box-shadow:none}
+}
+@media (max-width:767px){body[data-style="apple"] #abyss-home-view .abyss-shell-header{background:transparent;border:none;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body[data-style="apple"] #practice-main #card-container #options-list:not(:empty){flex:0 0 auto;gap:10px;justify-content:flex-start;margin-top:18px}
+body[data-style="apple"] #practice-main #card-container #options-list>.option-item{flex:0 0 auto;min-height:58px;padding:13px 14px;column-gap:12px;grid-template-columns:28px minmax(0,1fr) auto}
+body[data-style="apple"] #options-list .option-item .option-key{width:28px;height:28px;min-width:28px;font-size:.8125rem}
+body[data-style="apple"] #card-container #question-title{line-height:1.6}
+body[data-style="apple"] #abyss-home-view .abyss-tabbar{border-radius:999px}
+body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-tabbar{border-color:rgba(154,196,255,.18);box-shadow:0 12px 32px -10px rgba(2,6,16,.72),inset 0 1px 0 rgba(214,232,255,.18)}
+body[data-style="apple"] #abyss-home-view .abyss-tabbar .lg-travel-pill{border-radius:999px}
+}
+body[data-style="apple"] .bottom-dock-inner #open-sheet-view-btn,body[data-style="apple"] .bottom-dock-wrap .bottom-dock-inner .dock-nav-btn:not(.next-btn){background:transparent;border-color:transparent;box-shadow:none;border-radius:999px}
+@media (hover:hover) and (pointer:fine){body[data-style="apple"] .bottom-dock-inner #open-sheet-view-btn:hover,body[data-style="apple"] .bottom-dock-wrap .bottom-dock-inner .dock-nav-btn:not(.next-btn):hover{background:var(--primary-tint)}
 }
-body[data-style="apple"][data-theme="dark"] {
-  --horizon:
-    radial-gradient(ellipse 68% 52% at 94% 6%, rgba(43, 111, 232, 0.22), transparent 72%),
-    linear-gradient(180deg, #0d1628 0%, #09101d 100%);
-  --sky-light: rgba(54, 116, 207, 0.32);
-  --side-light: rgba(24, 38, 66, 0.6);
-  --pane: rgba(18, 29, 51, 0.86);
-  --gleam: rgba(186, 214, 255, 0.20);
-  --lens: linear-gradient(180deg, rgba(22, 34, 58, 0.94) 0%, rgba(16, 26, 46, 0.94) 100%);
-  --rim: inset 0 1px 0 rgba(214, 232, 255, 0.14), 0 8px 24px -10px rgba(2, 6, 16, 0.56);
-}
-
-/* 桌面端首页顶栏与顶部霜白玻璃胶囊按钮（无底条、无分界线，光效直通顶边） */
-@media (min-width: 768px) {
-  body[data-style="apple"] #abyss-home-view .abyss-shell-header,
-  body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-shell-header {
-    background: transparent;
-    border-bottom: none;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  body[data-style="apple"] #abyss-home-view .abyss-tabbar {
-    border-radius: 999px;
-    height: 44px;
-    padding: 4px;
-    gap: 2px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 249, 255, 0.86) 100%);
-    border: 1px solid rgba(196, 214, 238, 0.65);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.96),
-      0 6px 20px -10px rgba(32, 78, 152, 0.16),
-      0 1px 3px rgba(32, 78, 152, 0.05);
-  }
-  body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-tabbar {
-    background: linear-gradient(180deg, rgba(24, 38, 66, 0.90) 0%, rgba(15, 26, 46, 0.88) 100%);
-    border: 1px solid rgba(154, 196, 255, 0.16);
-    box-shadow:
-      inset 0 1px 0 rgba(214, 232, 255, 0.18),
-      0 8px 24px -10px rgba(2, 6, 16, 0.56);
-  }
-  body[data-style="apple"] #abyss-home-view .abyss-tab {
-    border-radius: 999px;
-    height: 34px;
-    padding: 0 18px;
-    color: var(--ink-2);
-    font-weight: 550;
-    background: transparent;
-    box-shadow: none;
-  }
-  body[data-style="apple"] #abyss-home-view .abyss-tab:hover {
-    color: var(--primary);
-  }
-  body[data-style="apple"] #abyss-home-view .abyss-tab.is-active {
-    background: transparent;
-    box-shadow: none;
-    color: var(--primary);
-    font-weight: 650;
-  }
-  body[data-style="apple"] #abyss-home-view .abyss-tab.is-active .ic {
-    color: var(--primary);
-  }
-}
-
-/* 清透冰蓝液态玻璃滑块（导航栏与顶部筛选胶囊共用） */
-body[data-style="apple"] #abyss-home-view .abyss-tabbar .lg-travel-pill,
-body[data-style="apple"] .app-header .lg-travel-pill {
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(214, 233, 255, 0.78) 100%);
-  border: 1px solid rgba(64, 132, 232, 0.28);
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -1px 0 rgba(37, 99, 199, 0.09),
-    0 4px 14px -5px rgba(37, 99, 199, 0.26);
-}
-body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-tabbar .lg-travel-pill,
-body[data-style="apple"][data-theme="dark"] .app-header .lg-travel-pill {
-  background: linear-gradient(180deg, rgba(96, 158, 255, 0.30) 0%, rgba(56, 118, 224, 0.20) 100%);
-  border: 1px solid rgba(130, 188, 255, 0.32);
-  box-shadow:
-    inset 0 1px 0 rgba(214, 232, 255, 0.28),
-    0 4px 14px -6px rgba(43, 111, 232, 0.38);
-}
-body[data-style="apple"] #abyss-home-view .abyss-tabbar .lg-travel-pill::before,
-body[data-style="apple"] .app-header .lg-travel-pill::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(ellipse at 50% 108%, rgba(99, 164, 255, 0.26), transparent 72%);
-  opacity: 0.72;
-  pointer-events: none;
-}
-body[data-style="apple"] #abyss-home-view .abyss-tabbar .lg-travel-pill::after,
-body[data-style="apple"] .app-header .lg-travel-pill::after {
-  content: "";
-  position: absolute;
-  inset: 1px 16% auto;
-  height: 1px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.96), transparent);
-  opacity: 0.92;
-  pointer-events: none;
-}
-
-/* 顶部独立霜白玻璃胶囊按钮（返回刷题 / 主题 / 设置） */
-body[data-style="apple"] #abyss-home-view :is(.abyss-home-icon-btn, .abyss-back-practice-btn) {
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 249, 255, 0.88) 100%);
-  border: 1px solid rgba(198, 215, 238, 0.62);
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
-    0 5px 16px -6px rgba(32, 78, 152, 0.15),
-    0 1px 2px rgba(32, 78, 152, 0.05);
-  color: var(--ink);
-}
-body[data-style="apple"][data-theme="dark"] #abyss-home-view :is(.abyss-home-icon-btn, .abyss-back-practice-btn) {
-  background: linear-gradient(180deg, rgba(24, 38, 66, 0.90) 0%, rgba(16, 26, 46, 0.88) 100%);
-  border-color: rgba(154, 196, 255, 0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(214, 232, 255, 0.18),
-    0 6px 16px -6px rgba(2, 6, 16, 0.52);
-  color: var(--ink);
-}
-
-/* 全站主按钮：饱满晴空钴蓝渐变胶囊 */
-body[data-style="apple"] .bottom-dock-inner .dock-nav-btn.next-btn,
-body[data-style="apple"] #abyss-home-view .abyss-resume-card,
-body[data-style="apple"] #abyss-home-view .abyss-import-pill.is-primary {
-  border-radius: 999px;
-  background: var(--primary-grad);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  box-shadow:
-    0 8px 20px -8px rgba(32, 88, 194, 0.44),
-    0 2px 6px -2px rgba(32, 88, 194, 0.22),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.34);
-}
-body[data-style="apple"] .bottom-dock-inner .dock-nav-btn.next-btn:hover,
-body[data-style="apple"] #abyss-home-view .abyss-resume-card:hover {
-  filter: brightness(1.04);
-}
-body[data-style="apple"] #abyss-home-view .abyss-import-pill {
-  border-radius: 999px;
-}
-
-/* 首页 Hero 主卡：24px 大圆角白底 + 右上角清澈冰蓝柔光 */
-body[data-style="apple"] #abyss-home-view .abyss-hero {
-  border-radius: 24px;
-  background:
-    radial-gradient(ellipse 54% 86% at 96% 4%, rgba(168, 212, 255, 0.46), transparent 72%),
-    #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.94);
-  box-shadow: var(--shadow-1);
-}
-body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-hero {
-  background:
-    radial-gradient(ellipse 56% 86% at 96% 4%, rgba(54, 116, 207, 0.34), transparent 72%),
-    var(--surface);
-  border: 1px solid rgba(154, 196, 255, 0.16);
-}
-body[data-style="apple"] #abyss-home-view .abyss-hero-stats {
-  background: rgba(255, 255, 255, 0.72);
-  border-top: 1px solid rgba(210, 224, 242, 0.55);
-}
-body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-hero-stats {
-  background: rgba(14, 24, 42, 0.52);
-  border-top: 1px solid rgba(154, 196, 255, 0.12);
-}
-body[data-style="apple"] #abyss-home-view .abyss-daily-ring {
-  background: rgba(255, 255, 255, 0.80);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.96),
-    0 8px 22px -10px rgba(32, 78, 152, 0.22);
-  border-radius: 50%;
-}
-body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-daily-ring {
-  background: rgba(20, 32, 56, 0.76);
-  box-shadow: inset 0 1px 0 rgba(214, 232, 255, 0.16);
-}
-body[data-style="apple"] #abyss-home-view #abyss-set-exam-btn {
-  border-radius: 999px;
-  border: 1px solid rgba(196, 214, 238, 0.65);
-  background: rgba(255, 255, 255, 0.78);
-  color: var(--ink-2);
-}
-body[data-style="apple"][data-theme="dark"] #abyss-home-view #abyss-set-exam-btn {
-  border-color: rgba(154, 196, 255, 0.18);
-  background: rgba(24, 38, 66, 0.72);
-  color: var(--ink-2);
-}
-
-/* 常用操作 / 章节进度 / 学习足迹 / 题库 / 我的：20px 大圆角白底浮卡 */
-body[data-style="apple"] #abyss-home-view :is(.abyss-quick-btn:not(.is-quiet), .abyss-bento-col, .abyss-panel-card, .abyss-shelf-card, .abyss-card),
-body[data-style="apple"] #stats-screen :is(.stats-hero-card, .stats-section, .stats-total-item) {
-  border-radius: 20px;
-  border: 1px solid rgba(210, 224, 242, 0.58);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-}
-body[data-style="apple"][data-theme="dark"] #abyss-home-view :is(.abyss-quick-btn:not(.is-quiet), .abyss-bento-col, .abyss-panel-card, .abyss-shelf-card, .abyss-card),
-body[data-style="apple"][data-theme="dark"] #stats-screen :is(.stats-hero-card, .stats-section, .stats-total-item) {
-  border-color: rgba(154, 196, 255, 0.12);
-}
-body[data-style="apple"] #abyss-home-view .abyss-quick-btn.is-quiet {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
-body[data-style="apple"] #abyss-home-view .abyss-quick-btn:not(.is-quiet) .abyss-quick-ic {
-  border-radius: 50%;
-  border: none;
-}
-body[data-style="apple"] #abyss-home-view .abyss-quick-btn.is-coral:not(.is-quiet) .abyss-quick-ic {
-  background: var(--error-tint);
-  color: var(--error);
-}
-body[data-style="apple"] #abyss-home-view .abyss-quick-btn:is(.is-brand, .is-jade):not(.is-quiet) .abyss-quick-ic {
-  background: var(--primary-tint);
-  color: var(--primary);
-}
-body[data-style="apple"] #abyss-home-view .abyss-shelf-card.is-current {
-  border-radius: 20px;
-  border: 1.5px solid var(--primary);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-}
-body[data-style="apple"] #abyss-home-view .abyss-bento-col .study-hint:not(.study-milestone) {
-  background: var(--surface-2);
-  border-radius: 14px;
-  padding: 12px 14px;
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-body[data-style="apple"] #abyss-home-view .study-import-guide {
-  border-radius: 20px;
-  border: 1px dashed var(--line-strong);
-  background: var(--surface);
-  padding: 24px 16px;
-}
-body[data-style="apple"] #abyss-home-view .study-import-guide .abyss-bank-import-row {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-}
-
-/* 学习足迹热力图：清澈冰蓝柔和圆角方格 */
-body[data-style="apple"] #abyss-home-view .abyss-heat-grid {
-  gap: 5px;
-}
-body[data-style="apple"] #abyss-home-view .abyss-heat-cell {
-  border-radius: 6px;
-  background: #e3edf9;
-  box-shadow: none;
-}
-body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-heat-cell {
-  background: #1a2840;
-  box-shadow: none;
-}
-body[data-style="apple"] #abyss-home-view .abyss-heat-scale i {
-  border-radius: 4px;
-}
-
-/* 主页高频滚动区域关闭昂贵实时滤镜，用高透渐变玻璃面保持质感与满帧滚动 */
-html[data-lg-refract] body[data-style="apple"] #abyss-home-view :is(.abyss-tabbar, .abyss-home-icon-btn, .abyss-back-practice-btn) {
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-/* 刷题页顶部胶囊筛选栏与工具按钮（同心分段轨道 + 纯净浮起滑块） */
-body[data-style="apple"] #practice-more .zen-more-btn,
-body[data-style="apple"] .app-header .pill-btn {
-  font-weight: 550;
-}
-body[data-style="apple"] .practice-header-capsule .pill-group {
-  flex: 0 0 auto;
-  width: max-content;
-  border-radius: 999px;
-  padding: 3px;
-  gap: 2px;
-  background: rgba(226, 236, 249, 0.76);
-  border: 1px solid rgba(192, 212, 238, 0.58);
-  box-shadow: inset 0 1px 2px rgba(24, 56, 110, 0.06), 0 1px 0 rgba(255, 255, 255, 0.85);
-}
-body[data-style="apple"][data-theme="dark"] .practice-header-capsule .pill-group {
-  background: rgba(16, 27, 47, 0.88);
-  border-color: rgba(154, 196, 255, 0.16);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
-}
-body[data-style="apple"] .practice-header-capsule .pill-btn {
-  border-radius: 999px;
-  height: 28px;
-  min-height: 28px;
-  line-height: 1;
-  padding: 0 13px;
-  font-size: 0.8125rem;
-  font-weight: 550;
-  color: var(--ink-2);
-}
-body[data-style="apple"] .practice-header-capsule .pill-btn.active {
-  color: var(--primary-strong, var(--primary));
-  font-weight: 650;
-  background: #ffffff;
-  box-shadow: 0 1px 3px rgba(20, 48, 96, 0.10);
-}
-body[data-style="apple"][data-theme="dark"] .practice-header-capsule .pill-btn.active {
-  background: rgba(52, 82, 132, 0.9);
-  color: #eef5ff;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
-}
-body[data-style="apple"] .practice-header-capsule .pill-btn.wrong-tab.active {
-  color: var(--error);
-}
-body[data-style="apple"] .practice-header-capsule .pill-btn.star-tab.active {
-  color: var(--star);
-}
-body[data-style="apple"] .practice-header-capsule .pill-group:has(> .lg-travel-pill.is-ready) .pill-btn.active {
-  background: transparent;
-  box-shadow: none;
-}
-body[data-style="apple"] .practice-header-capsule .pill-group > .lg-travel-pill {
-  border-radius: 999px;
-  background: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  box-shadow: 0 1px 3px rgba(20, 48, 96, 0.10), 0 3px 8px -3px rgba(37, 99, 199, 0.16);
-}
-body[data-style="apple"][data-theme="dark"] .practice-header-capsule .pill-group > .lg-travel-pill {
-  background: linear-gradient(180deg, rgba(56, 86, 138, 0.94) 0%, rgba(40, 66, 110, 0.94) 100%);
-  border-color: rgba(168, 206, 255, 0.24);
-  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.45);
-}
-body[data-style="apple"] .practice-header-capsule .lg-travel-pill::before,
-body[data-style="apple"] .practice-header-capsule .lg-travel-pill::after {
-  display: none;
-}
-body[data-style="apple"] #practice-more .zen-more-btn {
-  min-height: 36px;
-  height: 36px;
-}
-@media (max-width: 600px) {
-  body[data-style="apple"] .practice-header-capsule {
-    gap: 8px;
-    min-height: 36px;
-  }
-  body[data-style="apple"] .practice-header-capsule .pill-group {
-    padding: 3px;
-    gap: 2px;
-  }
-  body[data-style="apple"] .practice-header-capsule .pill-btn {
-    height: 28px;
-    min-height: 28px;
-    padding: 0 11px;
-    font-size: 0.8125rem;
-  }
-}
-@media (max-width: 360px) {
-  body[data-style="apple"] .practice-header-capsule {
-    gap: 5px;
-  }
-  body[data-style="apple"] .practice-header-capsule .pill-group {
-    padding: 2px;
-    gap: 1px;
-  }
-  body[data-style="apple"] .practice-header-capsule .pill-btn {
-    height: 26px;
-    min-height: 26px;
-    padding: 0 7px;
-    font-size: 0.75rem;
-  }
-  body[data-style="apple"] #practice-more .zen-more-btn {
-    min-height: 32px;
-    height: 32px;
-    padding-inline: 8px;
-  }
-}
-body[data-style="apple"] #abyss-cmdk-trigger.abyss-cmdk-trigger {
-  border-radius: 999px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(244, 249, 255, 0.88) 100%);
-  border: 1px solid rgba(198, 215, 238, 0.62);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 4px 14px -8px rgba(32, 78, 152, 0.14);
-}
-body[data-style="apple"][data-theme="dark"] #abyss-cmdk-trigger.abyss-cmdk-trigger {
-  background: rgba(20, 32, 56, 0.86);
-  border-color: rgba(154, 196, 255, 0.16);
-}
-body[data-style="apple"] #card-container .question-header-zen :is(button, .zen-action-btn, .zen-tool-pill, .zen-pill-btn) {
-  border-radius: 999px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--ink-2);
-  box-shadow: var(--shadow-1);
-}
-body[data-style="apple"] #card-container .question-header-zen :is(button, .zen-action-btn, .zen-tool-pill, .zen-pill-btn):hover {
-  background: var(--primary-tint);
-  border-color: var(--primary-tint-2);
-  color: var(--primary);
-}
-
-/* 刷题主区、柔和圆角选项卡片与圆形淡蓝字母键帽 */
-body[data-style="apple"] #practice-main #card-container.question-card {
-  border: none;
-  box-shadow: none;
-  border-radius: 0;
-}
-body[data-style="apple"] #card-container #question-title {
-  font-weight: 600;
-  letter-spacing: -0.012em;
-  line-height: 1.6;
-}
-body[data-style="apple"] #card-container #options-list .option-item,
-body[data-style="apple"] #exam-options-list .option-item {
-  border-radius: 16px;
-}
-body[data-style="apple"] #card-container #options-list .option-item:not(.selected, .correct, .wrong, .missed),
-body[data-style="apple"] #exam-options-list .option-item:not(.selected, .correct, .wrong, .missed) {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-1);
-}
-body[data-style="apple"] #card-container #options-list .option-item .option-key,
-body[data-style="apple"] #exam-options-list .option-item .option-key {
-  border-radius: 50%;
-  font-weight: 700;
-}
-body[data-style="apple"] #card-container #options-list .option-item:not(.selected, .correct, .wrong, .missed) .option-key,
-body[data-style="apple"] #exam-options-list .option-item:not(.selected, .correct, .wrong, .missed) .option-key {
-  background: var(--key-bg);
-  color: var(--key-ink);
-  border: 1px solid transparent;
-  box-shadow: none;
-}
-body[data-style="apple"] #card-container #options-list .option-item.correct,
-body[data-style="apple"] #exam-options-list .option-item.correct {
-  background: var(--answer-fill);
-  border: 1px solid var(--answer-line);
-  box-shadow: none;
-}
-body[data-style="apple"] #card-container #options-list .option-item.correct .option-key,
-body[data-style="apple"] #exam-options-list .option-item.correct .option-key {
-  background: var(--answer-key);
-  color: var(--answer-key-ink);
-  border-color: transparent;
-}
-body[data-style="apple"] #card-container #options-list .option-item.wrong,
-body[data-style="apple"] #exam-options-list .option-item.wrong {
-  background: var(--error-tint);
-  border: 1px solid var(--error-line);
-  box-shadow: none;
-}
-body[data-style="apple"] #card-container #options-list .option-item.wrong .option-key,
-body[data-style="apple"] #exam-options-list .option-item.wrong .option-key {
-  background: var(--error);
-  color: #ffffff;
-  border-color: transparent;
-}
-body[data-style="apple"] #card-container #options-list .option-item .option-text {
-  font-weight: 400;
-  line-height: 1.6;
-}
-body[data-style="apple"] #card-container #options-list .option-item.correct .option-text {
-  font-weight: 600;
-}
-body[data-style="apple"] #card-container #analysis-panel {
-  border-radius: 18px;
-  border: 1px solid var(--line);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-}
-
-/* 偏好分段开关 */
-body[data-style="apple"] :is(.abyss-font-seg, .study-seg) {
-  border-radius: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-}
-body[data-style="apple"] :is(.abyss-font-seg button, .study-seg button) {
-  border-radius: 9px;
-}
-
-/* 桌面端字号与底部栏比例 */
-@media (min-width: 900px) {
-  body[data-style="apple"] {
-    --practice-question-size: calc(1.42rem * var(--question-font-scale, 1.15));
-    --practice-option-size: calc(1.04rem * var(--option-font-scale, 1.15));
-  }
-  body[data-style="apple"] #practice-main #card-container.question-card { padding-block: 28px 40px; }
-  body[data-style="apple"] #card-container .question-header-zen { margin-bottom: 10px; }
-  body[data-style="apple"] #card-container #options-list .option-item { border-radius: 18px; }
-  body[data-style="apple"] .bottom-dock-wrap .bottom-dock-inner {
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    border-radius: 0;
-  }
-  body[data-style="apple"] .bottom-dock-wrap {
-    background: var(--glass-bg);
-    border-top: 1px solid var(--line);
-    box-shadow: none;
-  }
-}
-
-/* 移动端紧凑选项与悬浮玻璃底栏导航 */
-@media (max-width: 767px) {
-  body[data-style="apple"] #abyss-home-view .abyss-shell-header {
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  body[data-style="apple"] #practice-main #card-container #options-list:not(:empty) {
-    flex: 0 0 auto;
-    gap: 10px;
-    justify-content: flex-start;
-    margin-top: 18px;
-  }
-  body[data-style="apple"] #practice-main #card-container #options-list > .option-item {
-    flex: 0 0 auto;
-    min-height: 58px;
-    padding: 13px 14px;
-    column-gap: 12px;
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-  }
-  body[data-style="apple"] #options-list .option-item .option-key {
-    width: 28px;
-    height: 28px;
-    min-width: 28px;
-    font-size: .8125rem;
-  }
-  body[data-style="apple"] #card-container #question-title { line-height: 1.6; }
-  body[data-style="apple"] #abyss-home-view .abyss-tabbar {
-    border-radius: 999px;
-    border: 1px solid rgba(196, 214, 238, 0.68);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 249, 255, 0.88) 100%);
-    box-shadow: 0 10px 28px -10px rgba(32, 78, 152, 0.22), inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
-  }
-  body[data-style="apple"][data-theme="dark"] #abyss-home-view .abyss-tabbar {
-    border-color: rgba(154, 196, 255, 0.18);
-    background: linear-gradient(180deg, rgba(22, 36, 62, 0.94) 0%, rgba(13, 22, 40, 0.92) 100%);
-    box-shadow: 0 12px 32px -10px rgba(2, 6, 16, 0.72), inset 0 1px 0 rgba(214, 232, 255, 0.18);
-  }
-  body[data-style="apple"] #abyss-home-view .abyss-tabbar .lg-travel-pill {
-    border-radius: 999px;
-  }
-}
-
-/* 底栏次操作以图标和文字呈现，不再为每个动作单独套一层胶囊。 */
-body[data-style="apple"] .bottom-dock-inner #open-sheet-view-btn,
-body[data-style="apple"] .bottom-dock-wrap .bottom-dock-inner .dock-nav-btn:not(.next-btn) {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  border-radius: 999px;
-}
-@media (hover: hover) and (pointer: fine) {
-  body[data-style="apple"] .bottom-dock-inner #open-sheet-view-btn:hover,
-  body[data-style="apple"] .bottom-dock-wrap .bottom-dock-inner .dock-nav-btn:not(.next-btn):hover {
-    background: var(--primary-tint);
-  }
-}
-

@@ -1,4 +1,5 @@
 // [分片→app.js] bindEvents() 总入口：按顺序调用 20_10~20_50 的绑定子方法；另有自定义快捷键弹窗与角标同步｜只改分片；改完 npm run build:app
+QuizFeatures.define(class EventsNavigation {
   bindEvents() {
     // 事件绑定按界面区域拆成多个子方法，按原注册顺序依次调用；this 指向与闭包行为保持不变
     this.bindHeaderDrawerEvents();
@@ -80,7 +81,7 @@
   }
 
   /**
-   * 同步更新主界面上的快捷键提示角标（置信度按钮、大屏右侧伴侣卡、解析折叠与沉浸模式提示）。
+   * 同步更新主界面上的快捷键提示角标（大屏右侧伴侣卡、解析折叠与沉浸模式提示）。
    */
   syncShortcutBadgesUI() {
     if (!this.isDesktopShortcuts) return;
@@ -112,4 +113,11 @@
     const reciteOptTransBtn = document.getElementById('toggle-recite-opt-trans-btn');
     if (reciteOptTransBtn) reciteOptTransBtn.title = `背题模式下隐藏/显示选项汉译 (快捷键 ${fmt('toggle_recite_opt_trans')})`;
   }
-
+}, {
+  inputs: '_recordingShortcutAction _shortcutLiveKey _shortcutPreview',
+  state: 'isDesktopShortcuts',
+  services: 'bindBackupSyncEvents bindExamEvents bindHeaderDrawerEvents bindInteractionDetailEvents' + ' ' +
+    'bindKeyboardGlobalEvents bindPracticeToolbarEvents bindResetAndOverlayEvents bindSheetTileEvents' + ' ' +
+    'bindToolbarNotesHeaderEvents bindVocabEvents canShortcutsCoexist escapeHtml formatShortcutKey' + ' ' +
+    'getEffectiveShortcutKey getShortcutSchema isDesktopShortcutEnv'
+});

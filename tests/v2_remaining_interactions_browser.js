@@ -44,7 +44,7 @@ withBrowserAudit(out,async({cdp,evaluate,baseUrl,pageErrors})=>{
       await cdp('Input.dispatchMouseEvent',{type:'mouseMoved',x:width-5,y:width===390?839:895});
       await delay(350);
       const dimmed=await evaluate("[...document.querySelectorAll('#options-list .option-item.locked:not(.correct):not(.wrong):not(.user-selected)')].map(e=>({opacity:Number(getComputedStyle(e).opacity),classes:e.className,animation:getComputedStyle(e).animationName,hover:e.matches(':hover')}))");
-      assert(dimmed.every(e=>Math.abs(e.opacity-.42)<.01),JSON.stringify(dimmed));
+      assert(dimmed.length===2 && dimmed.every(e=>Math.abs(e.opacity-.60)<.01),JSON.stringify(dimmed));
       await shot(label+'-multiple');
       phase=label+' analysis';
       await evaluate("app.currentIndex=0;app.renderCurrentQuestion();app.handleOptionClick('B');document.querySelector('#practice-result-more').open=true;true");
@@ -117,7 +117,8 @@ withBrowserAudit(out,async({cdp,evaluate,baseUrl,pageErrors})=>{
       if(width===1440){
         phase=label+' splitter and keycaps';
         await evaluate("app.setDesktopLayout('split-analysis',false);true");await delay(150);
-        assert.equal(await evaluate("document.querySelector('.dl-splitter').getBoundingClientRect().width"),48);
+        const splitterWidth = await evaluate("document.querySelector('.dl-splitter').getBoundingClientRect().width");
+        assert(Math.abs(splitterWidth - 48) < .01, '分栏拖动区宽度应为 48px，实测 ' + splitterWidth);
         await evaluate("document.querySelector('.dl-splitter').focus();true");await key('End');
         assert.equal(await evaluate("document.querySelector('.dl-splitter').getAttribute('aria-valuenow')"),'60');
         await key('Home');assert.equal(await evaluate("document.querySelector('.dl-splitter').getAttribute('aria-valuenow')"),'20');

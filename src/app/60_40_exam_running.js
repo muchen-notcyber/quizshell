@@ -1,4 +1,5 @@
 // [分片→app.js] 组卷开考、防后台节流的倒计时、模考作答判定与渲染｜只改分片；改完 npm run build:app
+QuizFeatures.define(class ExamRunning {
   // 组卷开考：Fisher-Yates 乱序抽题，基于真实时间差的倒计时 (防后台节流)
   startExam() {
     // 进入模考前停止练习界面的朗读与自动切题状态
@@ -384,4 +385,21 @@
 
     this.updateExamHud();
   }
-
+}, {
+  inputs: '_tool currentBankId desktopLayout dom examConfig showEnglishTranslation',
+  state: '_activeStealthQuestion _examTimer _examTimerTickCount _practiceContext _viewingStealthQuestion' + ' ' +
+    'examSelectedChapters examSession',
+  elements: 'examAnalysisInner examAnsweredTag examBody examCard examCorrectAnswer examEmptyBox examIdxTag' + ' ' +
+    'examMultiSubmitBtn examMultiSubmitWrap examMultiTip examOptionsList examQuestionTitle' + ' ' +
+    'examResultBanner examResultScreen examReviewPanel examScreen examSheetOverlay examSpeakBtn' + ' ' +
+    'examStemTransBadge examStemTransBox examStemTransText examTimer examTypeTag examUserAnswer' + ' ' +
+    'examUserAnswerWrap',
+  services: 'applyQuestionOptionsLayout clearAutoAdvanceTimers clearTextSelection closeExamSetup composePaper' + ' ' +
+    'endLessonSession escapeHtml extractAnswerKeySet fitQuestionFontSize formatAnswerTranslation' + ' ' +
+    'formatQuestionStem formatRichText freezePaper getBankShortName getCurrentBank getQuestionDisplayView' + ' ' +
+    'getSelectedTextInfo handleExamOptionClick hasActiveTextSelection hideTextTransCard' + ' ' +
+    'isDesktopShortcutEnv isMultipleQuestion loadExamChapterSelection normalizeAnswerKeys readingText' + ' ' +
+    'renderAnalysisDetails resolveCanonicalAnswerKeys runHook saveExamDraft setupExamMark' + ' ' +
+    'setupImageFallbacks showToast stopSpeaking stripHtml submitExam syncPinnedImageForQuestion' + ' ' +
+    'syncSpeakButtons trackExamTime unpinQuestionImage updateExamHud updateMultiSummary'
+});

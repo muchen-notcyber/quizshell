@@ -341,7 +341,7 @@ class TestDualTrackUpdater(unittest.TestCase):
                 errors="replace",
             )
             self.assertNotEqual(proc.returncode, 0, "缺失租户密钥时 build_apple_package.py 必须报错中止")
-            self.assertIn("FileNotFoundError", proc.stderr)
+            self.assertIn("ValueError", proc.stderr)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
 

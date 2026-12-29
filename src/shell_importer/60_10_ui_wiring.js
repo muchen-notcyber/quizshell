@@ -35,16 +35,83 @@
     }
   }
 
+  async function readLocalDocument(file){
+    const image=/\.(png|jpe?g|webp|tiff?)$/i.test(file.name);
+    const max=image?1:4;
+    if(file.size>max*DocBank.MiB)throw Error('文档上限 '+max+' MiB，请拆分后导入');
+    const data=new Uint8Array(await file.arrayBuffer());
+    if(image)return transcriptionDraft(data,file.name);
+    if(/\.pdf$/i.test(file.name))return pdfDocument(data,file.name);
+    async function parseWithProgress(run){
+      const dlg=document.createElement('dialog');
+      dlg.className='revision-preview';dlg.id='doc-reading';
+      dlg.innerHTML='<header><h3 role="status">正在读取本机文档…</h3><button>取消</button></header>';
+      document.body.append(dlg);
+      let cancelled=false,last=0;
+      dlg.oncancel=dlg.querySelector('button').onclick=e=>{e.preventDefault();cancelled=true;};
+      async function pause(message,force=false){
+        if(!force&&performance.now()-last<16)return;
+        dlg.querySelector('h3').textContent=message;
+        await new Promise(resolve=>setTimeout(resolve,12));
+        if(cancelled)throw Error('已取消，未保存任何题目。可重新选择原文件');
+        last=performance.now();
+      }
+      try{
+        dlg.showModal();
+        await pause('正在读取本机文档…',true);
+        const draft=await run(pause);
+        await pause('校验 '+draft.rows.length+' 题…',true);
+        return draft;
+      }finally{dlg.remove();}
+    }
+    let draft;
+    if(/\.(docx|xlsx|odt|ods|pptx)$/i.test(file.name)){
+      draft=await parseWithProgress(pause=>officeDocument(data,file.name,pause));
+    }else if(/\.(html?|rtf|aiken)$/i.test(file.name)){
+      draft=await parseWithProgress(pause=>richDocument(data,file.name,pause));
+    }else{
+      try{
+        draft=await parseWithProgress(pause=>DocBank.parseAsync(data,file.name,pause));
+      }catch(e){
+        if(e?.code!=='TEXT_ENCODING_REQUIRED')throw e;
+        const encoding=await chooseTextEncoding(data,file.name);
+        if(!encoding)return null;
+        draft=await parseWithProgress(pause=>DocBank.parseAsync(data,file.name,pause,{encoding}));
+      }
+    }
+    if(new Blob([JSON.stringify(draft)]).size>DocBank.draftLimit)throw Error('校对文档超过 12 MiB，请拆分');
+    return draft;
+  }
+  let readingDocument=false;
   async function handleFile(file) {
     if (!file) return;
+    if (/\.(txt|md|markdown|tsv|csv|docx|xlsx|odt|ods|pptx|html?|rtf|aiken|pdf|png|jpe?g|webp|tiff?)$/i.test(file.name)) {
+      if(readingDocument||document.getElementById('doc-review')||document.getElementById('doc-encoding'))return _app?.showToast?.('请先完成当前文档');
+      readingDocument=true;
+      try{
+        const draft=await readLocalDocument(file);
+        if(draft)openDocumentReview(draft);
+        else _app?.showToast?.('已取消，未写入任何题目');
+      }
+      catch(e){_app?.showToast?.(e.message);}
+      finally{readingDocument=false;}
+      return;
+    }
+    if(/\.bmp$/i.test(file.name)){
+      _app?.showToast?.('图片尚无本地 OCR，请先在本机转录为 TXT 后逐题校对');return;
+    }
+    if(/\.(doc|xls|ppt|wps|et|docm|xlsm|pptm|gift|xml)$/i.test(file.name)){
+      _app?.showToast?.('请在本机另存为无宏 DOCX、XLSX、文字 PDF 或 UTF-8 文本，再逐题核对');return;
+    }
     const buf = await file.arrayBuffer();
     const bytes = new Uint8Array(buf);
-    const res = await importAndApply(bytes, file.name, null, { transferable: true });
+    const localJson=/\.json$/i.test(file.name)&&/^\s*\{/.test(new TextDecoder().decode(bytes.subarray(0,128)));
+    const res = await importAndApply(bytes, file.name, null, { transferable: true,[privateJson]:localJson });
     // 仅当发生真正的 Worker 异常崩溃且缓冲区已脱管（非业务致命错误）时，重新读取 File 并纯主线程兜底完成
     if (!res && _lastImportError && _lastImportError._workerDetached && bytes.buffer && bytes.buffer.byteLength === 0) {
       try {
         const retryBuf = await file.arrayBuffer();
-        await importAndApply(new Uint8Array(retryBuf), file.name, null, { useWorker: false });
+        await importAndApply(new Uint8Array(retryBuf), file.name, null, { useWorker: false,[privateJson]:localJson });
       } catch (_) {}
     }
   }
@@ -67,7 +134,7 @@
     if (!bridge || typeof bridge.pendingImportInfo !== 'function') return;
     // 锁覆盖元信息读取。导入期间仅记录通知，不缓存可能已经被原生替换的文件。
     _viewImporting = true;
-    const attempted = new Set();
+    const attempted = new Set(), skipped = new Set();
     try {
       do {
         _viewPending = false;
@@ -76,9 +143,17 @@
         catch (_) { continue; }
         if (!Number.isSafeInteger(meta?.size) || meta.size <= 0) continue;
         const token = meta.token == null ? null : String(meta.token);
-        if (attempted.has(token)) continue;
+        if (attempted.has(token)) {
+          // 单个失败文件留待重试。若后面还有文件，只移除已报错的队首，避免阻塞。
+          if (meta.hasNext && token !== null && !skipped.has(token)) {
+            skipped.add(token);
+            await bridge.consumePendingImport(meta.token);
+            _viewPending = true;
+          }
+          continue;
+        }
         attempted.add(token);
-        await importViewFile(bridge, meta);
+        if (await importViewFile(bridge, meta) === "busy") break;
         // 原生槽可能在解析期间已更换而通知尚未到达。每次只接续不同的 token。
         if (token !== null) _viewPending = true;
       } while (_viewPending);
@@ -96,7 +171,7 @@
       }
       if (_busy) {
         if (_app && _app.showToast) _app.showToast('当前正在导入其他题库，请稍候重试打开文件');
-        return;
+        return 'busy';
       }
 
       const rawChunk = meta.chunk > 0 ? meta.chunk : 262143;
@@ -217,6 +292,7 @@
 
   function initUI(app) {
     _app = app;
+    document.getElementById('settings-edit-doc-bank')?.addEventListener('click',editLocalDocument);
     const input = document.getElementById('shell-bank-file-input');
     if (input) input.addEventListener('change', (e) => {
       const f = e.target.files && e.target.files[0];

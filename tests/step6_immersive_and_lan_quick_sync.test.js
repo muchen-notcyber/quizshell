@@ -44,8 +44,8 @@ console.log('✓ [2/5] Windows 桌面端快速同步与设备名校验通过');
 const html = read('index.html');
 const css = read('style.css');
 
-assert(css.includes('--safe-top: env(safe-area-inset-top, 0px);'), 'style.css 应定义 --safe-top 变量');
-assert(css.includes('--keyboard-inset-bottom: 0px;'), 'style.css 应定义 --keyboard-inset-bottom 变量');
+assert(/--safe-top:\s*env\(safe-area-inset-top,\s*0px\)\s*[;}]/.test(css), 'style.css 应定义 --safe-top 变量');
+assert(/--keyboard-inset-bottom:\s*0(?:px)?\s*[;}]/.test(css), 'style.css 应定义 --keyboard-inset-bottom 变量');
 assert(css.includes('.modal-overlay.fullpage-modal'), 'style.css 应定义 .fullpage-modal 统一规范');
 assert(!/\.vocab-modal-window\s*,[\s\S]{0,120}max-width:\s*820px/.test(css), '生词本宽屏 820px 小窗限制应已移除');
 

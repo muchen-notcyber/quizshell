@@ -64,8 +64,8 @@ test('P2-3: 模考草稿恢复与多选暂存统一使用 String(q.id) 作为 Ma
 
 test('P2-4: 顶栏下拉菜单抬升层叠上下文避开画笔栏/钉住附图并注册进 OverlayStack 消费 Esc', () => {
   const css = read('style.css');
-  assert.ok(css.includes('--z-header-dropdown-open: 138;'), '应定义介于 pinned-image(135) 与 home(145) 之间的层级令牌');
-  assert.ok(css.includes('.app-header.has-open-dropdown') && css.includes(':has(#practice-more.is-open, #header-view-menu[open]'), '顶栏展开下拉菜单时应抬升 z-index');
+  assert.ok(/--z-header-dropdown-open:\s*138\s*[;}]/.test(css), '应定义介于 pinned-image(135) 与 home(145) 之间的层级令牌');
+  assert.ok(css.includes('.app-header.has-open-dropdown') && /:has\(#practice-more\.is-open,\s*#header-view-menu\[open\]/.test(css), '顶栏展开下拉菜单时应抬升 z-index');
 
   const overlaySrc = read('src/app/00_prelude_eventbus.js');
   assert.ok(overlaySrc.includes("id: 'header-view-menu'"), 'header-view-menu 应注册进 OverlayStack');
@@ -185,21 +185,11 @@ test('P2-9: bank_cloud.js downloadItem 识别 revision 变化且 directImport �
   assert.ok(src.includes("const cleanUrl = url.split('#')[0].split('?')[0];"), 'directImport 必须先剥离 #hash 与 ?query');
 });
 
-test('P2-10: 云同步与激活请求在响应体读取（resp.text / resp.json）完成前保持超时中止保护', () => {
+test('P2-10: 云同步请求在响应体读取（resp.text）完成前保持超时中止保护', () => {
   const syncSrc = readShards('src/app', '50_');
   const blockMatch = syncSrc.match(/const ctl = new AbortController\(\);[\s\S]{0,500}finally\s*\{\s*clearTimeout\(timer\);\s*\}/);
   assert.ok(blockMatch, '未找到 cloudSyncHttpPost 超时保护块');
   assert.ok(blockMatch[0].includes('text = await resp.text();'), 'resp.text() 必须位于 try/finally clearTimeout 保护内');
-
-  const actSrc = read('activation.js');
-  const postStart = actSrc.indexOf('function post(path, body, opts)');
-  const postEnd = actSrc.indexOf('async function apiActivate(', postStart);
-  assert.ok(postStart > 0 && postEnd > postStart, '未找到 activation.js post()');
-  const postBody = actSrc.slice(postStart, postEnd);
-  const respThenIdx = postBody.indexOf('.then(function (resp)');
-  const jsonIdx = postBody.indexOf('return resp.json()', respThenIdx);
-  const firstClearIdx = postBody.indexOf('clearTimeout(timer)', respThenIdx);
-  assert.ok(jsonIdx > 0 && firstClearIdx > jsonIdx, 'activation.js post() 不得在 resp.json() 之前清除超时定时器');
 });
 
 test('P2-12/13/14 (Android Java 引擎): 先编码再校验、防 HTTPS->HTTP 降级、下载体积上限、JSON 安全转义与 pending_update 清理', () => {
